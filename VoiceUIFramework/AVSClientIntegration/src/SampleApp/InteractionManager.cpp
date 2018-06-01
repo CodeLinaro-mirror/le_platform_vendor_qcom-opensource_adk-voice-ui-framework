@@ -1,0 +1,151 @@
+/*
+ * Copyright (c) 2018, The Linux Foundation. All rights reserved.
+ *
+ * Not a Contribution.
+ * Apache license notifications and license are retained
+ * for attribution purposes only.
+ */
+
+/*
+ * Copyright 2017-2018 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License").
+ * You may not use this file except in compliance with the License.
+ * A copy of the License is located at
+ *
+ *     http://aws.amazon.com/apache2.0/
+ *
+ * or in the "license" file accompanying this file. This file is distributed
+ * on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing
+ * permissions and limitations under the License.
+ */
+
+#include <AVSClientIntegration/SampleApp/InteractionManager.h>
+
+namespace voiceUIFramework {
+namespace avsManager {
+
+using namespace alexaClientSDK;
+
+InteractionManager::InteractionManager(
+    std::shared_ptr<defaultClient::DefaultClient> client,
+    std::shared_ptr<avsManager::UIManager> userInterface,
+    capabilityAgents::aip::AudioProvider holdToTalkAudioProvider,
+    capabilityAgents::aip::AudioProvider tapToTalkAudioProvider,
+    capabilityAgents::aip::AudioProvider wakeWordAudioProvider,
+    std::shared_ptr<alexaClientSDK::esp::ESPDataProviderInterface> espProvider,
+    std::shared_ptr<esp::ESPDataModifierInterface> espModifier,
+    std::shared_ptr<avsCommon::sdkInterfaces::CallManagerInterface> callManager)
+    : RequiresShutdown{"InteractionManager"}, avs_client_{client}, userinterface_manager_{userInterface}, hold_to_talk_audio_provider_{holdToTalkAudioProvider}, tap_to_talk_audio_provider_{tapToTalkAudioProvider}, wakeword_audio_provider_{wakeWordAudioProvider}, is_hold_occurring_{false}, is_tap_occurring_{false}, is_mic_on_{false} {
+  if (wakeword_audio_provider_) {
+    is_mic_on_ = true;
+  }
+};
+
+void InteractionManager::changeSetting(const std::string& key, const std::string& value) {
+  executor_.submit([this, key, value]() {
+    auto tempM_client = avs_client_.lock();
+    tempM_client->changeSetting(key, value);
+  });
+}
+
+void InteractionManager::tap() {
+  syslog(LOG_INFO, " InteractionManager::tap() - Sending event to UI Manager ");
+  executor_.submit([this]() {
+    userinterface_manager_->tap();
+  });
+}
+
+void InteractionManager::stopForegroundActivity() {
+  executor_.submit([this]() {
+    auto tempM_client = avs_client_.lock();
+    tempM_client->stopForegroundActivity();
+  });
+}
+
+void InteractionManager::playbackPlay() {
+  executor_.submit([this]() {auto tempM_client = avs_client_.lock(); tempM_client->getPlaybackRouter()->playButtonPressed(); });
+}
+
+void InteractionManager::playbackPause() {
+  executor_.submit([this]() {auto tempM_client = avs_client_.lock(); tempM_client->getPlaybackRouter()->pauseButtonPressed(); });
+}
+
+void InteractionManager::playbackNext() {
+  executor_.submit([this]() {auto tempM_client = avs_client_.lock(); tempM_client->getPlaybackRouter()->nextButtonPressed(); });
+}
+
+void InteractionManager::playbackPrevious() {
+  executor_.submit([this]() {auto tempM_client = avs_client_.lock(); tempM_client->getPlaybackRouter()->previousButtonPressed(); });
+}
+
+void InteractionManager::adjustVolume(avsCommon::sdkInterfaces::SpeakerInterface::Type type, int8_t delta) {
+  executor_.submit([this, type, delta]() {
+    /*
+         * Group the unmute action as part of the same affordance that caused the volume change, so we don't
+         * send another event. This isn't a requirement by AVS.
+         */
+    auto tempM_client = avs_client_.lock();
+    std::future<bool> unmuteFuture = tempM_client->getSpeakerManager()->setMute(type, false, true);
+    if (!unmuteFuture.valid()) {
+      return;
+    }
+    unmuteFuture.get();
+
+    tempM_client = avs_client_.lock();
+    std::future<bool> future = tempM_client->getSpeakerManager()->adjustVolume(type, delta);
+    if (!future.valid()) {
+      return;
+    }
+    future.get();
+  });
+}
+
+void InteractionManager::setVolume(avsCommon::sdkInterfaces::SpeakerInterface::Type type, int8_t volume) {
+  executor_.submit([this, type, volume]() {
+    /*
+         * Group the unmute action as part of the same affordance that caused the volume change, so we don't
+         * send another event. This isn't a requirement by AVS.
+         */
+    auto tempM_client = avs_client_.lock();
+    std::future<bool> unmuteFuture = tempM_client->getSpeakerManager()->setMute(type, false, true);
+    if (!unmuteFuture.valid()) {
+      return;
+    }
+    unmuteFuture.get();
+
+    tempM_client = avs_client_.lock();
+    std::future<bool> future = tempM_client->getSpeakerManager()->setVolume(type, volume);
+    if (!future.valid()) {
+      return;
+    }
+    future.get();
+  });
+}
+
+void InteractionManager::setMute(avsCommon::sdkInterfaces::SpeakerInterface::Type type, bool mute) {
+  executor_.submit([this, type, mute]() {
+    auto tempM_client = avs_client_.lock();
+    std::future<bool> future = tempM_client->getSpeakerManager()->setMute(type, mute);
+    future.get();
+  });
+}
+
+void InteractionManager::onDialogUXStateChanged(DialogUXState state) {
+  //TODO
+}
+
+void InteractionManager::doShutdown() {
+  auto tempM_client = avs_client_.lock();
+  tempM_client.reset();
+}
+
+void InteractionManager::restartSVA() {
+  executor_.submit([this]() {
+    userinterface_manager_->restartSVA();
+  });
+}
+
+}  // namespace avsManager
+}  // namespace voiceUIFramework

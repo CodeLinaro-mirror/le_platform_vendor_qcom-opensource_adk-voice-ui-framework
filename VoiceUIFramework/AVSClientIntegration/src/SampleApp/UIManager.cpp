@@ -1,0 +1,368 @@
+/*
+ * Copyright (c) 2018, The Linux Foundation. All rights reserved.
+ *
+ * Not a Contribution.
+ * Apache license notifications and license are retained
+ * for attribution purposes only.
+ */
+
+/*
+ * UIManager.cpp
+ *
+ * Copyright (c) 2017 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License").
+ * You may not use this file except in compliance with the License.
+ * A copy of the License is located at
+ *
+ *     http://aws.amazon.com/apache2.0/
+ *
+ * or in the "license" file accompanying this file. This file is distributed
+ * on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing
+ * permissions and limitations under the License.
+ */
+
+#include <AVSClientIntegration/SampleApp/UIManager.h>
+
+namespace voiceUIFramework {
+namespace avsManager {
+
+using namespace alexaClientSDK;
+using namespace alexaClientSDK::avsCommon::sdkInterfaces;
+
+static const std::string AUTH_FAILED_STR =
+    "| Status : Unrecoverable authorization failure.                              |\n";
+
+static const std::string CAPABILITIES_API_FAILED_STR =
+    "| Status : Unrecoverable Capabilities API call failure.                      |\n";
+
+static const std::string ENTER_LIMITED = "Entering limited interaction mode.";
+
+UIManager::UIManager()
+    : dialog_state_{DialogUXState::IDLE}, capabilities_state_{CapabilitiesObserverInterface::State::UNINITIALIZED}, capabilities_error_{CapabilitiesObserverInterface::Error::UNINITIALIZED}, auth_state_{AuthObserverInterface::State::UNINITIALIZED}, auth_check_counter_{0}, connection_status_{avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::Status::DISCONNECTED} {
+}
+
+void UIManager::onDialogUXStateChanged(DialogUXState state) {
+  executor_.submit([this, state]() {
+    if (state == dialog_state_) {
+      return;
+    }
+    dialog_state_ = state;
+    printState();
+
+    std::cout << "UIManager::onDialogUXStateChanged state = " << state << std::endl;
+    /*
+         * This is an optimization that stops the microphone from continuously streaming audio data into the buffer
+         * when a tap to talk recognize finishes. This isn't strictly necessary, as the SDK will not consume the
+         * audio data when not in the middle of an active recognition.
+         */
+    if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::IDLE == state) {
+      std::cout << "InteractionManager::onDialogUXStateChanged to IDLE " << std::endl;
+      syslog(LOG_INFO, " InteractionManager::onDialogUXStateChanged to IDLE ");
+      //stop recording form ST Hal
+      if (wakeword_engine_)
+        wakeword_engine_->StopAudioCapture(VoiceUIClientID::AVS_SOLUTION);
+      //stop recording form Audio Hal
+      audio_recorder_->StopRecording();
+
+      //Notify VoiceUI Manager new Solution Status
+      if (client_observer_)
+        client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::IDLE);
+
+      //Turn OFF ALL LEDs
+      IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
+      if (client_observer_)
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+    }
+
+    if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::LISTENING == state) {
+      std::cout << "InteractionManager::onDialogUXStateChanged to LISTENING " << std::endl;
+      syslog(LOG_INFO, "InteractionManager::onDialogUXStateChanged to LISTENING ");
+
+      //Get DOA information form ST HAL - Function not part of QSTHWInterface
+      // int doaIndex = m_stHal->getDOADirection();
+      //std::cout<< "LISTENING - DOA Index = "<< doaIndex <<std::endl;
+
+      //Notify VoiceUI Manager new Solution Status
+      if (client_observer_)
+        client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::LISTENING);
+
+      //Turn ON ALL LEDs - GREEN
+      IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_LISTENING;
+      if (client_observer_)
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+    }
+
+    if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::SPEAKING == state) {
+      std::cout << "InteractionManager::onDialogUXStateChanged to SPEAKING " << std::endl;
+      syslog(LOG_INFO, " InteractionManager::onDialogUXStateChanged to SPEAKING ");
+
+      //Notify VoiceUI Manager new Solution Status
+      if (client_observer_)
+        client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::SPEAKING);
+
+      //Turn ON ALL LEDs - RED
+      IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_SPEAKING;
+      if (client_observer_)
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+    }
+
+    if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::FINISHED == state) {
+      std::cout << "InteractionManager::onDialogUXStateChanged to FINISHED " << std::endl;
+      syslog(LOG_INFO, " InteractionManager::onDialogUXStateChanged to FINISHED ");
+
+      //Notify VoiceUI Manager new Solution Status
+      if (client_observer_)
+        client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::IDLE);
+
+      //Turn OFF ALL LEDs
+      IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
+      if (client_observer_)
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+    }
+
+    //Restart STHAL detection when in THINKING( AIP: IDLE or BUSY) state
+    if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::THINKING == state) {
+      std::cout << "InteractionManager::onDialogUXStateChanged to THINKING " << std::endl;
+      syslog(LOG_INFO, " InteractionManager::onDialogUXStateChanged to THINKING ");
+
+      //stop recording form ST Hal
+      if (wakeword_engine_)
+        wakeword_engine_->StopAudioCapture(VoiceUIClientID::AVS_SOLUTION);
+      //stop recording form Audio Hal
+      audio_recorder_->StopRecording();
+
+      //Notify VoiceUI Manager new Solution Status
+      if (client_observer_)
+        client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::BUSY);
+
+      //Turn OFF ALL LEDs
+      IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
+      if (client_observer_)
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+    }
+
+    //Start Recording on Audio Hal when in EXPECTING_SPEECH state
+    if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::EXPECTING_SPEECH == state) {
+      std::cout << "InteractionManager::onDialogUXStateChanged to EXPECTING_SPEECH " << std::endl;
+      syslog(LOG_INFO, " InteractionManager::onDialogUXStateChanged to EXPECTING_SPEECH ");
+      //Stop ST Hal recognition
+      if (wakeword_engine_)
+        wakeword_engine_->StopRecognition();
+
+      //start recording from Audio Hal using ChannelIndex from STHAL
+      audio_recorder_->StartRecording(0);
+
+      //Notify VoiceUI Manager new Solution Status
+      if (client_observer_)
+        client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::EXPECTING_SPEECH);
+
+      //Turn ON ALL LEDs - GREEN
+      IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_LISTENING;
+      if (client_observer_)
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+    }
+  });
+}
+
+void UIManager::onConnectionStatusChanged(const Status status, const ChangedReason reason) {
+  executor_.submit([this, status]() {
+    if (connection_status_ == status) {
+      return;
+    }
+    connection_status_ = status;
+    printState();
+  });
+}
+
+void UIManager::onSettingChanged(const std::string& key, const std::string& value) {
+  executor_.submit([key, value]() {
+    std::string msg = key + " set to " + value;
+    ConsolePrinter::prettyPrint(msg);
+  });
+}
+
+void UIManager::onSpeakerSettingsChanged(
+    const SpeakerManagerObserverInterface::Source& source,
+    const SpeakerInterface::Type& type,
+    const SpeakerInterface::SpeakerSettings& settings) {
+  executor_.submit([source, type, settings]() {
+    std::ostringstream oss;
+    oss << "SOURCE:" << source << " TYPE:" << type << " VOLUME:" << static_cast<int>(settings.volume)
+        << " MUTE:" << settings.mute;
+    ConsolePrinter::prettyPrint(oss.str());
+  });
+}
+
+void UIManager::onRequestAuthorization(const std::string& url, const std::string& code) {
+  executor_.submit([this, url, code]() {
+    auth_check_counter_ = 0;
+
+    ConsolePrinter::prettyPrint("NOT YET AUTHORIZED");
+
+    //Set LEDS to ONBOARDING PATTERN to indicate that onboarding procedure is needed.
+    IntentManagerEvent intent;
+    intent = IntentManagerEvent::LED_PATTERN_ONBOARDING;
+    client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+
+    std::ostringstream oss;
+    oss << "To authorize, browse to: '" << url << "' and enter the code: " << code;
+    ConsolePrinter::prettyPrint(oss.str());
+
+    //Send Autorization code to DisplayManager
+    intent = IntentManagerEvent::DISPLAY_MANAGER_NOTIFICATION;
+    IntentManagerEventExtended intent_ext;
+    intent_ext.notification.domain = "AVS";
+    intent_ext.notification.message = code;
+    intent_ext.notification.display_time = "120000";  //0  for permanently display
+    intent_ext.notification.priority = "5";
+
+    if (client_observer_)
+      client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent, intent_ext);
+  });
+}
+
+void UIManager::onCheckingForAuthorization() {
+  executor_.submit([this]() {
+    std::ostringstream oss;
+    oss << "Checking for authorization (" << ++auth_check_counter_ << ")...";
+    ConsolePrinter::prettyPrint(oss.str());
+  });
+}
+
+void UIManager::onAuthStateChange(AuthObserverInterface::State newState, AuthObserverInterface::Error newError) {
+  executor_.submit([this, newState, newError]() {
+    if (auth_state_ != newState) {
+      auth_state_ = newState;
+      switch (auth_state_) {
+        case AuthObserverInterface::State::UNINITIALIZED:
+          break;
+        case AuthObserverInterface::State::REFRESHED:
+          ConsolePrinter::prettyPrint("Authorized!");
+
+          //Set LEDS to IDLE PATTERN to indicate that onboarding procedure is DONE.
+          IntentManagerEvent intent;
+          intent = IntentManagerEvent::LED_PATTERN_IDLE;
+          client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+
+          break;
+        case AuthObserverInterface::State::EXPIRED:
+          ConsolePrinter::prettyPrint("AUTHORIZATION EXPIRED");
+          break;
+        case AuthObserverInterface::State::UNRECOVERABLE_ERROR:
+          std::ostringstream oss;
+          oss << "UNRECOVERABLE AUTHORIZATION ERROR: " << newError;
+          ConsolePrinter::prettyPrint({oss.str(), ENTER_LIMITED});
+          break;
+      }
+    }
+  });
+}
+
+void UIManager::onCapabilitiesStateChange(
+    CapabilitiesObserverInterface::State newState,
+    CapabilitiesObserverInterface::Error newError) {
+  executor_.submit([this, newState, newError]() {
+    if ((capabilities_state_ != newState) && (capabilities_error_ != newError)) {
+      capabilities_state_ = newState;
+      capabilities_error_ = newError;
+      if (CapabilitiesObserverInterface::State::FATAL_ERROR == capabilities_state_) {
+        std::ostringstream oss;
+        oss << "UNRECOVERABLE CAPABILITIES API ERROR: " << capabilities_error_;
+        ConsolePrinter::prettyPrint({oss.str(), ENTER_LIMITED});
+      }
+    }
+  });
+}
+
+void UIManager::onSetIndicator(avsCommon::avs::IndicatorState state) {
+  executor_.submit([state]() {
+    std::ostringstream oss;
+    oss << "NOTIFICATION INDICATOR STATE: " << state;
+    ConsolePrinter::prettyPrint(oss.str());
+  });
+}
+
+void UIManager::setMicrophoneOn() {
+  if (wakeword_engine_)
+    wakeword_engine_->StartRecognition();
+}
+
+void UIManager::setMicrophoneOff() {
+  if (wakeword_engine_)
+    wakeword_engine_->StopRecognition();
+  audio_recorder_->StopRecording();
+}
+
+void UIManager::microphoneOff() {
+  executor_.submit([]() { ConsolePrinter::prettyPrint("Microphone Off!"); });
+}
+
+void UIManager::microphoneOn() {
+  executor_.submit([this]() { printState(); });
+}
+
+void UIManager::printState() {
+  if (connection_status_ == avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::Status::DISCONNECTED) {
+    ConsolePrinter::prettyPrint("Client not connected!");
+  } else if (connection_status_ == avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::Status::PENDING) {
+    ConsolePrinter::prettyPrint("Connecting...");
+  } else if (connection_status_ == avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::Status::CONNECTED) {
+    switch (dialog_state_) {
+      case DialogUXState::IDLE:
+        ConsolePrinter::prettyPrint("Alexa is currently idle!");
+        return;
+      case DialogUXState::LISTENING:
+        ConsolePrinter::prettyPrint("Listening...");
+        return;
+      case DialogUXState::EXPECTING_SPEECH:
+        ConsolePrinter::prettyPrint("Expected Speech...");
+        return;
+      case DialogUXState::THINKING:
+        ConsolePrinter::prettyPrint("Thinking...");
+        return;
+      case DialogUXState::SPEAKING:
+        ConsolePrinter::prettyPrint("Speaking...");
+        return;
+        /*
+             * This is an intermediate state after a SPEAK directive is completed. In the case of a speech burst the
+             * next SPEAK could kick in or if its the last SPEAK directive ALEXA moves to the IDLE state. So we do
+             * nothing for this state.
+             */
+      case DialogUXState::FINISHED:
+        return;
+    }
+  }
+}
+
+void UIManager::addQTIInterfaces(
+    std::shared_ptr<voiceUIFramework::wakeword::WakeWordInterface> wake_word,
+    std::shared_ptr<voiceUIFramework::audioRecorder::AudioRecorderInterface> audio_recorder,
+    std::shared_ptr<voiceUIFramework::voiceUIClient::ClientObserver> client_observer) {
+  wakeword_engine_ = wake_word;
+  audio_recorder_ = audio_recorder;
+  client_observer_ = client_observer;  //Send LED events
+}
+
+void UIManager::tap() {
+  syslog(LOG_INFO, " UIManager::tap() - Opening Audio HAL for recording ");
+  //Stop ST Hal recognition
+  //wake_word_->StopRecognition();
+
+  //start recording from Audio Hal using ChannelIndex from STHAL
+  audio_recorder_->StartRecording(0);
+}
+
+void UIManager::restartSVA() {
+  if (wakeword_engine_)
+    wakeword_engine_->StartRecognition();
+}
+
+void UIManager::shutdown() {
+  if (wakeword_engine_)
+    wakeword_engine_->StopRecognition();
+}
+
+}  // namespace avsManager
+}  // namespace voiceUIFramework
