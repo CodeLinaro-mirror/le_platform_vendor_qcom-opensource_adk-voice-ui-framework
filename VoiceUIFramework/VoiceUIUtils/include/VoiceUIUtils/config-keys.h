@@ -1,0 +1,118 @@
+/*
+ * Copyright (c) 2018, The Linux Foundation. All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are
+ * met:
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above
+ *       copyright notice, this list of conditions and the following
+ *       disclaimer in the documentation and/or other materials provided
+ *       with the distribution.
+ *     * Neither the name of The Linux Foundation nor the names of its
+ *       contributors may be used to endorse or promote products derived
+ *       from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
+ * WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT
+ * ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS
+ * BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+ * BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+ * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+ * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
+ * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+/*************************************************************
+ *  @file    config-keys.h
+ *  @brief   This file contains the configuration keys for voiceUI
+ *
+ *  DESCRIPTION
+ *    description
+ ***************************************************************/
+
+#ifndef VOICEUIFRAMEWORK_VOICEUIUTILS_INCLUDE_VOICEUIUTILS_CONFIG_KEYS_H_
+#define VOICEUIFRAMEWORK_VOICEUIUTILS_INCLUDE_VOICEUIUTILS_CONFIG_KEYS_H_
+
+/** @brief adk namespace*/
+namespace voiceUIFramework {
+
+/** @brief Namespace for the VoiceUI*/
+namespace voiceUIUtils {
+
+/** @brief Configuration keys for the Voice UI*/
+class Keys {
+ public:
+  /** @brief Sets the threshold for SVA while in idle*/
+  static constexpr const char* k_ffv_sva_threshold_ = "voiceui.ffv.sva.threshold";
+  /** @brief Sets the threshold for SVA while playing back audio*/
+  static constexpr const char* k_ffv_sva_streaming_threshold_ = "voiceui.ffv.sva.streamingthreshold";
+  /** @brief Sets the threshold for SVA while voice call*/
+  static constexpr const char* k_ffv_sva_call_threshold_ = "voiceui.ffv.sva.callthreshould";
+  /** @brief Sets the default voice interface client for platform*/
+  static constexpr const char* k_framework_default_client_ = "voiceui.framework.default.client";
+  /** @brief Define is Voice UI framework is enable or disable*/
+  static constexpr const char* k_framework_status_ = "voiceui.framework.status.enabled";
+  /** @brief Define number of full client solutions available on platform*/
+  static constexpr const char* k_framework_status_num_of_fs_ = "voiceui.framework.num.of.fullclients";
+  /** @brief List containing information about all voice UI clients*/
+  static constexpr const char* k_framework_fs_info_ = "voiceui.framework.fullclients.info";
+  /** @brief Define if voice command logging(pcm dump) is enable or disable*/
+  static constexpr const char* k_framework_voice_dump_status_ = "voiceui.framework.voice.dump.enabled";
+  /** @brief Define path for voice dump files*/
+  static constexpr const char* k_framework_voice_dump_path_ = "voiceui.framework.voice.dump.path";
+
+  /** @brief Define if AVS is enable or disable*/
+  static constexpr const char* k_avs_status_ = "voiceui.avs.enabled";
+  /** @brief Define local/language value for AVS*/
+  static constexpr const char* k_avs_locale_ = "voiceui.avs.locale";
+  /** @brief Path for AVS credential file*/
+  static constexpr const char* k_avs_credential_file_ = "voiceui.avs.credentialfile";
+  /** @brief AVS clientID information*/
+  static constexpr const char* k_avs_client_id_ = "voiceui.avs.cliendid";
+  /** @brief AVS productID information*/
+  static constexpr const char* k_avs_product_id_ = "voiceui.avs.productid";
+  /** @brief Path for AVS codebase link authentication database file*/
+  static constexpr const char* k_avs_cblauth_db_ = "voiceui.avs.cblauthdb";
+  /** @brief AVS sound model for wakeword engine*/
+  static constexpr const char* k_avs_sound_model_ = "voiceui.avs.soundmodel";
+
+  /** @brief Define if Modular Client is enable or disable*/
+  static constexpr const char* k_modular_status_ = "voiceui.modular.enabled";
+  /** @brief Modular Client sound model for wakeword engine*/
+  static constexpr const char* k_modular_sound_model_ = "voiceui.modular.soundmodel";
+  /** @brief List of all languages supported by ASR client*/
+  static constexpr const char* k_modular_language_list_ = "voiceui.modular.language.list";
+  /** @brief Define ASR language selection*/
+  static constexpr const char* k_modular_language_selected_ = "voiceui.modular.language.selected";
+  /** @brief List of all ASR clients supported*/
+  static constexpr const char* k_modular_asr_list_ = "voiceui.modular.asrprovider.list";
+  /** @brief Define ASR client selection*/
+  static constexpr const char* k_modular_asr_selected_ = "voiceui.modular.asrprovider.selected";
+
+  /** @brief List of all NLU clients supported*/
+  static constexpr const char* k_modular_nlu_list_ = "voiceui.modular.nluprovider.list";
+  /** @brief Define NLU client selection*/
+  static constexpr const char* k_modular_nlu_selected_ = "voiceui.modular.nluprovider.selected";
+
+  /** @brief List of all TTS clients supported*/
+  static constexpr const char* k_modular_tts_list_ = "voiceui.modular.ttsprovider.list";
+  /** @brief Define TTS client selection*/
+  static constexpr const char* k_modular_tts_selected_ = "voiceui.modular.ttsprovider.selected";
+
+  /** @brief Define threshold for local ASR engine*/
+  const char* k_modular_qtiasr_threshold_ = "voiceui.modular.qtiasr.threshold";
+  /** @brief Define ending count for local ASR engine*/
+  const char* k_modular_qtiasr_endingcount_ = "voiceui.modular.qtiasr.endingcount";
+  /** @brief Define timeout for local ASR engine*/
+  const char* k_modular_qtiasr_timeout_ = "voiceui.modular.qtiasr.timeout";
+};
+
+}  // namespace voiceUIUtils
+}  // namespace voiceUIFramework
+
+#endif /* VOICEUIFRAMEWORK_VOICEUIUTILS_INCLUDE_VOICEUIUTILS_CONFIG_KEYS_H_ */
