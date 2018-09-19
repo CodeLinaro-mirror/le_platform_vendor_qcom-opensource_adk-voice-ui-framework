@@ -54,7 +54,7 @@ typedef struct {
   int keyword_end_index_;
   //keyword detection count
   int detection_count_;
-  // Confidence level
+  // Confidence level stage 1 & 2 combined
   int confidence_level_;
 } KwdDetectionResults;
 

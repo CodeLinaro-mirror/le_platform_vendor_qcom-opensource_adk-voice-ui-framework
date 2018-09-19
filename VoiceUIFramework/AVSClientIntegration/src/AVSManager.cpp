@@ -786,7 +786,7 @@ bool AVSManager::setUpSDK() {
   audio_recorder_->SetCallBackObserver(avs_audiorecorder_observer_);
 
   //Create and configure WakeWord Observer for AVS client
-  avs_wakeword_observer_ = std::make_shared<voiceUIFramework::avsManager::AVSWakeWordObserver>(aip_stream, default_client_, wakeWordAudioProvider, wake_word_);
+  avs_wakeword_observer_ = std::make_shared<voiceUIFramework::avsManager::AVSWakeWordObserver>(aip_stream, default_client_, wake_word_);
   if (!wake_word_->AddObserver(client_id_, avs_wakeword_observer_)) {
     syslog(LOG_ERR, "AVSManager::setUpSDK() - Wakeword fail to initialize");
     return false;

@@ -35,9 +35,6 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #include <AVSClientIntegration/AVSWakeWordObserver.h>
 
-//JULIANO
-#define syslog(level, fmt, ...) printf("SYSLOG: %s\n", fmt)
-
 namespace voiceUIFramework {
 namespace avsManager {
 
@@ -45,10 +42,22 @@ using namespace alexaClientSDK;
 
 #define OK 0
 
+/// The sample rate of microphone audio data.
+static const unsigned int SAMPLE_RATE_HZ = 16000;
+/// The number of audio channels.
+static const unsigned int NUM_CHANNELS = 1;
+/// The size of each word within the stream.
+static const size_t WORD_SIZE = 2;
+/// The maximum number of readers of the stream.
+static const size_t MAX_READERS = 10;
+/// The amount of audio data to keep in the ring buffer.
+static const std::chrono::seconds AMOUNT_OF_AUDIO_DATA_IN_BUFFER = std::chrono::seconds(15);
+/// The size of the ring buffer.
+static const size_t BUFFER_SIZE_IN_SAMPLES = (SAMPLE_RATE_HZ)*AMOUNT_OF_AUDIO_DATA_IN_BUFFER.count();
+
 AVSWakeWordObserver::AVSWakeWordObserver(std::shared_ptr<alexaClientSDK::avsCommon::avs::AudioInputStream> stream,
-    std::shared_ptr<alexaClientSDK::defaultClient::DefaultClient> client,
-    alexaClientSDK::capabilityAgents::aip::AudioProvider audioProvider, std::shared_ptr<voiceUIFramework::wakeword::WakeWordInterface> wakeword)
-    : stream_{stream}, client_{client}, audioProvider_{audioProvider}, wakeword_{wakeword} {
+    std::shared_ptr<alexaClientSDK::defaultClient::DefaultClient> client, std::shared_ptr<voiceUIFramework::wakeword::WakeWordInterface> wakeword)
+    : stream_{stream}, client_{client}, wakeword_{wakeword} {
   //Read VoiceUI Database
   auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
   if (voice_ui_config) {
@@ -79,9 +88,13 @@ AVSWakeWordObserver::~AVSWakeWordObserver() {
 
 void AVSWakeWordObserver::ObserverAdded() {
   syslog(LOG_DEBUG, "AVSWakeWordObserver::ObserverAdded");
-  if (create_kw_lab_stream() != 0) {
-    syslog(LOG_ERR, "AVSWakeWordObserver::ObserverAdded - create_kw_lab_stream() FAILED");
-  }
+
+  //Creating compatible audio format for AVS
+  compatible_audio_format_.sampleRateHz = SAMPLE_RATE_HZ;
+  compatible_audio_format_.sampleSizeInBits = WORD_SIZE * CHAR_BIT;
+  compatible_audio_format_.numChannels = NUM_CHANNELS;
+  compatible_audio_format_.endianness = alexaClientSDK::avsCommon::utils::AudioFormat::Endianness::LITTLE;
+  compatible_audio_format_.encoding = alexaClientSDK::avsCommon::utils::AudioFormat::Encoding::LPCM;
 }
 
 void AVSWakeWordObserver::ObserverRemoved() {
@@ -111,7 +124,13 @@ void AVSWakeWordObserver::OnNewVoiceBufferReceived(void* buf, size_t size) {
 }
 
 void AVSWakeWordObserver::OnKeywordDetected(voiceUIFramework::wakeword::KwdDetectionResults res) {
-  syslog(LOG_DEBUG, "AVSWakeWordObserver::OnKeywordDetected");
+  syslog(LOG_DEBUG, "AVSWakeWordObserver::OnKeywordDetected - ********* WAKEWORD TEST **************");
+
+  // restart Audio Stream
+  if (create_kw_lab_stream() != 0) {
+    syslog(LOG_ERR,
+        "AVSWakeWordObserver::OnKeywordDetected - create_kw_lab_stream() - FAILED");
+  }
 
   //open dump file
   if (voicedump_enable_) {
@@ -128,12 +147,15 @@ void AVSWakeWordObserver::OnKeywordDetected(voiceUIFramework::wakeword::KwdDetec
 
     auto startRecognition = false;
 
-    //startRecognition = (temp_client->notifyOfWakeWord(audioProvider_, aipBegin, aipEnd, "ALEXA")).get();
-    //FORCE TO TAP PROFIE
-    startRecognition = (temp_client->notifyOfTapToTalk(audioProvider_, avsCommon::sdkInterfaces::KeyWordObserverInterface::UNSPECIFIED_INDEX)).get();
-    std::cout << "#@@@@@@@@@@@@@# ############# notifyOfTapToTalk" << std::endl;
+    // Recreating wakeword audio provider for new stream_
+    bool wakeAlwaysReadable = false;
+    bool wakeCanOverride = true;
+    bool wakeCanBeOverridden = true;
 
-    syslog(LOG_DEBUG, "AVSWakeWordObserver::onKeyWordDetected - startRecognition Result = %d", startRecognition);
+    alexaClientSDK::capabilityAgents::aip::AudioProvider wakeWordAudioProvider(stream_, compatible_audio_format_,
+        alexaClientSDK::capabilityAgents::aip::ASRProfile::NEAR_FIELD, wakeAlwaysReadable, wakeCanOverride, wakeCanBeOverridden);
+
+    startRecognition = (temp_client->notifyOfWakeWord(wakeWordAudioProvider, aipBegin, aipEnd, "ALEXA")).get();
     std::cout << "#@@@@@@@@@@@@@# ############# Indices - Start= " << aipBegin << " - END= " << aipEnd << std::endl;
 
     //Restart ST Hal Keyword Recognition and bring Audio input processor to IDLE state if it fails to send Recognize Event.
@@ -162,11 +184,18 @@ void AVSWakeWordObserver::StopRecognitionComplete() {
 int AVSWakeWordObserver::create_kw_lab_stream() {
   int result = OK;
 
+  /*
+     * Creating the buffer (Shared Data Stream) that will hold user audio data. This is the main input into the SDK.
+     */
+  size_t buffer_size = alexaClientSDK::avsCommon::avs::AudioInputStream::calculateBufferSize(BUFFER_SIZE_IN_SAMPLES, WORD_SIZE, MAX_READERS);
+  auto aip_buffer = std::make_shared<alexaClientSDK::avsCommon::avs::AudioInputStream::Buffer>(buffer_size);
+  stream_ = alexaClientSDK::avsCommon::avs::AudioInputStream::create(
+      aip_buffer, WORD_SIZE, MAX_READERS);
+
   if (stream_ == nullptr) {
     syslog(LOG_ERR, "AVSWakeWordObserver::ObserverAdded - create_kw_lab_stream() - assert_error: create_kw_lab_stream - m_stream == nullptr");
     result = -1;
   } else {
-    //audioBuffer = m_stream;
     audioBufferWriter_ = stream_->createWriter(alexaClientSDK::avsCommon::avs::AudioInputStream::Writer::Policy::NONBLOCKABLE, true);
     if (audioBufferWriter_ == nullptr) {
       syslog(LOG_ERR, "AVSWakeWordObserver::ObserverAdded - assert_error: create_kw_lab_stream - audioBufferWriter == nullptr");

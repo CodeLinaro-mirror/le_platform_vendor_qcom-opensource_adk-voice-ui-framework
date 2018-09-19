@@ -1,0 +1,13 @@
+Language: Cpp
+BasedOnStyle: Google
+
+AlignAfterOpenBracket: DontAlign
+AllowShortFunctionsOnASingleLine: false
+AllowShortIfStatementsOnASingleLine: false
+AllowShortLoopsOnASingleLine: false
+BreakBeforeBinaryOperators: NonAssignment
+BreakConstructorInitializersBeforeComma: true
+ColumnLimit: 0
+PointerAlignment: Right
+Standard: Cpp11
+

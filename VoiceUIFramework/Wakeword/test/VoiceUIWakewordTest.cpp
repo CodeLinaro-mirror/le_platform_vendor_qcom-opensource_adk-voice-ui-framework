@@ -471,6 +471,7 @@ TEST_F(VoiceUIWakewordTest, MethodTestWakewordSnapDragonTestManual) {
     wake_word_->StopAudioCapture(VoiceUIClientID::MODULAR_SOLUTION_QC);
 
     cout << "Playing back LAB DATA  Every 10 sec\n";
+    //TODO:
     system("paplay --raw --rate 16000 --channels 1 --format s16le -v /data/voice-ui-framework/SVA/lab_capture_file_01");
 
     cout << "Press y to continue or n to exit";
@@ -529,6 +530,7 @@ TEST_F(VoiceUIWakewordTest, MethodTestWakewordAlexaTestManual) {
     wake_word_->StopAudioCapture(VoiceUIClientID::AVS_SOLUTION);
 
     cout << "Playing back LAB DATA  Every 10 sec\n";
+    //TODO:
     system("paplay --raw --rate 16000 --channels 1 --format s16le -v /data/voice-ui-framework/SVA/lab_capture_file_01");
 
     cout << "Press y to continue or n to exit";
@@ -603,6 +605,7 @@ TEST_F(VoiceUIWakewordTest, MethodTestMultiWakewordTestManual) {
     }
 
     cout << "Playing back LAB DATA  Every 10 sec\n";
+    //TODO:
     system("paplay --raw --rate 16000 --channels 1 --format s16le -v /data/voice-ui-framework/SVA/lab_capture_file_01");
 
     cout << "Press y to continue or n to exit";
