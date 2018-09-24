@@ -123,6 +123,17 @@ std::string avsJsonString_final_("\"\n},\n\"miscDatabase\":{\n      \"databaseFi
 static const int8_t INCREASE_VOLUME = 10;
 static const int8_t DECREASE_VOLUME = -10;
 
+/// GStreamer Volume Element Minimum.
+static const int8_t GST_SET_VOLUME_MIN = 0;
+
+/// GStreamer Volume Element Maximum.
+static const int8_t GST_SET_VOLUME_MAX = 1;
+
+/// AVS setVolume Minimum.
+const int8_t AVS_SET_VOLUME_MIN = 0;
+
+/// AVS setVolume Maximum.
+const int8_t AVS_SET_VOLUME_MAX = 100;
 AVSManager::AVSManager(
     VoiceUIClientID client_id,
     bool wake_word_embedded,
@@ -221,7 +232,7 @@ bool AVSManager::createMediaPlayersForAdapters(
     std::shared_ptr<avsCommon::utils::libcurlUtils::HTTPContentFetcherFactory> httpContentFetcherFactory,
     std::vector<std::shared_ptr<avsCommon::sdkInterfaces::SpeakerInterface>>& additionalSpeakers) {
   for (auto& entry : player_to_media_player_map_) {
-    auto mediaPlayer = entry.second.second(httpContentFetcherFactory, entry.second.first, entry.first + "MediaPlayer");
+    auto mediaPlayer = entry.second.second(httpContentFetcherFactory, entry.second.first, entry.first + "QTIMediaPlayer");
     if (mediaPlayer) {
       external_music_provider_mediaplayers_map_[entry.first] = mediaPlayer;
       external_music_provider_speakers_map_[entry.first] = mediaPlayer;
@@ -260,6 +271,13 @@ bool AVSManager::Initialize() {
     syslog(LOG_ERR, "############ ERROR During SDK Initialization - Exiting Application #########");
     return false;
   }
+
+  if(audioplayer_mediaplayer_) {
+      // create Intent Mapper function objects
+      audioplayer_mediaplayer_->SetNextCb(std::bind(std::mem_fn(&AVSManager::IntentNextTrack), this));
+      audioplayer_mediaplayer_->SetPreviousCb(std::bind(std::mem_fn(&AVSManager::IntentPreviousTrack), this));
+  }
+
   return true;
 }
 
@@ -383,7 +401,7 @@ void AVSManager::IntentReceived(IntentManagerEvent intent) {
       mute_ = !mute_;
       interaction_manager_->setMute(SpeakerInterface::Type::AVS_SYNCED, mute_);
       interaction_manager_->setMute(SpeakerInterface::Type::LOCAL, mute_);
-      interaction_manager_->setMute(SpeakerInterface::Type::SYNC_AVS_CLOUD, mute_);
+      // interaction_manager_->setMute(SpeakerInterface::Type::SYNC_AVS_CLOUD, mute_);
     } else if (intent == IntentManagerEvent::ONBOARDING_REQUESTED) {  //TODO: check if this can be removed - there is no onboarding once it is active. Initialize() only goes through if onboard is done.
       onboard_requested_ = true;
       onboard_cancelled_ = false;
@@ -405,19 +423,36 @@ void AVSManager::IntentReceived(IntentManagerEvent intent, IntentManagerEventExt
   syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - intent Received: %s", IntentManagerEventToString(intent).c_str());
   if (IsActive()) {
     if (intent == IntentManagerEvent::VOL_UPDATED_EVENT) {
-      int8_t avs_volume = static_cast<int8_t>(100 * intent_ext.volume);
+      // int8_t avs_volume = static_cast<int8_t>(100 * intent_ext.volume);
+      syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - VOL_UPDATED_EVENT - intent_ext.volume= %f", intent_ext.volume);
+
+      auto toAVSVolume =
+          Normalizer::create(GST_SET_VOLUME_MIN, GST_SET_VOLUME_MAX, AVS_SET_VOLUME_MIN, AVS_SET_VOLUME_MAX);
+      if (!toAVSVolume) {
+        syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - intent ReceivedFailed reason : createNormalizerFailed");
+        return;
+      }
+
+      double Volume;
+
+      if (!toAVSVolume->normalize(intent_ext.volume, &Volume)) {
+        syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - intent ReceivedFailed reason : normalizeVolumeFailed");
+        return;
+      }
+      int8_t avs_volume = static_cast<int8_t>(std::round(Volume));
+
       syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - VOL_UPDATED_EVENT - volume %d", avs_volume);
       interaction_manager_->setVolume(SpeakerInterface::Type::AVS_SYNCED, avs_volume);
       interaction_manager_->setVolume(SpeakerInterface::Type::LOCAL, avs_volume);
-      interaction_manager_->setVolume(SpeakerInterface::Type::SYNC_AVS_CLOUD, avs_volume);
+      //interaction_manager_->setVolume(SpeakerInterface::Type::SYNC_AVS_CLOUD, avs_volume);
       syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - VOL_UPDATED_EVENT - DONE");
     }
 
     else if (intent == IntentManagerEvent::MUTE_UPDATED_EVENT) {
       syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - MUTE_UPDATED_EVENT - mute %d", intent_ext.mute_state);
-      interaction_manager_->setMute(SpeakerInterface::Type::SYNC_AVS_CLOUD, intent_ext.mute_state);
+      interaction_manager_->setMute(SpeakerInterface::Type::AVS_SYNCED, intent_ext.mute_state);
       interaction_manager_->setMute(SpeakerInterface::Type::LOCAL, intent_ext.mute_state);
-      interaction_manager_->setMute(SpeakerInterface::Type::SYNC_AVS_CLOUD, intent_ext.mute_state);
+      //interaction_manager_->setMute(SpeakerInterface::Type::SYNC_AVS_CLOUD, intent_ext.mute_state);
       syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - MUTE_UPDATED_EVENT - DONE");
     } else if (intent == IntentManagerEvent::ONBOARDING_REQUESTED) {  //TODO: check if this can be removed - there is no onboarding once it is active. Initialize() only goes through if onboard is done.
       onboard_requested_ = true;
@@ -439,6 +474,20 @@ void AVSManager::IntentReceived(IntentManagerEvent intent, IntentManagerEventExt
     }
   }
 }
+
+void AVSManager::IntentNextTrack(void) {
+  syslog(LOG_INFO, "AVSManager : OnNextTrack");
+  if(interaction_manager_) {
+    interaction_manager_->playbackNext();
+  }
+}
+void AVSManager::IntentPreviousTrack(void) {
+  syslog(LOG_INFO, "AVSManager : OnPreviousTrack");
+  if(interaction_manager_) {
+    interaction_manager_->playbackPrevious();
+  }
+}
+
 
 bool AVSManager::setUpSDK() {
   syslog(LOG_INFO, "AVSManager::setUpSDK()");
@@ -493,34 +542,34 @@ bool AVSManager::setUpSDK() {
   auto sampleAppConfig = config[SAMPLE_APP_CONFIG_KEY];
   auto http_content_fetcher_factory = std::make_shared<avsCommon::utils::libcurlUtils::HTTPContentFetcherFactory>();
 
-  speaker_mediaplayer_ = MediaPlayer::create(http_content_fetcher_factory, avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SYNCED,
+  speaker_mediaplayer_ = QTIMediaPlayer::create(http_content_fetcher_factory, avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SYNCED,
       "SpeakMediaPlayer");
   if (!speaker_mediaplayer_) {
     voiceUIFramework::avsManager::ConsolePrinter::simplePrint("Failed to create media player for speech!");
     return false;
   }
 
-  audioplayer_mediaplayer_ = MediaPlayer::create(http_content_fetcher_factory, avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SYNCED,
+  audioplayer_mediaplayer_ = QTIMediaPlayer::create(http_content_fetcher_factory, avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SYNCED,
       "AudioMediaPlayer");
   if (!audioplayer_mediaplayer_) {
     voiceUIFramework::avsManager::ConsolePrinter::simplePrint("Failed to create media player for content!");
     return false;
   }
 
-  notifications_mediaplayer_ = alexaClientSDK::mediaPlayer::MediaPlayer::create(http_content_fetcher_factory, avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SYNCED,
+  notifications_mediaplayer_ = QTIMediaPlayer::create(http_content_fetcher_factory, avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SYNCED,
       "NotificationsMediaPlayer");
   if (!notifications_mediaplayer_) {
     voiceUIFramework::avsManager::ConsolePrinter::simplePrint("Failed to create media player for notifications!");
     return false;
   }
 
-  bluetooth_mediaplayer_ = alexaClientSDK::mediaPlayer::MediaPlayer::create(http_content_fetcher_factory, avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SYNCED,
+  bluetooth_mediaplayer_ = QTIMediaPlayer::create(http_content_fetcher_factory, avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SYNCED,
       "BluetoothMediaPlayer");
   if (!bluetooth_mediaplayer_) {
     voiceUIFramework::avsManager::ConsolePrinter::simplePrint("Failed to create media player for Bluetooth!");
   }
 
-  ringtone_mediaplayer_ = alexaClientSDK::mediaPlayer::MediaPlayer::create(http_content_fetcher_factory, avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SYNCED,
+  ringtone_mediaplayer_ = QTIMediaPlayer::create(http_content_fetcher_factory, avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SYNCED,
       "RingtoneMediaPlayer");
   if (!ringtone_mediaplayer_) {
     voiceUIFramework::avsManager::ConsolePrinter::simplePrint("Failed to create media player for Ringtones!");
@@ -532,7 +581,7 @@ bool AVSManager::setUpSDK() {
      * Alerts volume/mute changes will not be in sync with AVS. No directives or events will be associated with volume
      * control.
      */
-  alerts_mediaplayer_ = MediaPlayer::create(http_content_fetcher_factory, avsCommon::sdkInterfaces::SpeakerInterface::Type::LOCAL,
+  alerts_mediaplayer_ = QTIMediaPlayer::create(http_content_fetcher_factory, avsCommon::sdkInterfaces::SpeakerInterface::Type::LOCAL,
       "AlertsMediaPlayer");
   if (!alerts_mediaplayer_) {
     voiceUIFramework::avsManager::ConsolePrinter::simplePrint("Failed to create media player for alerts!");
@@ -665,6 +714,9 @@ bool AVSManager::setUpSDK() {
     return false;
   }
 
+  if (speaker_mediaplayer_ && audioplayer_mediaplayer_ && alerts_mediaplayer_ && notifications_mediaplayer_ && bluetooth_mediaplayer_ && ringtone_mediaplayer_) {
+    voiceUIFramework::avsManager::ConsolePrinter::simplePrint("All 6 QTIMediaPlayer(adk-mediaplayer) are valid");
+  }
   /*
      * Creating the DefaultClient - this component serves as an out-of-box default object that instantiates and "glues"
      * together all the modules.

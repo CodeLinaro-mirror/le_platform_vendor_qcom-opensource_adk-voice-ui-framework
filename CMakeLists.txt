@@ -15,7 +15,7 @@ endif()
 
 # Add compiler flags for clients (TODO, when required)
 if(BUILD_AVS)
-SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DAVS_CLIENT_ENABLED")
+SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g -DAVS_CLIENT_ENABLED")
 endif(BUILD_AVS)
 
 if(BUILD_MODULAR_CLIENT)
