@@ -45,13 +45,16 @@ namespace voiceUIIntentManager {
 #define NAMESPACE_LED_MANAGER "Led"
 #define NAMESPACE_VOICEUI "Voiceui"
 #define NAMESPACE_BUTTON_MANAGER "Button"
-#define NAMESPACE_CONNECITVITY_MANAGER "Connmgr"
+#define NAMESPACE_CONNECITVITY_MANAGER "connectivity"
 #define NAMESPACE_DISPLAY_MANAGER "display"
 
-//VoiceUI message signals
+// VoiceUI message signals
 #define SIGNAL_VOICEUI_EVENT "event"
 #define VARIANT_NAME_MESSAGE "message"
 #define SIGNAL_START_ONBOARD "start_onboarding"
+#define SIGNAL_VOICEUI_STATUS "voiceui_status"
+#define SIGNAL_SET_DEFAULT_CLIENT "set_default_client"
+#define SIGNAL_SET_MODULAR_CLIENT_PROPS "set_modular_client_props"
 
 // Button message Signals
 #define SIGNAL_BUTTON_PRESSED "pressed"
@@ -61,10 +64,10 @@ namespace voiceUIIntentManager {
 #define VARIANT_VALUE_BUTTON_VOLMUTE "button_VOLMUTE"
 #define VARIANT_VALUE_BUTTON_MIC_MUTE "button_MIC_MUTE"
 #define VARIANT_VALUE_BUTTON_TAP "button_TAP"
-//For DEMO Integration
+// For DEMO Integration
 #define SIGNAL_BUTTON_TAP_AVS "VoiceUI_TAP_AVS"
 #define SIGNAL_BUTTON_TAP_QCASR "VoiceUI_TAP_QCASR"
-//For DEMO Integration
+// For DEMO Integration
 
 // Message Signals
 // Volume
@@ -85,17 +88,23 @@ namespace voiceUIIntentManager {
 #define SIGNAL_AUDIO_TRACK_PLAY_PAUSE_TOGGLE "track_play_pause_toggle"
 #define SIGNAL_AUDIO_TRACK_STOP "track_stop"
 
+// others
 #define SIGNAL_AUDIO_SOURCE_SELECT "source_select"
 #define SIGNAL_NOTIFICATION "notification"
+#define SIGNAL_DB_UPDATED "voiceui_db_updated"
+#define SIGNAL_AVS_AUTHENTICATE "authenticate_avs"
+#define SIGNAL_ONBOARDING_ERROR "onboarding_error"
+#define SIGNAL_ONBOARDING_SUCCESS "onboarding_success"
 
 // Audio Manager Message Signals
 #define SIGNAL_AUDIO_VOLUME_UPDATED "volume_updated"
 #define SIGNAL_AUDIO_MUTE_UPDATED "mute_updated"
 #define SIGNAL_AUDIO_SOURCE_CHANGED "source_changed"
-//Signal Used By Audio manager to update playback status like Playing, Paused or Stopped
+// Signal Used By Audio manager to update playback status like Playing, Paused
+// or Stopped
 #define SIGNAL_AUDIO_PLAYER_STATUS_UPDATE "player_status_update"
 
-//Connectivity Manager, Zigbee Message signals
+// Connectivity Manager, Zigbee Message signals
 #define SIGNAL_SET_ZIGBEE_LIGHT_STATE "set_zigbee_light_state"
 #define SIGNAL_SET_ZIGBEE_DEVICE "set_zigbee_device"
 #define SIGNAL_SET_ZIGBEE_THERMOSTAT "set_zigbee_thermostat"
@@ -103,10 +112,10 @@ namespace voiceUIIntentManager {
 #define SIGNAL_DEC_ZIGBEE_THERMOSTAT_TEMP "dec_zigbee_thermostat_temp"
 #define SIGNAL_SET_ZIGBEE_SECURITY "set_zigbee_security"
 
-//Connectivity Call signal
+// Connectivity Call signal
 #define SIGNAL_HANDLE_CALL "handle_call"
 
-//LED Message Signals
+// LED Message Signals
 #define SIGNAL_LED_START_PATTERN "start_pattern"
 #define SIGNAL_LED_STATUS_IDLE "VoiceUI_Status_IDLE"
 #define SIGNAL_LED_STATUS_LISTENING "VoiceUI_Status_LISTENING"
@@ -119,11 +128,13 @@ namespace voiceUIIntentManager {
 // Volume Step value can be 0.1 as Local ASR has range from 0 to 1
 #define VARIANT_VALUE_STEP_VOLUME 0.1
 
+// Possible NAMEVALUES MAP
 #define VARIANT_NAME_STEP "step"
 #define VARIANT_NAME_VALUE "value"
 #define VARIANT_NAME_TARGET "target"
 #define VARIANT_NAME_TEMPERATURE "temperature"
 #define VARIANT_NAME_STATE "state"
+#define VARIANT_NAME_STATUS "status"
 #define VARIANT_NAME_PATTERN "pattern"
 #define VARIANT_NAME_GROUP "group"
 #define VARIANT_NAME_MUTE "mute"
@@ -131,12 +142,23 @@ namespace voiceUIIntentManager {
 #define VARIANT_NAME_VOLUME_LEVEL "volume"
 #define VARIANT_NAME_KEY "key"
 #define VARIANT_NAME_CLIENT "client"
+#define VARIANT_NAME_URL "url"
+#define VARIANT_NAME_CODE "code"
+#define VARIANT_NAME_ERROR "code"
+#define VARIANT_NAME_REATTEMPT "reattempt"
 
-//displayManager Notification
+// displayManager Notification
 #define VARIANT_NAME_NOTIFICATION_DOMAIN "domain"
 #define VARIANT_NAME_NOTIFICATION_MESSAGE "message"
 #define VARIANT_NAME_NOTIFICATION_DISPLAY_TIME "display_time"
 #define VARIANT_NAME_NOTIFICATION_PRIORITY "priority"
+
+// modular client properties
+#define VARIANT_NAME_MODULAR_CLIENT_PATH "path"
+#define VARIANT_NAME_MODULAR_CLIENT_LANGUAGE "language"
+#define VARIANT_NAME_MODULAR_CLIENT_ASR "asr"
+#define VARIANT_NAME_MODULAR_CLIENT_NLU "nlu"
+#define VARIANT_NAME_MODULAR_CLIENT_TTS "tts"
 
 }  // namespace voiceUIIntentManager
 }  // namespace voiceUIFramework

@@ -450,6 +450,9 @@ class QTIMediaPlayer
   void OnMetadataChanged(void);
 
   std::unique_ptr<const VectorOfTags> collectTags(std::map<adk::MediaPlayer::Tag, std::string>& metadata);
+
+  FILE* log_filename_;
+  size_t file_write_index_;
 };
 
 }  // namespace mediaPlayer

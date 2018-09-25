@@ -67,6 +67,15 @@ class VoiceUIConfig {
       int index, const std::string& key,
       const std::string& subkey);
 
+  // Modifies an existing key in the database
+  template <typename T>
+  bool Write(const T& value, const std::string& key);
+
+  // create = true creates a new key in the database
+  template <typename T>
+  bool Write(const T& value, const std::string& key,
+      bool create);
+
   // Cannot use shared_ptr with private constructor
   explicit VoiceUIConfig(constructor_cookie){};
 
@@ -83,6 +92,28 @@ T VoiceUIConfig::ReadWithDefault(const T& default_value,
   if (!config_db_->Read(&result, key)) {
     syslog(LOG_ERR, "VoiceUIConfig::ReadWithDefault - Error Reading Database %s", key.c_str());
     result = default_value;
+  }
+  return result;
+}
+
+// Template function to write an existing config key.
+template <typename T>
+bool VoiceUIConfig::Write(const T& value,
+    const std::string& key) {
+  bool result;
+  if (!(result = config_db_->Write(value, key, false))) {
+    syslog(LOG_ERR, "VoiceUIConfig::Write - Error Writing Database %s", key.c_str());
+  }
+  return result;
+}
+
+// Template function to write an existing config key or create a new one.
+template <typename T>
+bool VoiceUIConfig::Write(const T& value,
+    const std::string& key, bool create) {
+  bool result;
+  if (!(result = config_db_->Write(value, key, create))) {
+    syslog(LOG_ERR, "VoiceUIConfig::Write - Error Writing Database %s", key.c_str());
   }
   return result;
 }

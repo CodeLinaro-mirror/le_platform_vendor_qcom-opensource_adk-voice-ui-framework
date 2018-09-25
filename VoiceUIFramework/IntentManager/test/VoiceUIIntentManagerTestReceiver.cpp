@@ -216,7 +216,7 @@ TEST_F(VoiceUIIntentManagerTest, MethodTestReceive) {
   ASSERT_EQ(intent_observer_->intent_received_list.at(0), IntentManagerEvent::VOL_UPDATED_EVENT);
   intent_observer_->intent_received_list.pop_back();
 
-  ASSERT_EQ(4.5, intent_observer_->intent_ext_received.volume);
+  ASSERT_EQ(4.5, intent_observer_->intent_ext_received.value_double_1);
 
   // IntentManagerEvent::MUTE_UPDATED_EVENT
   intent_observer_->is_intent_received = false;
@@ -228,7 +228,7 @@ TEST_F(VoiceUIIntentManagerTest, MethodTestReceive) {
   ASSERT_EQ(intent_observer_->intent_received_list.at(0), IntentManagerEvent::MUTE_UPDATED_EVENT);
   intent_observer_->intent_received_list.pop_back();
 
-  ASSERT_EQ(true, intent_observer_->intent_ext_received.mute_state);
+  ASSERT_EQ(true, intent_observer_->intent_ext_received.bool_state);
 
   intent_observer_->is_intent_received = false;
   intent_observer_->intent_received_list.clear();
@@ -239,7 +239,7 @@ TEST_F(VoiceUIIntentManagerTest, MethodTestReceive) {
   ASSERT_EQ(intent_observer_->intent_received_list.at(0), IntentManagerEvent::MUTE_UPDATED_EVENT);
   intent_observer_->intent_received_list.pop_back();
 
-  ASSERT_EQ(false, intent_observer_->intent_ext_received.mute_state);
+  ASSERT_EQ(false, intent_observer_->intent_ext_received.bool_state);
 
   syslog(LOG_INFO, "\n");
   syslog(LOG_INFO, "VoiceUIIntentManagerTest::MethodTestReceive - END");

@@ -505,7 +505,7 @@ void ModularClientManager::ProcessNLUVolumeIntent(const Json::Value& slots) {
         volumeState = VolumeIntentID::MUTE;
         IntentManagerEvent intent = IntentManagerEvent::SET_MUTE_STATE;
         IntentManagerEventExtended intent_ext;
-        intent_ext.mute_state = true;
+        intent_ext.bool_state = true;
         if (client_observer_)
           client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION_QC, intent, intent_ext);
       } else if (!VolumeIntentIDToString(VolumeIntentID::UNMUTE).compare(slots[i]["value"].asString())) {
@@ -513,7 +513,7 @@ void ModularClientManager::ProcessNLUVolumeIntent(const Json::Value& slots) {
 
         IntentManagerEvent intent = IntentManagerEvent::SET_MUTE_STATE;
         IntentManagerEventExtended intent_ext;
-        intent_ext.mute_state = false;
+        intent_ext.bool_state = false;
         if (client_observer_)
           client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION_QC, intent, intent_ext);
       }
@@ -529,9 +529,9 @@ void ModularClientManager::ProcessNLUVolumeIntent(const Json::Value& slots) {
         if (volume_level > 0 && volume_level <= 10) {
           IntentManagerEvent intent = IntentManagerEvent::SET_VOLUME_ABSOLUTE;
           IntentManagerEventExtended intent_ext;
-          intent_ext.volume = (double)volume_level / 10.0;
+          intent_ext.value_double_1 = (double)volume_level / 10.0;
 
-          syslog(LOG_INFO, "ModularClientManager::ProcessNLUVolumeIntent - New volume level (double) = %f", intent_ext.volume);
+          syslog(LOG_INFO, "ModularClientManager::ProcessNLUVolumeIntent - New volume level (double) = %f", intent_ext.value_double_1);
 
           if (client_observer_)
             client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION_QC, intent, intent_ext);
@@ -651,7 +651,7 @@ void ModularClientManager::ProcessNLUThermostatIntent(const Json::Value& slots) 
       case ThermostatIntentID::ABSOLUTE:
         syslog(LOG_INFO, "ModularClientManager::ProcessNLThermostatIntent - Set Temperature %d", temperature);
         intent = IntentManagerEvent::SET_THERMOSTAT_STATE_ABSOLUTE;
-        intent_ext.value = temperature;
+        intent_ext.value_uint = temperature;
 
         if (client_observer_)
           client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION_QC, intent, intent_ext);
@@ -715,7 +715,7 @@ void ModularClientManager::ProcessNLUMusicIntent(const Json::Value& slots) {
     } else {
       //Send Music intent to IntentManager
       IntentManagerEventExtended intent_ext;
-      intent_ext.source = group_target;
+      intent_ext.str_1 = group_target;
 
       if (client_observer_)
         client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION_QC, intent, intent_ext);
@@ -743,7 +743,7 @@ void ModularClientManager::ProcessNLUTelephoneIntent(const Json::Value& slots) {
     //Send Telephone status to IntentManager
     IntentManagerEvent intent = IntentManagerEvent::HANDLE_CALL;
     IntentManagerEventExtended intent_ext;
-    intent_ext.source = command;
+    intent_ext.str_1 = command;
 
     if (client_observer_)
       client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION_QC, intent, intent_ext);
@@ -800,7 +800,7 @@ void ModularClientManager::ProcessNLUConnectionIntent(const Json::Value& slots) 
     //Send Connection status to IntentManager
     IntentManagerEvent intent = IntentManagerEvent::SELECT_SOURCE;
     IntentManagerEventExtended intent_ext;
-    intent_ext.source = target;
+    intent_ext.str_1 = target;
 
     if (client_observer_)
       client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION_QC, intent, intent_ext);

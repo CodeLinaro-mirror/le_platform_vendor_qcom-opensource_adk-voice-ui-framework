@@ -166,7 +166,8 @@ int main(int argc, char **argv) {
       case AVS_AUTHENTICATION:
         syslog(LOG_INFO, "AVS Authentication started...");
         intent = IntentManagerEvent::ONBOARDING_REQUESTED;
-        voice_ui_manager->IntentReceived(intent);
+        intent_ext_.str_1 = "AVS";
+        voice_ui_manager->IntentReceived(intent,intent_ext_);
         break;
       case AVS_LOCALE:
         syslog(LOG_INFO, "AVS locale change triggered ...");
@@ -179,7 +180,7 @@ int main(int argc, char **argv) {
         //  {"ja-JP"},
         //  {"en-AU"},
         //  {"fr-FR"},
-        intent_ext_.source = "en-GB";
+        intent_ext_.str_1 = "en-GB";
         voice_ui_manager->IntentReceived(intent, intent_ext_);
         break;
       case HELP:
