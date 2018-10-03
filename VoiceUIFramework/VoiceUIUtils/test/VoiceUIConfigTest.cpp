@@ -92,7 +92,9 @@ TEST_F(VoiceUIConfigTest, MethodTestReadDb) {
   int ret_value_int;
   bool ret_value_bool;
 
+  //TODO: Fix unit tests with right config keys
   // voiceui.intent.source.tv exists in the database
+
   return_value_string = voice_ui_config->ReadWithDefault<std::string>("eARC", "voiceui.intent.source.tv");
   ASSERT_STREQ("ARC", return_value_string.c_str());
   syslog(LOG_INFO, "Source %s", return_value_string.c_str());
@@ -112,6 +114,11 @@ TEST_F(VoiceUIConfigTest, MethodTestReadDb) {
   return_value_string = voice_ui_config->ReadWithDefault<std::string>("_invalid_path", "voiceui.framework.voice.dump.path");
   ASSERT_STREQ("/data/voice-ui-framework", return_value_string.c_str());
   syslog(LOG_INFO, "Source %s", return_value_string.c_str());
+
+  // AVS Database Settings
+  return_value_string = voice_ui_config->ReadWithDefault<std::string>("abcd", voiceUIUtils::Keys::k_avs_sound_model_);
+  ASSERT_STREQ("/data/voice-ui-framework/sm3_gmm_0703_cnn_jan08_Alexa.uim", return_value_string.c_str());
+
 
   syslog(LOG_INFO, "***** VoiceUIConfigTest::MethodTestReadDb - END");
 

@@ -65,6 +65,9 @@ class Keys {
   static constexpr const char* k_framework_voice_dump_status_ = "voiceui.framework.voice.dump.enabled";
   /** @brief Define path for voice dump files*/
   static constexpr const char* k_framework_voice_dump_path_ = "voiceui.framework.voice.dump.path";
+  /** @brief Multiple wakeword engine, client concurrency*/
+  static constexpr const char* k_framework_client_concurrency_ = "voiceui.framework.clientconcurrency";
+
 
   /** @brief Define if AVS is enable or disable*/
   static constexpr const char* k_avs_status_ = "voiceui.avs.enabled";
@@ -73,18 +76,26 @@ class Keys {
   /** @brief Path for AVS credential file*/
   static constexpr const char* k_avs_credential_file_ = "voiceui.avs.credentialfile";
   /** @brief AVS clientID information*/
-  static constexpr const char* k_avs_client_id_ = "voiceui.avs.cliendid";
+  static constexpr const char* k_avs_client_id_ = "voiceui.avs.clientid";
   /** @brief AVS productID information*/
   static constexpr const char* k_avs_product_id_ = "voiceui.avs.productid";
   /** @brief Path for AVS codebase link authentication database file*/
   static constexpr const char* k_avs_cblauth_db_ = "voiceui.avs.cblauthdb";
   /** @brief AVS sound model for wakeword engine*/
   static constexpr const char* k_avs_sound_model_ = "voiceui.avs.soundmodel";
-
+  /** @brief AVS keyword confidence level for stage 1 SVA for wakeword engine*/
+  static constexpr const char* k_avs_stage1_confidence_ = "voiceui.avs.stage1.confidence";
+  /** @brief AVS keyword confidence level for stage 2 SVA for wakeword engine*/
+  static constexpr const char* k_avs_stage2_confidence_ = "voiceui.avs.stage2.confidence";
   /** @brief Define if Modular Client is enable or disable*/
   static constexpr const char* k_modular_status_ = "voiceui.modular.enabled";
   /** @brief Modular Client sound model for wakeword engine*/
   static constexpr const char* k_modular_sound_model_ = "voiceui.modular.soundmodel";
+  /** @brief Modular keyword confidence level for stage 1 SVA for wakeword engine*/
+  static constexpr const char* k_modular_stage1_confidence_ = "voiceui.modular.stage1.confidence";
+  /** @brief Modular keyword confidence level for stage 2 SVA for wakeword engine*/
+  static constexpr const char* k_modular_stage2_confidence_ = "voiceui.modular.stage2.confidence";
+
   /** @brief List of all languages supported by ASR client*/
   static constexpr const char* k_modular_language_list_ = "voiceui.modular.language.list";
   /** @brief Define ASR language selection*/

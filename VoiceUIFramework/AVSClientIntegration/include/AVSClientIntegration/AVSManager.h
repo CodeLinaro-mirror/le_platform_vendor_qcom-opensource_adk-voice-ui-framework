@@ -56,6 +56,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <iostream>
 #include <sstream>
 #include <vector>
+#include <cmath>
 
 #include <AVSCommon/AVS/Initialization/AlexaClientSDKInit.h>
 #include <AVSCommon/Utils/Configuration/ConfigurationNode.h>
@@ -72,7 +73,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <CBLAuthDelegate/CBLAuthDelegate.h>
 #include <CBLAuthDelegate/SQLiteCBLAuthDelegateStorage.h>
 #include <CapabilitiesDelegate/CapabilitiesDelegate.h>
-#include <MediaPlayer/MediaPlayer.h>
+//#include <MediaPlayer/MediaPlayer.h>
 #include <Notifications/SQLiteNotificationsStorage.h>
 #include <SQLiteStorage/SQLiteMiscStorage.h>
 #include <Settings/SQLiteSettingStorage.h>
@@ -84,12 +85,14 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #include <AVSClientIntegration/AVSAudioRecorderObserver.h>
 #include <AVSClientIntegration/AVSWakeWordObserver.h>
+#include <AVSClientIntegration/QTIMediaPlayer.h>
 #include <AVSClientIntegration/SampleApp/ConnectionObserver.h>
 #include <AVSClientIntegration/SampleApp/ConsolePrinter.h>
 #include <AVSClientIntegration/SampleApp/GuiRenderer.h>
 #include <AVSClientIntegration/SampleApp/InteractionManager.h>
 #include <AVSClientIntegration/SampleApp/UIManager.h>
 #include <AudioRecorder/QAHWManager.h>
+#include <MediaPlayer/Normalizer.h>
 #include <VoiceUIClient/FullSolution/FullVoiceUIClient.h>
 #include <VoiceUIUtils/VoiceUIConfig.h>
 
@@ -144,7 +147,7 @@ class AVSManager : public FullClientManager {
      * @param name The name of the MediaPlayer instance.
      * @return Return shared pointer to the created MediaPlayer instance.
      */
-  using MediaPlayerCreateFunction = std::shared_ptr<mediaPlayer::MediaPlayer> (*)(
+  using MediaPlayerCreateFunction = std::shared_ptr<mediaPlayer::QTIMediaPlayer> (*)(
       std::shared_ptr<avsCommon::sdkInterfaces::HTTPContentFetcherInterfaceFactoryInterface> contentFetcherFactory,
       avsCommon::sdkInterfaces::SpeakerInterface::Type type,
       std::string name);
@@ -191,15 +194,27 @@ class AVSManager : public FullClientManager {
   /// The map of the adapters and their mediaPlayers.
   std::unordered_map<std::string, std::shared_ptr<avsCommon::utils::mediaPlayer::MediaPlayerInterface>> external_music_provider_mediaplayers_map_;
   /// The vector of mediaPlayers for the adapters.
-  std::vector<std::shared_ptr<mediaPlayer::MediaPlayer>> adapter_mediaplayers_;
+  std::vector<std::shared_ptr<mediaPlayer::QTIMediaPlayer>> adapter_mediaplayers_;
 
   //AVS MediaPlayers
+#if 0
   std::shared_ptr<MediaPlayer> speaker_mediaplayer_;
   std::shared_ptr<MediaPlayer> audioplayer_mediaplayer_;
   std::shared_ptr<MediaPlayer> alerts_mediaplayer_;
   std::shared_ptr<MediaPlayer> notifications_mediaplayer_;
   std::shared_ptr<MediaPlayer> bluetooth_mediaplayer_;
   std::shared_ptr<MediaPlayer> ringtone_mediaplayer_;
+#endif
+  std::shared_ptr<QTIMediaPlayer> speaker_mediaplayer_;
+  std::shared_ptr<QTIMediaPlayer> audioplayer_mediaplayer_;
+
+  std::shared_ptr<QTIMediaPlayer> alerts_mediaplayer_;
+  std::shared_ptr<QTIMediaPlayer> notifications_mediaplayer_;
+  std::shared_ptr<QTIMediaPlayer> bluetooth_mediaplayer_;
+  std::shared_ptr<QTIMediaPlayer> ringtone_mediaplayer_;
+
+  void IntentNextTrack(void);
+  void IntentPreviousTrack(void);
 
   /// The map of the adapters and their mediaPlayers.
   std::unordered_map<std::string, std::shared_ptr<avsCommon::sdkInterfaces::SpeakerInterface>>

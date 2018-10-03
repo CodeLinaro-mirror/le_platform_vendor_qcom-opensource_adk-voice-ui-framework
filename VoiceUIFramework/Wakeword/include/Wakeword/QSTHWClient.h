@@ -53,9 +53,6 @@ namespace wakeword {
 
 #define PA_QST_MODULE_ID_PRIMARY "soundtrigger.primary"
 
-// Voice UI Framework Database Keys in context on Wakeword
-#define VUI_WAKEWORD_CONCURRENCY "voiceui.framework.clientconcurrency"
-
 typedef void pa_qst_handle_t;
 using voiceUIFramework::wakeword::KwdDetectionResults;
 using voiceUIFramework::wakeword::SoundTriggerData;
@@ -68,7 +65,6 @@ typedef struct pa_qst_session_data {
   std::string sm_file_path;
   pa_qst_ses_handle_t ses_handle;
   unsigned int num_kws;
-  unsigned int num_users;
 
   // Record the observer actions on the wakeword session
   bool loaded;
@@ -80,25 +76,27 @@ typedef struct pa_qst_session_data {
   unsigned int counter;
   struct sound_trigger_recognition_config *rc_config;
   struct pa_qst_phrase_recognition_event *pa_qst_event;
-  bool versioned_det_event_payload;
   std::shared_ptr<WakeWordCallBackInterface> observer_client;
   // thread object that handles a pa_event_callback
   std::thread pa_event_cb_thread_;
   // Handles concurrency on callbacks
   std::mutex pa_event_mutex_;
 
-  bool capture_kw_buffer;
   int kw_buffer_duration_in_ms;
-
   //Private Database Getter functions
-  bool get_capture_kw_buffer();
   int get_kw_buffer_duration_in_ms();
+  int get_first_stage_confidence_level();
+  int get_second_stage_confidence_level();
   std::string get_soundmodel_path();
-  std::string get_vendor_uuid();
 
   //STHAL Data
   int target_doa_idx;
   int target_channel_idx;
+
+  //Generic Payload
+  int generic_payload_size;
+  unsigned int stage1_cnf_level;
+  unsigned int stage2_cnf_level;
 
   pa_qst_session_data(VoiceUIClientID client, std::shared_ptr<WakeWordCallBackInterface> observer);
   pa_qst_session_data() = delete;
@@ -160,9 +158,6 @@ class QSTHWClient : public WakeWordInterface {
   // PA_QST_PARAMETER_EC_REF_DEVICE
 
   static std::map<std::string, std::string> global_wakeword_params;
-  // Voice Dump Settings
-  static bool voice_dump_enabled_;
-  static const char *voice_dump_path_;
 
   // Map stores the client specific wakeword params from the database
   // Applied at Initiaize to set paramters on STHAL

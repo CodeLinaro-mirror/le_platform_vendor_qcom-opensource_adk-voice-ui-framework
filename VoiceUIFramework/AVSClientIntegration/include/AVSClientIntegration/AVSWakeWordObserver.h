@@ -61,8 +61,7 @@ using namespace alexaClientSDK;
 class AVSWakeWordObserver : public voiceUIFramework::wakeword::WakeWordCallBackInterface {
  public:
   AVSWakeWordObserver(std::shared_ptr<alexaClientSDK::avsCommon::avs::AudioInputStream> stream,
-      std::shared_ptr<alexaClientSDK::defaultClient::DefaultClient> client,
-      alexaClientSDK::capabilityAgents::aip::AudioProvider audioProvider, std::shared_ptr<voiceUIFramework::wakeword::WakeWordInterface> wakeword);
+      std::shared_ptr<alexaClientSDK::defaultClient::DefaultClient> client, std::shared_ptr<voiceUIFramework::wakeword::WakeWordInterface> wakeword);
   virtual ~AVSWakeWordObserver();
 
   /* WakeWordCallBackInterface */
@@ -86,8 +85,8 @@ class AVSWakeWordObserver : public voiceUIFramework::wakeword::WakeWordCallBackI
 
   std::shared_ptr<alexaClientSDK::avsCommon::avs::AudioInputStream> stream_;
   std::weak_ptr<alexaClientSDK::defaultClient::DefaultClient> client_;
-  alexaClientSDK::capabilityAgents::aip::AudioProvider audioProvider_;
   std::unique_ptr<alexaClientSDK::avsCommon::avs::AudioInputStream::Writer> audioBufferWriter_;
+  alexaClientSDK::avsCommon::utils::AudioFormat compatible_audio_format_;
 
   //voice dump file
   FILE* log_filename_;
