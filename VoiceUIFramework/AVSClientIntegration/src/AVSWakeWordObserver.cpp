@@ -34,6 +34,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
  ***************************************************************/
 
 #include <AVSClientIntegration/AVSWakeWordObserver.h>
+#include <cmath>
 
 namespace voiceUIFramework {
 namespace avsManager {
@@ -142,8 +143,10 @@ void AVSWakeWordObserver::OnKeywordDetected(voiceUIFramework::wakeword::KwdDetec
 
   auto temp_client = client_.lock();
   if (temp_client) {
-    alexaClientSDK::avsCommon::avs::AudioInputStream::Index aipBegin = res.keyword_start_index_;
-    alexaClientSDK::avsCommon::avs::AudioInputStream::Index aipEnd = res.keyword_end_index_;
+    // Report to AVS in samples not Bytes
+    //
+    alexaClientSDK::avsCommon::avs::AudioInputStream::Index aipBegin = std::round(res.keyword_start_index_/WORD_SIZE);
+    alexaClientSDK::avsCommon::avs::AudioInputStream::Index aipEnd = std::round(res.keyword_end_index_/WORD_SIZE);
 
     auto startRecognition = false;
 
