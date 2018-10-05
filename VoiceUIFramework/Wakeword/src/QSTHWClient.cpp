@@ -494,6 +494,10 @@ void QSTHWClient::pa_process_detection_event(SessionDataPtr &session_data,
   kwd_result.keyword_end_index_ = -1;
   kwd_result.detection_count_ = ++session_data->counter;
 
+  syslog(LOG_INFO,
+      "QSTHWClient::pa_process_detection_event():: detection count %d ",
+      kwd_result.detection_count_);
+
   phrase_event = event->phrase_event;
   if (session_data->generic_payload_size != 0) {
     // Case VT Alexa SM running on  ADSP
