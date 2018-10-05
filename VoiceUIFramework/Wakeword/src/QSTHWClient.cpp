@@ -48,6 +48,7 @@ namespace wakeword {
 // Static Members Declaration
 std::weak_ptr<QSTHWClient> QSTHWClient::qsthwClient_ptr_;
 std::map<std::string, std::string> QSTHWClient::global_wakeword_params;
+std::mutex getlck;
 
 #define SM_MINOR_VERSION 1
 #define SM_MINOR_VERSION_2 2
@@ -90,7 +91,7 @@ pa_qst_session_data::pa_qst_session_data(
     // For all other clients
     kw_buffer_duration_in_ms = 0;
     generic_payload_size = 0;
-    stage1_cnf_level = 0;
+    stage1_cnf_level = get_first_stage_confidence_level();
     stage2_cnf_level = 0;
   }
   vendor_uuid = qc_uuid;
@@ -123,7 +124,9 @@ void pa_qst_session_data::log_session_data() {
 // SingleTon Getter Function
 //
 
+
 std::shared_ptr<QSTHWClient> QSTHWClient::Get() {
+  getlck.lock();
   std::shared_ptr<QSTHWClient> qsthwClient_ptr = qsthwClient_ptr_.lock();
   if (!qsthwClient_ptr) {
     qsthwClient_ptr.reset(new QSTHWClient());
@@ -131,6 +134,7 @@ std::shared_ptr<QSTHWClient> QSTHWClient::Get() {
     // TODO:Initialize to fetch database settings instead of having that in
     // constructor
   }
+  getlck.unlock();
   return std::shared_ptr<QSTHWClient>(qsthwClient_ptr_);
 }
 //
@@ -400,6 +404,8 @@ bool QSTHWClient::pa_process_add_observer(SessionDataPtr &session_data) {
       sm_levels->kw_levels[j].num_user_levels = 0;
     }
     // CNN stitched Sound models
+
+    // COMMENT BELOW FOR STAGE 1 and Make changes to db file to pick right sound model
     conf_levels->num_sound_models++;
     i++;
     sm_levels = (struct sound_model_conf_levels *)&conf_levels->conf_levels[i];
@@ -1134,6 +1140,11 @@ int pa_qst_session_data::get_first_stage_confidence_level() {
         voiceUIUtils::Keys::k_avs_stage1_confidence_);
     if (it != QSTHWClient::global_wakeword_params.end())
       return std::stoi(it->second);
+  }else if (clientid == VoiceUIClientID::MODULAR_SOLUTION_QC) {
+    auto it = QSTHWClient::global_wakeword_params.find(
+        voiceUIUtils::Keys::k_modular_stage1_confidence_);
+    if (it != QSTHWClient::global_wakeword_params.end())
+      return std::stoi(it->second);
   }
   return 0;
 }
@@ -1164,7 +1175,7 @@ bool QSTHWClient::AddObserver(
   std::lock_guard<std::mutex> lock(wakeword_mutex_);
 
   bool ret = false;
-  auto index = ClientIDToIndex(client_id);
+  int index = ClientIDToIndex(client_id);
 
   syslog(LOG_INFO, "Thread %x    ++QSTHWClient::AddObserver - Client: %s",
       std::this_thread::get_id(), ClientIDToString(client_id).c_str());
@@ -1197,10 +1208,12 @@ bool QSTHWClient::AddObserver(
           return ret;
         }
       }
-      syslog(LOG_INFO, "QSTHWClient::AddObserver - %s Client Supported",
-          ClientIDToString(client_id).c_str());
+      syslog(LOG_INFO, "QSTHWClient::AddObserver - %s Client Supported Index %d",
+          ClientIDToString(client_id).c_str(), index);
+
       client_data_map_[index] =
           SessionDataPtr(new pa_qst_session_data_t(client_id, observer));
+
       // Returns std::future, TODO: Add code to handle futures
       auto future_func = std::async(std::launch::async, [&]() {
         if (!pa_process_add_observer(client_data_map_.at(index))) {
@@ -1223,18 +1236,19 @@ bool QSTHWClient::AddObserver(
     } break;
   }
 
-  syslog(LOG_INFO, "--QSTHWClient::AddObserver - Client: %s",
-      ClientIDToString(client_id).c_str());
+  syslog(LOG_INFO, "--3QSTHWClient::AddObserver - Client: %s Size %d",
+      ClientIDToString(client_id).c_str(), client_data_map_.size());
   return ret;
 }
 
 bool QSTHWClient::GetClientIdFromHdl(pa_qst_ses_handle_t hdl,
     VoiceUIClientID &clientid) {
+
   syslog(LOG_INFO, "Thread %x    ++--QSTHWClient::GetClientIdFromHdl",
       std::this_thread::get_id());
   for (auto &x : client_data_map_) {
-    if (x.second) {
-      if (x.second->ses_handle == hdl) {
+    if (client_data_map_.at(x.first)) {
+      if (client_data_map_.at(x.first)->ses_handle == hdl) {
         clientid = x.second->clientid;
         syslog(LOG_INFO, "GetClientIdFromHdl:: %d handle client id  %s", hdl,
             ClientIDToString(clientid).c_str());

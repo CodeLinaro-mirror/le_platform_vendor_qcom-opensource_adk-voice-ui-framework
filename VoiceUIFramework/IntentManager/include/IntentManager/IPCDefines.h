@@ -79,7 +79,7 @@ namespace voiceUIIntentManager {
 #define SIGNAL_AUDIO_MUTE_TOGGLE "mute_toggle"
 #define SIGNAL_AUDIO_MUTE_SET "mute_set"
 #define SIGNAL_AUDIO_TRACK_NEXT "track_next"
-#define SIGNAL_AUDIO_TRACK_PREVIOUS "track_previous"
+#define SIGNAL_AUDIO_TRACK_PREVIOUS "track_prev"
 #define SIGNAL_AUDIO_TRACK_PLAY "track_play"
 #define SIGNAL_AUDIO_TRACK_PAUSE "track_pause"
 #define SIGNAL_AUDIO_TRACK_PLAY_PAUSE_TOGGLE "track_play_pause_toggle"
