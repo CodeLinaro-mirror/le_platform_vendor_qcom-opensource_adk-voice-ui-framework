@@ -45,6 +45,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include "gtest/gtest.h"
 
 using namespace std;
+using voiceUIFramework::voiceUIUtils::Keys;
 using voiceUIFramework::voiceUIUtils::VoiceUIConfig;
 
 namespace {
@@ -116,7 +117,7 @@ TEST_F(VoiceUIConfigTest, MethodTestReadDb) {
   syslog(LOG_INFO, "Source %s", return_value_string.c_str());
 
   // AVS Database Settings
-  return_value_string = voice_ui_config->ReadWithDefault<std::string>("abcd", voiceUIUtils::Keys::k_avs_sound_model_);
+  return_value_string = voice_ui_config->ReadWithDefault<std::string>("abcd", voiceUIFramework::voiceUIUtils::Keys::k_avs_sound_model_);
   ASSERT_STREQ("/data/voice-ui-framework/sm3_gmm_0703_cnn_jan08_Alexa.uim", return_value_string.c_str());
 
 

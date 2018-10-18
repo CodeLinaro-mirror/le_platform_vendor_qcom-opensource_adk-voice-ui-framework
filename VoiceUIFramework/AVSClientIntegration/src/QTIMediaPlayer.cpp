@@ -93,7 +93,7 @@ std::shared_ptr<QTIMediaPlayer> QTIMediaPlayer::create(
     std::shared_ptr<avsCommon::sdkInterfaces::HTTPContentFetcherInterfaceFactoryInterface> contentFetcherFactory,
     SpeakerInterface::Type type,
     std::string name) {
-  syslog(LOG_INFO, "QTIMediaPlayer: createCalled ");
+  syslog(LOG_DEBUG, "QTIMediaPlayer: createCalled ");
 
   std::shared_ptr<QTIMediaPlayer> mediaPlayer(new QTIMediaPlayer(contentFetcherFactory, type, name));
   if (mediaPlayer->init(name)) {
@@ -104,7 +104,7 @@ std::shared_ptr<QTIMediaPlayer> QTIMediaPlayer::create(
 };
 
 QTIMediaPlayer::~QTIMediaPlayer() {
-  syslog(LOG_INFO, "~QTIMediaPlayerCalled");
+  syslog(LOG_DEBUG, "~QTIMediaPlayerCalled");
   cleanUpSource();
 }
 
@@ -113,7 +113,7 @@ QTIMediaPlayer::~QTIMediaPlayer() {
 QTIMediaPlayer::SourceId QTIMediaPlayer::setSource(
     std::shared_ptr<avsCommon::avs::attachment::AttachmentReader> reader,
     const avsCommon::utils::AudioFormat* audioFormat) {
-  syslog(LOG_INFO, "QTIMediaPlayer : setSourceCalled and sourceType = AttachmentReader");
+  syslog(LOG_DEBUG, "QTIMediaPlayer : setSourceCalled and sourceType = AttachmentReader");
   std::promise<QTIMediaPlayer::SourceId> promise;
   auto future = promise.get_future();
 
@@ -123,7 +123,7 @@ QTIMediaPlayer::SourceId QTIMediaPlayer::setSource(
 }
 
 QTIMediaPlayer::SourceId QTIMediaPlayer::setSource(std::shared_ptr<std::istream> stream, bool repeat) {
-  syslog(LOG_INFO, "QTIMediaPlayer : setSourceCalled and sourceType = istream");
+  syslog(LOG_DEBUG, "QTIMediaPlayer : setSourceCalled and sourceType = istream");
   std::promise<QTIMediaPlayer::SourceId> promise;
   auto future = promise.get_future();
 
@@ -133,7 +133,7 @@ QTIMediaPlayer::SourceId QTIMediaPlayer::setSource(std::shared_ptr<std::istream>
 }
 
 QTIMediaPlayer::SourceId QTIMediaPlayer::setSource(const std::string& url, std::chrono::milliseconds offset) {
-  syslog(LOG_INFO, "QTIMediaPlayer : setSourceForUrlCalled and url = %s ", url.c_str());
+  syslog(LOG_DEBUG, "QTIMediaPlayer : setSourceForUrlCalled and url = %s ", url.c_str());
   std::promise<QTIMediaPlayer::SourceId> promise;
   auto future = promise.get_future();
 
@@ -143,19 +143,17 @@ QTIMediaPlayer::SourceId QTIMediaPlayer::setSource(const std::string& url, std::
 }
 
 uint64_t QTIMediaPlayer::getNumBytesBuffered() {
-  syslog(LOG_INFO, "QTIMediaPlayer : getNumBytesBuffered ");
+  syslog(LOG_DEBUG, "QTIMediaPlayer : getNumBytesBuffered ");
   if (player) {
-    syslog(LOG_INFO, "QTIMediaPlayer : getNumBytesBuffered : ADK-MP GetBufferLevelCalled");
     return player->GetBufferLevel();
   } else {
-    syslog(LOG_INFO, "QTIMediaPlayer : getNumBytesBuffered : ADK-MP error nullptr");
+    syslog(LOG_ERR, "QTIMediaPlayer : getNumBytesBuffered : ADK-MP error nullptr");
   }
-  syslog(LOG_INFO, "QTIMediaPlayer : getNumBytesBuffered : 0");
   return 0;
 }
 
 bool QTIMediaPlayer::play(QTIMediaPlayer::SourceId id) {
-  syslog(LOG_INFO, "QTIMediaPlayer : playCalled");
+  syslog(LOG_DEBUG, "QTIMediaPlayer : playCalled");
   std::promise<bool> promise;
   auto future = promise.get_future();
 
@@ -165,7 +163,7 @@ bool QTIMediaPlayer::play(QTIMediaPlayer::SourceId id) {
 }
 
 bool QTIMediaPlayer::stop(QTIMediaPlayer::SourceId id) {
-  syslog(LOG_INFO, "QTIMediaPlayer : stopCalled");
+  syslog(LOG_DEBUG, "QTIMediaPlayer : stopCalled");
   std::promise<bool> promise;
   auto future = promise.get_future();
 
@@ -175,7 +173,7 @@ bool QTIMediaPlayer::stop(QTIMediaPlayer::SourceId id) {
 }
 
 bool QTIMediaPlayer::pause(QTIMediaPlayer::SourceId id) {
-  syslog(LOG_INFO, "QTIMediaPlayer : pausedCalled");
+  syslog(LOG_DEBUG, "QTIMediaPlayer : pausedCalled");
   std::promise<bool> promise;
   auto future = promise.get_future();
 
@@ -185,7 +183,7 @@ bool QTIMediaPlayer::pause(QTIMediaPlayer::SourceId id) {
 }
 
 bool QTIMediaPlayer::resume(QTIMediaPlayer::SourceId id) {
-  syslog(LOG_INFO, "QTIMediaPlayer : resumeCalled");
+  syslog(LOG_DEBUG, "QTIMediaPlayer : resumeCalled");
 
   std::promise<bool> promise;
   auto future = promise.get_future();
@@ -196,7 +194,7 @@ bool QTIMediaPlayer::resume(QTIMediaPlayer::SourceId id) {
 }
 
 std::chrono::milliseconds QTIMediaPlayer::getOffset(QTIMediaPlayer::SourceId id) {
-  syslog(LOG_INFO, "QTIMediaPlayer : getOffsetCalled");
+  syslog(LOG_DEBUG, "QTIMediaPlayer : getOffsetCalled");
 
   std::promise<std::chrono::milliseconds> promise;
   auto future = promise.get_future();
@@ -207,7 +205,7 @@ std::chrono::milliseconds QTIMediaPlayer::getOffset(QTIMediaPlayer::SourceId id)
 }
 
 void QTIMediaPlayer::setObserver(std::shared_ptr<MediaPlayerObserverInterface> observer) {
-  syslog(LOG_INFO, "QTIMediaPlayer : setObserverCalled");
+  syslog(LOG_DEBUG, "QTIMediaPlayer : setObserverCalled");
   std::promise<void> promise;
   auto future = promise.get_future();
 
@@ -217,7 +215,7 @@ void QTIMediaPlayer::setObserver(std::shared_ptr<MediaPlayerObserverInterface> o
 }
 
 bool QTIMediaPlayer::setVolume(int8_t volume) {
-  syslog(LOG_INFO, "QTIMediaPlayer : setVolumeCalled=%d", volume);
+  syslog(LOG_DEBUG, "QTIMediaPlayer : setVolumeCalled=%d", volume);
 
   std::promise<bool> promise;
   auto future = promise.get_future();
@@ -228,19 +226,19 @@ bool QTIMediaPlayer::setVolume(int8_t volume) {
 }
 
 void QTIMediaPlayer::handleSetVolumeInternal(double gstVolume) {
-  syslog(LOG_INFO, "QTIMediaPlayer : handleSetVolumeInternal: and gstVolume=%f", gstVolume);
+  syslog(LOG_DEBUG, "QTIMediaPlayer : handleSetVolumeInternal: and gstVolume=%f", gstVolume);
   if (gstVolume == 0) {
     //g_object_set(m_pipeline.volume, "volume", VOLUME_ZERO, NULL);
 
     auto res = player->SetVolume(VOLUME_ZERO);
     if (!res) {
-      syslog(LOG_INFO, "QTIMediaPlayer : handleSetVolumeInternal SetVolume(VOLUME_ZERO) Fail");
+      syslog(LOG_ERR, "QTIMediaPlayer : handleSetVolumeInternal SetVolume(VOLUME_ZERO) Fail");
     }
   } else {
     // g_object_set(m_pipeline.volume, "volume", gstVolume, NULL);
     auto res = player->SetVolume(gstVolume);
     if (!res) {
-      syslog(LOG_INFO, "QTIMediaPlayer : handleSetVolumeInternal SetVolume(gstVolume) Fail");
+      syslog(LOG_ERR, "QTIMediaPlayer : handleSetVolumeInternal SetVolume(gstVolume) Fail");
     }
   }
 }
@@ -248,11 +246,11 @@ void QTIMediaPlayer::handleSetVolumeInternal(double gstVolume) {
 void QTIMediaPlayer::handleSetVolume(std::promise<bool>* promise, int8_t volume) {
   syslog(LOG_INFO, "QTIMediaPlayer : handleSetVolumeCalled new_volume=%d", volume);
 
-  //*************** added to avoid infinite loop : do not call setvolume if previous volume is same as new volume************************
+  //*************** do not call setvolume if current volume is same as new volume************************
   auto toAVSVolume =
       Normalizer::create(GST_SET_VOLUME_MIN, GST_SET_VOLUME_MAX, AVS_SET_VOLUME_MIN, AVS_SET_VOLUME_MAX);
   if (!toAVSVolume) {
-    syslog(LOG_INFO, "QTIMediaPlayer :handleSetVolumeCalledFailed reason : createNormalizerFailed");
+    syslog(LOG_ERR, "QTIMediaPlayer :handleSetVolumeCalledFailed reason : createNormalizerFailed");
     promise->set_value(false);
     return;
   }
@@ -263,35 +261,35 @@ void QTIMediaPlayer::handleSetVolume(std::promise<bool>* promise, int8_t volume)
   gstVolume1 = player->GetVolume();
 
   if (!toAVSVolume->normalize(gstVolume1, &avsVolume)) {
-    syslog(LOG_INFO, "QTIMediaPlayer : handleSetVolumeCalledFailed reason : normalizeVolumeFailed");
+    syslog(LOG_ERR, "QTIMediaPlayer : handleSetVolumeCalledFailed reason : normalizeVolumeFailed");
     promise->set_value(false);
     return;
   }
 
   // AVS Volume will be between 0 and 100.
-  int8_t prev_volume = static_cast<int8_t>(std::round(avsVolume));
-  syslog(LOG_INFO, "QTIMediaPlayer : handleSetVolumeCalled prev_volume=%d", prev_volume);
+  int8_t cur_volume = static_cast<int8_t>(std::round(avsVolume));
+  syslog(LOG_DEBUG, "QTIMediaPlayer : handleSetVolumeCalled cur_volume=%d", cur_volume);
 
-  if (volume == prev_volume) {
-    syslog(LOG_INFO, "QTIMediaPlayer : handleSetVolumeCalled: new_volume is same as prev_volume so return");
+  if (volume == cur_volume) {
+    syslog(LOG_INFO, "QTIMediaPlayer : handleSetVolumeCalled: new_volume is same as cur_volume so return");
     promise->set_value(true);
     return;
   }
-  syslog(LOG_INFO, "QTIMediaPlayer : handleSetVolumeCalled: new_volume!= prev_volume ");
+  //*************** do not call setvolume if current volume is same as new volume************************
 
-  //*************** added to avoid infinite loop************************
+  syslog(LOG_INFO, "QTIMediaPlayer : handleSetVolumeCalled: new_volume!= cur_volume ");
 
   auto toGstVolume =
       Normalizer::create(AVS_SET_VOLUME_MIN, AVS_SET_VOLUME_MAX, GST_SET_VOLUME_MIN, GST_SET_VOLUME_MAX);
   if (!toGstVolume) {
-    syslog(LOG_INFO, "QTIMediaPlayer : handleSetVolumeFailed  reason: createNormalizerFailed");
+    syslog(LOG_ERR, "QTIMediaPlayer : handleSetVolumeFailed  reason: createNormalizerFailed");
     promise->set_value(false);
     return;
   }
   double gstVolume;
 
   if (!toGstVolume->normalize(volume, &gstVolume)) {
-    syslog(LOG_INFO, "QTIMediaPlayer : handleSetVolumeFailed  reason: normalizeVolumeFailed");
+    syslog(LOG_ERR, "QTIMediaPlayer : handleSetVolumeFailed  reason: normalizeVolumeFailed");
     promise->set_value(false);
     return;
   }
@@ -300,7 +298,7 @@ void QTIMediaPlayer::handleSetVolume(std::promise<bool>* promise, int8_t volume)
 }
 
 bool QTIMediaPlayer::adjustVolume(int8_t delta) {
-  syslog(LOG_INFO, "QTIMediaPlayer : adjustVolumeCalled=%d", delta);
+  syslog(LOG_DEBUG, "QTIMediaPlayer : adjustVolumeCalled=%d", delta);
 
   std::promise<bool> promise;
   auto future = promise.get_future();
@@ -316,7 +314,7 @@ void QTIMediaPlayer::handleAdjustVolume(std::promise<bool>* promise, int8_t delt
       Normalizer::create(AVS_ADJUST_VOLUME_MIN, AVS_ADJUST_VOLUME_MAX, GST_ADJUST_VOLUME_MIN, GST_ADJUST_VOLUME_MAX);
 
   if (!toGstDeltaVolume) {
-    syslog(LOG_INFO, "QTIMediaPlayer : handleAdjustVolumeFailed  reason: createNormalizerFailed");
+    syslog(LOG_ERR, "QTIMediaPlayer : handleAdjustVolumeFailed  reason: createNormalizerFailed");
     promise->set_value(false);
     return;
   }
@@ -327,7 +325,7 @@ void QTIMediaPlayer::handleAdjustVolume(std::promise<bool>* promise, int8_t delt
 
   double gstDelta;
   if (!toGstDeltaVolume->normalize(delta, &gstDelta)) {
-    syslog(LOG_INFO, "QTIMediaPlayer : adjustVolumeFailed  reason: normalizeVolumeFailed");
+    syslog(LOG_ERR, "QTIMediaPlayer : adjustVolumeFailed  reason: normalizeVolumeFailed");
     promise->set_value(false);
     return;
   }
@@ -344,7 +342,7 @@ void QTIMediaPlayer::handleAdjustVolume(std::promise<bool>* promise, int8_t delt
 }
 
 bool QTIMediaPlayer::setMute(bool mute) {
-  syslog(LOG_INFO, "QTIMediaPlayer : setMuteCalled=%d", mute);
+  syslog(LOG_DEBUG, "QTIMediaPlayer : setMuteCalled=%d", mute);
 
   std::promise<bool> promise;
   auto future = promise.get_future();
@@ -357,19 +355,18 @@ bool QTIMediaPlayer::setMute(bool mute) {
 void QTIMediaPlayer::handleSetMute(std::promise<bool>* promise, bool mute) {
   syslog(LOG_INFO, "QTIMediaPlayer : handleSetMuteCalled new_mute=%d", mute);
 
-  //*************** added to avoid infinite loop :do not call setmute if previous mute is same as new mute************************
-  bool prev_mute = player->GetMute();
+  //*************** do not call setmute if current_mute value is same as new_mute value***********************
+  bool cur_mute = player->GetMute();
 
-  syslog(LOG_INFO, "QTIMediaPlayer : handleSetMuteCalled prev_mute=%d", prev_mute);
+  syslog(LOG_DEBUG, "QTIMediaPlayer : handleSetMuteCalled cur_mute=%d", cur_mute);
 
-  if (mute == prev_mute) {
-    syslog(LOG_INFO, "QTIMediaPlayer : handleSetMuteCalled: new_mute is same as prev_mute so return");
+  if (mute == cur_mute) {
+    syslog(LOG_INFO, "QTIMediaPlayer : handleSetMuteCalled: new_mute is same as cur_mute so return");
     promise->set_value(true);
     return;
   }
-  syslog(LOG_INFO, "QTIMediaPlayer : handleSetMuteCalled: new_mute!= prev_mute ");
-
-  //*************** added to avoid infinite loop : do not call setvolume if previous volume is same as new volume************************
+  //*************** do not call setmute if current_mute value is same as new_mute value***********************
+  syslog(LOG_INFO, "QTIMediaPlayer : handleSetMuteCalled: new_mute!= cur_mute ");
 
   player->SetMute(mute);
 
@@ -377,7 +374,7 @@ void QTIMediaPlayer::handleSetMute(std::promise<bool>* promise, bool mute) {
 }
 
 bool QTIMediaPlayer::getSpeakerSettings(SpeakerInterface::SpeakerSettings* settings) {
-  syslog(LOG_INFO, "QTIMediaPlayer : getSpeakerSettingsCalled");
+  syslog(LOG_DEBUG, "QTIMediaPlayer : getSpeakerSettingsCalled");
 
   std::promise<bool> promise;
   auto future = promise.get_future();
@@ -389,9 +386,9 @@ bool QTIMediaPlayer::getSpeakerSettings(SpeakerInterface::SpeakerSettings* setti
 void QTIMediaPlayer::handleGetSpeakerSettings(
     std::promise<bool>* promise,
     avsCommon::sdkInterfaces::SpeakerInterface::SpeakerSettings* settings) {
-  syslog(LOG_INFO, "QTIMediaPlayer : handleGetSpeakerSettingsCalled");
+  syslog(LOG_DEBUG, "QTIMediaPlayer : handleGetSpeakerSettingsCalled");
   if (!settings) {
-    syslog(LOG_INFO, "QTIMediaPlayer : getSpeakerSettingsFailed reason : nullSettings");
+    syslog(LOG_ERR, "QTIMediaPlayer : getSpeakerSettingsFailed reason : nullSettings");
     promise->set_value(false);
     return;
   }
@@ -399,7 +396,7 @@ void QTIMediaPlayer::handleGetSpeakerSettings(
   auto toAVSVolume =
       Normalizer::create(GST_SET_VOLUME_MIN, GST_SET_VOLUME_MAX, AVS_SET_VOLUME_MIN, AVS_SET_VOLUME_MAX);
   if (!toAVSVolume) {
-    syslog(LOG_INFO, "QTIMediaPlayer : handleGetSpeakerSettingsFailed reason : createNormalizerFailed");
+    syslog(LOG_ERR, "QTIMediaPlayer : handleGetSpeakerSettingsFailed reason : createNormalizerFailed");
     promise->set_value(false);
     return;
   }
@@ -412,7 +409,7 @@ void QTIMediaPlayer::handleGetSpeakerSettings(
   mute = player->GetMute();
 
   if (!toAVSVolume->normalize(gstVolume, &avsVolume)) {
-    syslog(LOG_INFO, "QTIMediaPlayer : handleGetSpeakerSettingsFailed reason : normalizeVolumeFailed");
+    syslog(LOG_ERR, "QTIMediaPlayer : handleGetSpeakerSettingsFailed reason : normalizeVolumeFailed");
     promise->set_value(false);
     return;
   }
@@ -421,12 +418,12 @@ void QTIMediaPlayer::handleGetSpeakerSettings(
   settings->volume = static_cast<int8_t>(std::round(avsVolume));
   settings->mute = mute;
 
-  syslog(LOG_INFO, "QTIMediaPlayer : handleGetSpeakerSettings: volume=%d and mute=%d", settings->volume, settings->mute);
+  syslog(LOG_DEBUG, "QTIMediaPlayer : handleGetSpeakerSettings: volume=%d and mute=%d", settings->volume, settings->mute);
   promise->set_value(true);
 }
 
 SpeakerInterface::Type QTIMediaPlayer::getSpeakerType() {
-  syslog(LOG_INFO, "QTIMediaPlayer : getSpeakerTypeCalled");
+  syslog(LOG_DEBUG, "QTIMediaPlayer : getSpeakerTypeCalled");
   return m_speakerType;
 }
 
@@ -438,7 +435,7 @@ QTIMediaPlayer::QTIMediaPlayer(
 }
 
 void QTIMediaPlayer::tearDownTransientPipelineElements() {
-  ACSDK_DEBUG9(LX("tearDownTransientPipelineElements"));
+  syslog(LOG_DEBUG, "QTIMediaPlayer : tearDownTransientPipelineElements ");
   saveOffsetBeforeTeardown();
   if (m_currentId != ERROR_SOURCE_ID) {
     sendPlaybackStopped();
@@ -461,9 +458,9 @@ void QTIMediaPlayer::tearDownTransientPipelineElements() {
 }
 
 void QTIMediaPlayer::saveOffsetBeforeTeardown() {
-  syslog(LOG_INFO, "QTIMediaPlayer : saveOffsetBeforeTeardown ");
+  syslog(LOG_DEBUG, "QTIMediaPlayer : saveOffsetBeforeTeardown ");
   if (player) {
-    syslog(LOG_INFO, "QTIMediaPlayer : saveOffsetBeforeTeardown : ADK-MP - GetPositionCalled");
+    syslog(LOG_DEBUG, "QTIMediaPlayer : saveOffsetBeforeTeardown : ADK-MP - GetPositionCalled");
     std::chrono::nanoseconds res = player->GetPosition();
 
     if (res != std::chrono::nanoseconds(0)) {
@@ -474,21 +471,22 @@ void QTIMediaPlayer::saveOffsetBeforeTeardown() {
       }
       m_offsetBeforeTeardown =
           (startStreamingPoint + std::chrono::duration_cast<std::chrono::milliseconds>(res));
-
+      syslog(LOG_INFO, "QTIMediaPlayer : saveOffsetBeforeTeardown : success");
+      std::cout << "m_offsetBeforeTeardown = " << m_offsetBeforeTeardown.count() << std::endl;
       return;
     } else {
-      syslog(LOG_INFO, "QTIMediaPlayer : saveOffsetBeforeTeardown : ADK-MP - GetPosition failed");
+      syslog(LOG_ERR, "QTIMediaPlayer : saveOffsetBeforeTeardown : ADK-MP - GetPosition failed");
       m_offsetBeforeTeardown = MEDIA_PLAYER_INVALID_OFFSET;
       return;
     }
   } else {
-    syslog(LOG_INFO, "QTIMediaPlayer : saveOffsetBeforeTeardown : ADK-MP - error nullptr");
+    syslog(LOG_ERR, "QTIMediaPlayer : saveOffsetBeforeTeardown : ADK-MP - error nullptr");
     m_offsetBeforeTeardown = MEDIA_PLAYER_INVALID_OFFSET;
   }
 }
 
 bool QTIMediaPlayer::init(std::string type) {
-  syslog(LOG_INFO, "QTIMediaPlayer : init ");
+  syslog(LOG_DEBUG, "QTIMediaPlayer : init ");
 
   //To-do need to check which StreamType to choose at the time creation
   std::unique_ptr<adk::MediaPlayer> temp_player;
@@ -507,19 +505,19 @@ bool QTIMediaPlayer::init(std::string type) {
   } else if (type == "UnitTestMediaPlayer") {
     temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-UnitTestMediaPlayer", adk::MediaPlayer::StreamType::Cue);
   } else {
-    syslog(LOG_INFO, "QTIMediaPlayer : init : ADK-MP no match found to create");
+    syslog(LOG_DEBUG, "QTIMediaPlayer : init : ADK-MP no match found to create");
   }
 
   if (temp_player != nullptr) {
     player = std::move(temp_player);
     syslog(LOG_INFO, "QTIMediaPlayer : init :  ADK-MP =%s - created successfully", type.c_str());
   } else {
-    syslog(LOG_INFO, "QTIMediaPlayer : init:  ADK-MP=%s - error to create", type.c_str());
+    syslog(LOG_ERR, "QTIMediaPlayer : init:  ADK-MP=%s - error to create", type.c_str());
     return false;
   }
 
   //register callbacks for Adk-Mediaplayer
-  syslog(LOG_INFO, "QTIMediaPlayer : init: register callbacks for ADK-MP=%s", type.c_str());
+  syslog(LOG_DEBUG, "QTIMediaPlayer : init: register callbacks for ADK-MP=%s", type.c_str());
   auto OnEndOfStream = std::bind(std::mem_fn(&QTIMediaPlayer::OnEndOfStream), this);
   auto OnError_Adk = std::bind(std::mem_fn(&QTIMediaPlayer::OnError_Adk), this, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3);
   auto OnStateChanged = std::bind(std::mem_fn(&QTIMediaPlayer::OnStateChanged), this, std::placeholders::_1);
@@ -536,18 +534,19 @@ bool QTIMediaPlayer::init(std::string type) {
 }
 
 bool QTIMediaPlayer::queryIsSeekable(bool* isSeekable) {
-  syslog(LOG_INFO, "QTIMediaPlayer : queryIsSeekable ");
+  syslog(LOG_DEBUG, "QTIMediaPlayer : queryIsSeekable ");
   if (player) {
     bool res = player->IsSeekable();
     if (res) {
       *isSeekable = true;
+      syslog(LOG_INFO, "QTIMediaPlayer : queryIsSeekable : ADK-MP - isseekable(): it is seekable()");
       return true;
     } else {
-      syslog(LOG_INFO, "QTIMediaPlayer : queryIsSeekable : ADK-MP - isseekableFail");
+      syslog(LOG_ERR, "QTIMediaPlayer : queryIsSeekable : ADK-MP - isseekableFail res: it is not seekable()");
       return false;
     }
   } else {
-    syslog(LOG_INFO, "QTIMediaPlayer : queryIsSeekable : ADK-MP - error nullptr");
+    syslog(LOG_ERR, "QTIMediaPlayer : queryIsSeekable : ADK-MP - error nullptr");
     return false;
   }
   //ToDo check if it can be removed
@@ -558,7 +557,7 @@ bool QTIMediaPlayer::seek() {
   bool seekSuccessful = true;
   syslog(LOG_INFO, "QTIMediaPlayer : seek ");
   if (!m_offsetManager.isSeekable() || !m_offsetManager.isSeekPointSet()) {
-    syslog(LOG_INFO, "QTIMediaPlayer : seekFailed reason isSeekable and seekPointSet is not set ");
+    syslog(LOG_DEBUG, "QTIMediaPlayer : seekFailed reason isSeekable and seekPointSet is not set ");
     seekSuccessful = false;
   } else {
     if (player) {
@@ -567,9 +566,14 @@ bool QTIMediaPlayer::seek() {
       if (res == adk::MediaPlayer::Failure) {
         syslog(LOG_INFO, "QTIMediaPlayer : seek : ADK-MP - seek failed");
         seekSuccessful = false;
+      } else {
+        syslog(LOG_INFO, "QTIMediaPlayer : seek : ADK-MP - seek successful");
+        std::cout << "Seek point = "
+                  << std::chrono::duration_cast<std::chrono::nanoseconds>(m_offsetManager.getSeekPoint()).count()
+                  << std::endl;
       }
     } else {
-      syslog(LOG_INFO, "QTIMediaPlayer : seek : ADK-MP - error nullptr");
+      syslog(LOG_ERR, "QTIMediaPlayer : seek : ADK-MP - error nullptr");
       seekSuccessful = false;
     }
   }
@@ -579,21 +583,22 @@ bool QTIMediaPlayer::seek() {
 
 void QTIMediaPlayer::onError() {
   syslog(LOG_INFO, "QTIMediaPlayer : onError");
+  std::cout << "onError() : streamingError " << std::endl;
   sendPlaybackError(ErrorType::MEDIA_ERROR_INTERNAL_DEVICE_ERROR, "streamingError");
 }
 
 void QTIMediaPlayer::doShutdown() {
-  syslog(LOG_INFO, "QTIMediaPlayer : doShutdown");
+  syslog(LOG_DEBUG, "QTIMediaPlayer : doShutdown");
 
   if (player) {
     m_stopcalled = true;
     auto res = player->Stop();
 
     if (res == adk::MediaPlayer::Failure) {
-      syslog(LOG_INFO, "QTIMediaPlayer : doShutdown() : ADK-MP - stopFail");
+      syslog(LOG_ERR, "QTIMediaPlayer : doShutdown() : ADK-MP - stopFail");
     }
   } else {
-    syslog(LOG_INFO, "QTIMediaPlayer : doShutdown() :- ADK-MP player is nullptr");
+    syslog(LOG_ERR, "QTIMediaPlayer : doShutdown() :- ADK-MP player is nullptr");
   }
 
   if (m_urlConverter) {
@@ -604,21 +609,20 @@ void QTIMediaPlayer::doShutdown() {
 }
 
 void QTIMediaPlayer::tryread_AttachementReader(size_t size_needed) {
-  syslog(LOG_INFO, "QTIMediaPlayer : tryread_AR size_needed=%d", size_needed);
+  syslog(LOG_DEBUG, "QTIMediaPlayer : tryread_AR size_needed=%lu", size_needed);
 
   if (Attachment_Reader == nullptr) {
-    syslog(LOG_INFO, "QTIMediaPlayer : tryread_AR failed reason AR Is NullPtr ");
+    syslog(LOG_ERR, "QTIMediaPlayer : tryread_AR failed reason AR Is NullPtr ");
     return;
   }
-  std::vector<uint8_t> result(size_needed);
+  std::vector<uint8_t> bufferAttachementReader(size_needed);
 
   auto status = AttachmentReader::ReadStatus::OK;
-  syslog(LOG_INFO, "QTIMediaPlayer :: tryread_AR Reading to local buffer from AR");
-  auto size_filled = Attachment_Reader->read(result.data(), result.size(), &status, std::chrono::milliseconds(1));
-  syslog(LOG_INFO, "QTIMediaPlayer :: tryread_AR Reading DONE size_filled=%d", size_filled);
+  auto size_filled = Attachment_Reader->read(bufferAttachementReader.data(), bufferAttachementReader.size(), &status, std::chrono::milliseconds(1));
+  syslog(LOG_DEBUG, "QTIMediaPlayer :: tryread_AR Reading DONE size_filled=%lu", size_filled);
 
   if (size_filled > 0 && size_filled < size_needed) {
-    result.resize(size_filled);
+    bufferAttachementReader.resize(size_filled);
   }
 
   switch (status) {
@@ -634,25 +638,26 @@ void QTIMediaPlayer::tryread_AttachementReader(size_t size_needed) {
       if (size_filled > 0) {
         syslog(LOG_INFO, "QTIMediaPlayer : tryread_AR - PushBuffer called ");
         m_sourceRetryCount = 0;
-        auto res = player->PushBuffer(result.data(), size_filled);
+        auto res = player->PushBuffer(bufferAttachementReader.data(), size_filled);
 
         if (!res) {
           syslog(LOG_INFO, "QTIMediaPlayer : tryread_AR - PushBuffer failed");
           break;
         }
       } else {
-        syslog(LOG_INFO, "QTIMediaPlayer : tryread_AR - size_filled<0 so retrying ");
-        //ToDo delete vector array
-        //	std::vector<uint8_t>().swap(result);
+        //free vector memory
+        bufferAttachementReader.clear();
+        bufferAttachementReader.shrink_to_fit();
+
         if (m_sourceRetryCount < (sizeof(RETRY_INTERVALS_MILLISECONDS) / sizeof(RETRY_INTERVALS_MILLISECONDS[0]))) {
           auto interval = RETRY_INTERVALS_MILLISECONDS[m_sourceRetryCount];
           m_sourceRetryCount++;
 
           auto len = (sizeof(RETRY_INTERVALS_MILLISECONDS) / sizeof(RETRY_INTERVALS_MILLISECONDS[0]));
-          syslog(LOG_INFO, "QTIMediaPlayer : tryread_AR - size_filled<0 :: totalelements=%d and m_sourceRetryCount=%d", len, m_sourceRetryCount);
+          syslog(LOG_INFO, "QTIMediaPlayer : tryread_AR - size_filled<0 retrying :: total=%lu and m_sourceRetryCount=%u", len, m_sourceRetryCount);
 
           std::this_thread::sleep_for(std::chrono::milliseconds(interval));
-          syslog(LOG_INFO, "QTIMediaPlayer : tryread_AR- size_filled<0 :: Recursivecall tryread_AR");
+          syslog(LOG_INFO, "QTIMediaPlayer : tryread_AR- size_filled<0 :: Recursivecall to tryread_AR");
           tryread_AttachementReader(size_needed);
         }
       }
@@ -661,14 +666,16 @@ void QTIMediaPlayer::tryread_AttachementReader(size_t size_needed) {
     case AttachmentReader::ReadStatus::ERROR_BYTES_LESS_THAN_WORD_SIZE:
     case AttachmentReader::ReadStatus::ERROR_INTERNAL:
       auto error = static_cast<int>(status);
-      syslog(LOG_INFO, "QTIMediaPlayer : tryread_AR - handleReadDataFailed");
+      //TODO: add log to print error
+      syslog(LOG_ERR, "QTIMediaPlayer : tryread_AR - handleReadDataFailed");
       break;
   }
 
   syslog(LOG_INFO, "QTIMediaPlayer : tryread_AR - PushEndOfStream called ");
   m_sourceRetryCount = 0;
-  //ToDo delete vector array
-  //std::vector<uint8_t>().swap(result);
+  //free vector memory
+  bufferAttachementReader.clear();
+  bufferAttachementReader.shrink_to_fit();
 
   auto res2 = player->PushEndOfStream();
   if (!res2) {
@@ -679,7 +686,7 @@ void QTIMediaPlayer::tryread_AttachementReader(size_t size_needed) {
 
 void QTIMediaPlayer::tryread_IstreamReader(size_t size_needed, bool repeat) {
   if (Istream_Reader == nullptr) {
-    syslog(LOG_INFO, "QTIMediaPlayer ::  tryread_IR handleReadDataFailed reason : IR Is NullPtr ");
+    syslog(LOG_ERR, "QTIMediaPlayer ::  tryread_IR handleReadDataFailed reason : IR Is NullPtr ");
     return;
   }
 
@@ -688,32 +695,35 @@ void QTIMediaPlayer::tryread_IstreamReader(size_t size_needed, bool repeat) {
     Istream_Reader->seekg(0);
   }
 
-  std::vector<uint8_t> result(size_needed);
+  std::vector<uint8_t> bufferIstreamReader(size_needed);
 
-  syslog(LOG_INFO, "QTIMediaPlayer ::  tryread_IR Reading to local buffer from IStream");
-  Istream_Reader->read(reinterpret_cast<std::istream::char_type*>(result.data()), result.size());
+  syslog(LOG_DEBUG, "QTIMediaPlayer ::  tryread_IR Reading to local buffer from IStream");
+  Istream_Reader->read(reinterpret_cast<std::istream::char_type*>(bufferIstreamReader.data()), bufferIstreamReader.size());
 
   unsigned long size_filled;
 
   if (Istream_Reader->bad()) {
     size_filled = 0;
-    syslog(LOG_INFO, "QTIMediaPlayer :  tryread_IR read failed");
+    syslog(LOG_WARNING, "QTIMediaPlayer :  tryread_IR read failed");
   } else {
     size_filled = Istream_Reader->gcount();
-    syslog(LOG_INFO, "QTIMediaPlayer :  tryread_IR read success size_filled=%d", size_filled);
+    //TODO: add log for pos and eof
+    syslog(LOG_DEBUG, "QTIMediaPlayer :  tryread_IR read success size_filled=%lud", size_filled);
   }
 
   if (size_filled > 0) {
     if (size_filled < size_needed) {
-      result.resize(size_filled);
+      bufferIstreamReader.resize(size_filled);
     }
 
     syslog(LOG_INFO, "QTIMediaPlayer : tryread_IR  - PushBuffer called ");
     m_sourceRetryCount = 0;
-    auto res = player->PushBuffer(result.data(), size_filled);
+    auto res = player->PushBuffer(bufferIstreamReader.data(), size_filled);
 
     if (!res) {
       syslog(LOG_INFO, "QTIMediaPlayer : tryread_IR  - PushBuffer failed");
+      return;
+    } else {
       return;
     }
   }
@@ -721,7 +731,9 @@ void QTIMediaPlayer::tryread_IstreamReader(size_t size_needed, bool repeat) {
   if (Istream_Reader->bad() || (!repeat && Istream_Reader->eof())) {
     syslog(LOG_INFO, "QTIMediaPlayer : tryread_IR  - PushEndOfStream called ");
     m_sourceRetryCount = 0;
-    //ToDo delete vector array
+    //free vector memory
+    bufferIstreamReader.clear();
+    bufferIstreamReader.shrink_to_fit();
     auto res2 = player->PushEndOfStream();
     if (!res2) {
       syslog(LOG_INFO, "QTIMediaPlayer : tryread_IR  - PushEndOfStream fail ");
@@ -729,17 +741,19 @@ void QTIMediaPlayer::tryread_IstreamReader(size_t size_needed, bool repeat) {
     return;
   }
 
-  syslog(LOG_INFO, "QTIMediaPlayer : tryread_IR - size_filled<0 so retrying ");
-  //ToDo delete vector array
+  //free vector memory
+  bufferIstreamReader.clear();
+  bufferIstreamReader.shrink_to_fit();
+
   if (m_sourceRetryCount < sizeof(RETRY_INTERVALS_MILLISECONDS) / sizeof(RETRY_INTERVALS_MILLISECONDS[0])) {
     auto interval = RETRY_INTERVALS_MILLISECONDS[m_sourceRetryCount];
     m_sourceRetryCount++;
 
     auto len = (sizeof(RETRY_INTERVALS_MILLISECONDS) / sizeof(RETRY_INTERVALS_MILLISECONDS[0]));
-    syslog(LOG_INFO, "QTIMediaPlayer : tryread_IR - size_filled<0 :: totalelements=%d and m_sourceRetryCount=%d", len, m_sourceRetryCount);
+    syslog(LOG_INFO, "QTIMediaPlayer : tryread_IR - size_filled<0 retrying :: total=%lu and m_sourceRetryCount=%u", len, m_sourceRetryCount);
 
     std::this_thread::sleep_for(std::chrono::milliseconds(interval));
-    syslog(LOG_INFO, "QTIMediaPlayer : tryread_IR- size_filled<0 :: Recursivecall tryread_IR");
+    syslog(LOG_INFO, "QTIMediaPlayer : tryread_IR- size_filled<0 :: Recursivecall to tryread_IR");
     tryread_IstreamReader(size_needed, repeat);
   }
 }
@@ -755,97 +769,90 @@ void QTIMediaPlayer::handleSetAttachmentReaderSource(
   adk::MediaPlayer::MediaInfo info;
 
   if (audioFormat) {
-    syslog(LOG_INFO, "QTIMediaPlayer : handleSetARSource :audioFormat Present - getCapsStringcalled ");
+    syslog(LOG_DEBUG, "QTIMediaPlayer : handleSetARSource :audioFormat Present - getCapsStringcalled ");
     std::string caps = getCapsString(*audioFormat);
     info = {
         .format = caps};
 
     if (player) {
-      syslog(LOG_INFO, "QTIMediaPlayer : handleSetARSource(audioFormat) :ADK-MP SetSource(info) called ");
+      syslog(LOG_DEBUG, "QTIMediaPlayer : handleSetARSource(audioFormat) :ADK-MP SetSource(info) called ");
       auto setsource_res = player->SetSource(info, [&](size_t size_needed) {
-        syslog(LOG_INFO, "QTIMediaPlayer : handleSetARSource(audioFormat) : ADK-MP onNeedDatacb ");
+        syslog(LOG_DEBUG, "QTIMediaPlayer : handleSetARSource(audioFormat) : ADK-MP onNeedDatacb ");
+        m_sourceRetryCount = 0;
         tryread_AttachementReader(size_needed);
         return; }, [&](uint16_t offset) {
     	  	  	  if (Attachment_Reader) {
-    	syslog(LOG_INFO, "QTIMediaPlayer : handleSetARSource(audioFormat is nullptr) : -  ADK-MP onSeekDatacb offset=%d",offset);
+    	syslog(LOG_DEBUG, "QTIMediaPlayer : handleSetARSource(audioFormat) : -  ADK-MP onSeekDatacb offset=%d",offset);
     	  	  		Attachment_Reader->seek(offset);
     	  	  	  } else {
-
-    	  	  syslog(LOG_INFO, "QTIMediaPlayer : handleSetARSource(audioFormat) : - ADK-MP onSeekDatacb failed reason nullReader");
-    	  	  	  } });
+    	  	  syslog(LOG_ERR, "QTIMediaPlayer : handleSetARSource(audioFormat) : - ADK-MP onSeekDatacb failed reason nullReader");
+    	  	  	  } }, [&]() {
+    	  	  		syslog(LOG_DEBUG, "QTIMediaPlayer : handleSetARSource(audioFormat) : -  ADK-MP onEnoughdatacb");
+    	  	  		m_sourceRetryCount = 0; });
 
       if (setsource_res) {
-        syslog(LOG_INFO, "QTIMediaPlayer :handleSetARSource(audioFormat): SetSource(info) success ");
+        syslog(LOG_DEBUG, "QTIMediaPlayer :handleSetARSource(audioFormat): SetSource(info) success ");
         m_currentId = ++g_id;
         m_offsetManager.setIsSeekable(true);
         promise->set_value(m_currentId);
       } else {
-        syslog(LOG_INFO, "QTIMediaPlayer :handleSetARSource(audioFormat): SetSource(info) Failed ");
+        syslog(LOG_ERR, "QTIMediaPlayer :handleSetARSource(audioFormat): SetSource(info) Failed ");
         promise->set_value(ERROR_SOURCE_ID);
       }
     } else {
-      syslog(LOG_INFO, "QTIMediaPlayer :handleSetARSource(audioFormat): Adk-MediaPlayer is null");
+      syslog(LOG_ERR, "QTIMediaPlayer :handleSetARSource(audioFormat): Adk-MediaPlayer is null");
       promise->set_value(ERROR_SOURCE_ID);
     }
   } else {
     if (player) {
-      syslog(LOG_INFO, "QTIMediaPlayer : handleSetARSource(audioFormat is nullptr) : - SetSource(no info) called ");
+      syslog(LOG_DEBUG, "QTIMediaPlayer : handleSetARSource : - SetSource called ");
 
       auto setsource_res = player->SetSource([&](size_t size_needed) {
-      syslog(LOG_INFO, "QTIMediaPlayer : handleSetARSource(audioFormat is nullptr) : ADK-MP onNeedDatacb ");
+      syslog(LOG_DEBUG, "QTIMediaPlayer : handleSetARSource : ADK-MP onNeedDatacb ");
+      m_sourceRetryCount = 0;
         tryread_AttachementReader(size_needed);
         return; }, [&](uint16_t offset) {
-	  syslog(LOG_INFO, "QTIMediaPlayer : handleSetARSource(audioFormat is nullptr) : - ADK-MP onSeekDatacb  offset=%d",offset);
+	  syslog(LOG_DEBUG, "QTIMediaPlayer : handleSetARSource : - ADK-MP onSeekDatacb  offset=%d",offset);
 	  	  if (Attachment_Reader) {
 	  		Attachment_Reader->seek(offset);
 	  	  } else {
 
-	  syslog(LOG_INFO, "QTIMediaPlayer : handleSetARSource(audioFormat is nullptr): - ADK-MP onSeekDatacb failed reason nullReader");
-	  	  } });
+	  syslog(LOG_ERR, "QTIMediaPlayer : handleSetARSource: - ADK-MP onSeekDatacb failed reason nullReader");
+	  	  } }, [&]() {
+	  	  		syslog(LOG_DEBUG, "QTIMediaPlayer : handleSetARSource(audioFormat) : -  ADK-MP onEnoughdatacb");
+	  	  		m_sourceRetryCount = 0; });
+
       if (setsource_res) {
-        syslog(LOG_INFO, "QTIMediaPlayer :handleSetARSource(audioFormat is nullptr): SetSource(no info)success ");
+        syslog(LOG_DEBUG, "QTIMediaPlayer :handleSetARSource: SetSource(no info)success ");
         m_currentId = ++g_id;
         m_offsetManager.setIsSeekable(true);
 
         if (m_urlConverter) {
           if (m_urlConverter->getDesiredStreamingPoint() == std::chrono::milliseconds::zero()) {
-            syslog(LOG_INFO, "QTIMediaPlayer : handleSetARSource(audioFormat is nullptr) : getDesiredStreamingPoint is zero");
+            syslog(LOG_DEBUG, "QTIMediaPlayer : handleSetARSource : getDesiredStreamingPoint is zero");
           } else {
-            syslog(LOG_INFO, "QTIMediaPlayer : handleSetARSource(audioFormat is nullptr) : setSeekPoint : ");
+            syslog(LOG_DEBUG, "QTIMediaPlayer : handleSetARSource : setSeekPoint : ");
             m_offsetManager.setSeekPoint(
                 m_urlConverter->getDesiredStreamingPoint() - m_urlConverter->getStartStreamingPoint());
 
             if (m_offsetManager.isSeekable() && m_offsetManager.isSeekPointSet()) {
-              syslog(LOG_INFO, "QTIMediaPlayer : handleSetARSource(audioFormat is nullptr) : ISseekable & seekpointset is true : call seek ");
+              syslog(LOG_INFO, "QTIMediaPlayer : handleSetARSource : ISseekable & seekpointset is true : call seek ");
               if (!seek()) {
                 std::string error = "seekFailed";
-                syslog(LOG_INFO, "QTIMediaPlayer :handleSetARSource(audioFormat is nullptr)  : seekFailed");
+                syslog(LOG_ERR, "QTIMediaPlayer :handleSetARSource  : seekFailed");
                 sendPlaybackError(ErrorType::MEDIA_ERROR_INTERNAL_DEVICE_ERROR, error);
               };
             }
-#if 0
-                syslog(LOG_INFO, "QTIMediaPlayer : handleSetARSource(not info) - set IsoffsetGreaterThanZero=true");
-                IsoffsetGreaterThanZero = true;
-                syslog(LOG_INFO, "QTIMediaPlayer : handleSetARSource(not info) - PauseCalled");
-                auto res = player->Pause();
-
-                if (res == adk::MediaPlayer::Failure) {
-                  syslog(LOG_INFO, "QTIMediaPlayer : handleSetARSource(not info) - PauseFail");
-                  IsoffsetGreaterThanZero = false;
-                } else {
-                	syslog(LOG_INFO, "QTIMediaPlayer : handleSetARSource(not info) - Pause success");
-                }
-#endif
           }
         }
 
         promise->set_value(m_currentId);
       } else {
-        syslog(LOG_INFO, "QTIMediaPlayer :handleSetARSource: setsource_res Failed ");
+        syslog(LOG_ERR, "QTIMediaPlayer :handleSetARSource: setsource_res Failed ");
         promise->set_value(ERROR_SOURCE_ID);
       }
     } else {
-      syslog(LOG_INFO, "QTIMediaPlayer :handleSetARSource: ADK-MP is null");
+      syslog(LOG_ERR, "QTIMediaPlayer :handleSetARSource: ADK-MP is null");
       promise->set_value(ERROR_SOURCE_ID);
     }
   }
@@ -860,29 +867,32 @@ void QTIMediaPlayer::handleSetIStreamSource(
   syslog(LOG_INFO, "QTIMediaPlayer : handleSetIStreamSource");
   Istream_Reader = std::move(stream);
 
-  syslog(LOG_INFO, "QTIMediaPlayer : SetIStreamSource :audioFormat NotPreset");
+  syslog(LOG_DEBUG, "QTIMediaPlayer : SetIStreamSource :audioFormat NotPreset");
 
   if (player) {
-    syslog(LOG_INFO, "QTIMediaPlayer : SetIStreamSource : - SetSource called ");
+    syslog(LOG_DEBUG, "QTIMediaPlayer : SetIStreamSource : - SetSource called ");
 
     auto setsource_res = player->SetSource([&](size_t size_needed) {
+    	m_sourceRetryCount = 0;
       tryread_IstreamReader(size_needed, repeat);
       return; }, [&](uint16_t offset) {
-	  syslog(LOG_INFO, "QTIMediaPlayer : SetIStreamSource: - ADK-MP onNeedDatacboffset=%d",offset);
+	  syslog(LOG_DEBUG, "QTIMediaPlayer : SetIStreamSource: - ADK-MP onSeekDatacb offset=%d",offset);
 	  Istream_Reader->clear();
 	  Istream_Reader->seekg(offset);
-	    syslog(LOG_INFO, "QTIMediaPlayer : SetIStreamSource : - ADK-MP onNeedDatacb  done"); });
+	    syslog(LOG_DEBUG, "QTIMediaPlayer : SetIStreamSource : - ADK-MP onSeekDatacb  done"); }, [&]() {
+	  		syslog(LOG_DEBUG, "QTIMediaPlayer : handleSetARSource(audioFormat) : -  ADK-MP onEnoughdatacb");
+	  		m_sourceRetryCount = 0; });
 
     if (setsource_res) {
-      syslog(LOG_INFO, "QTIMediaPlayer :SetIStreamSource: SetSource success ");
+      syslog(LOG_DEBUG, "QTIMediaPlayer :SetIStreamSource: SetSource success ");
       m_currentId = ++g_id;
       promise->set_value(m_currentId);
     } else {
-      syslog(LOG_INFO, "QTIMediaPlayer :SetIStreamSource: SetSource Failed ");
+      syslog(LOG_ERR, "QTIMediaPlayer :SetIStreamSource: SetSource Failed ");
       promise->set_value(ERROR_SOURCE_ID);
     }
   } else {
-    syslog(LOG_INFO, "QTIMediaPlayer :SetIStreamSource: ADK-MP is null");
+    syslog(LOG_ERR, "QTIMediaPlayer :SetIStreamSource: ADK-MP is null");
     promise->set_value(ERROR_SOURCE_ID);
   }
 }
@@ -898,45 +908,40 @@ void QTIMediaPlayer::handleSetUrlSource(
   m_urlConverter = alexaClientSDK::playlistParser::UrlContentToAttachmentConverter::create(
       m_contentFetcherFactory, url, shared_from_this(), offset);
   if (!m_urlConverter) {
-    syslog(LOG_INFO, "QTIMediaPlayer : SetUrlSource : setSourceUrlFailed reason badUrlConverter");
+    syslog(LOG_ERR, "QTIMediaPlayer : SetUrlSource : setSourceUrlFailed reason badUrlConverter");
     promise->set_value(ERROR_SOURCE_ID);
     return;
-  } else {
-    syslog(LOG_INFO, "QTIMediaPlayer : SetUrlSource : UrlContentToAttachmentConverter::create success");
   }
 
   auto attachment = m_urlConverter->getAttachment();
   if (!attachment) {
-    syslog(LOG_INFO, "QTIMediaPlayer : SetUrlSource : setSourceUrlFailed reason badAttachmentReceived");
+    syslog(LOG_ERR, "QTIMediaPlayer : SetUrlSource : setSourceUrlFailed reason badAttachmentReceived");
     promise->set_value(ERROR_SOURCE_ID);
     return;
-  } else {
-    syslog(LOG_INFO, "QTIMediaPlayer : SetUrlSource : m_urlConverter->getAttachment() success");
   }
+
   std::shared_ptr<avsCommon::avs::attachment::AttachmentReader> reader =
       attachment->createReader(sds::ReaderPolicy::NONBLOCKING);
   if (!reader) {
-    syslog(LOG_INFO, "QTIMediaPlayer : SetUrlSource : setSourceUrlFailed reason failedToCreateAttachmentReader");
+    syslog(LOG_ERR, "QTIMediaPlayer : SetUrlSource : setSourceUrlFailed reason failedToCreateAttachmentReader");
     promise->set_value(ERROR_SOURCE_ID);
     return;
-  } else {
-    syslog(LOG_INFO, "QTIMediaPlayer : SetUrlSource : attachment->createReader success");
   }
-  syslog(LOG_INFO, "QTIMediaPlayer : SetUrlSource : calling handleSetAttachmentReaderSource");
+
+  syslog(LOG_DEBUG, "QTIMediaPlayer : SetUrlSource : calling handleSetAttachmentReaderSource");
 
   handleSetAttachmentReaderSource(reader, promise);
 }
 
 void QTIMediaPlayer::handlePlay(SourceId id, std::promise<bool>* promise) {
-  syslog(LOG_INFO, "QTIMediaPlayer : handlePlayCalled  idPassed=%d and currentId=%d", id, m_currentId);
+  syslog(LOG_INFO, "QTIMediaPlayer : handlePlayCalled  idPassed=%lu and currentId=%lu", id, m_currentId);
   if (!validateSourceAndId(id)) {
-    syslog(LOG_INFO, "QTIMediaPlayer : handlePlay : validateSourceAndId failed ");
+    syslog(LOG_ERR, "QTIMediaPlayer : handlePlay : validateSourceAndId failed ");
     promise->set_value(false);
     return;
   }
 
   if (player) {
-    syslog(LOG_INFO, "QTIMediaPlayer : handlePlay : ADK-MP - GetStateCalled");
     adk::MediaPlayer::State current_state = player->GetState();
     //ToDo need to handle
     // Getting the Getstate failed return value.   (GST_STATE_CHANGE_FAILURE)
@@ -959,24 +964,24 @@ void QTIMediaPlayer::handlePlay(SourceId id, std::promise<bool>* promise) {
     m_pauseImmediately = false;
     promise->set_value(true);
 
-    syslog(LOG_INFO, "QTIMediaPlayer : handlePlay : ADK-MP - playCalled");
+    syslog(LOG_DEBUG, "QTIMediaPlayer : handlePlay : ADK-MP - playCalled");
     auto res = player->Play();
 
     switch (res) {
       case adk::MediaPlayer::Failure: {
         const std::string errorMessage{"reason=gstElementSetStateFailure"};
-        syslog(LOG_INFO, "QTIMediaPlayer : handlePlayFailed : reason=gstElementSetStateFailure");
+        syslog(LOG_ERR, "QTIMediaPlayer : handlePlayFailed : reason=gstElementSetStateFailure");
         sendPlaybackError(ErrorType::MEDIA_ERROR_INTERNAL_DEVICE_ERROR, errorMessage);
       }
         return;
       default:
-        syslog(LOG_INFO, "QTIMediaPlayer : handlePlay :ADK-MP - playsuccess");
+        syslog(LOG_DEBUG, "QTIMediaPlayer : handlePlay :ADK-MP - playsuccess");
         if (m_urlConverter) {
           if (m_urlConverter->getDesiredStreamingPoint() == std::chrono::milliseconds::zero()) {
-            syslog(LOG_INFO, "QTIMediaPlayer : handlePlay :ADK-MP - playsuccess : getDesiredStreamingPoint is zero return");
+            syslog(LOG_DEBUG, "QTIMediaPlayer : handlePlay :ADK-MP - playsuccess : getDesiredStreamingPoint is zero return");
             return;
           }
-          syslog(LOG_INFO, "QTIMediaPlayer : handlePlay :ADK-MP - playsuccess : setSeekPoint ");
+          syslog(LOG_DEBUG, "QTIMediaPlayer : handlePlay :ADK-MP - playsuccess : setSeekPoint ");
           m_offsetManager.setSeekPoint(
               m_urlConverter->getDesiredStreamingPoint() - m_urlConverter->getStartStreamingPoint());
         }
@@ -984,28 +989,27 @@ void QTIMediaPlayer::handlePlay(SourceId id, std::promise<bool>* promise) {
         return;
     }
   } else {
-    syslog(LOG_INFO, "QTIMediaPlayer : handlePlay : ADK-MP - error nullptr");
+    syslog(LOG_ERR, "QTIMediaPlayer : handlePlay : ADK-MP - error nullptr");
     promise->set_value(false);
     return;
   }
 }
 
 void QTIMediaPlayer::handleStop(QTIMediaPlayer::SourceId id, std::promise<bool>* promise) {
-  syslog(LOG_INFO, "QTIMediaPlayer : handleStopCalled  idPassed=%d and currentId=%d", id, m_currentId);
+  syslog(LOG_INFO, "QTIMediaPlayer : handleStopCalled  idPassed=%lu and currentId=%lu", id, m_currentId);
   if (!validateSourceAndId(id)) {
-    syslog(LOG_INFO, "QTIMediaPlayer : handleStop : validateSourceAndId failed ");
+    syslog(LOG_ERR, "QTIMediaPlayer : handleStop : validateSourceAndId failed ");
     promise->set_value(false);
     return;
   }
 
   if (player) {
-    syslog(LOG_INFO, "QTIMediaPlayer : handleStop : ADK-MP - GetStateCalled");
     adk::MediaPlayer::State current_state = player->GetState();
     //ToDo need to handle
     // Getting the Getstate failed return value.   (GST_STATE_CHANGE_FAILURE)
 
     if (current_state == adk::MediaPlayer::State::Stopped) {
-      syslog(LOG_INFO, "QTIMediaPlayer : handleStopfailed reason alreadyStopped");
+      syslog(LOG_WARNING, "QTIMediaPlayer : handleStopfailed reason alreadyStopped");
       promise->set_value(false);
       return;
     }
@@ -1020,15 +1024,15 @@ void QTIMediaPlayer::handleStop(QTIMediaPlayer::SourceId id, std::promise<bool>*
     	        return;
     }
 #endif
-    syslog(LOG_INFO, "QTIMediaPlayer : handleStop : ADK-MP - stopCalled");
+    syslog(LOG_DEBUG, "QTIMediaPlayer : handleStop : ADK-MP - stopCalled");
     m_stopcalled = true;
     auto res = player->Stop();
 
     if (res == adk::MediaPlayer::Failure) {
-      syslog(LOG_INFO, "QTIMediaPlayer : handleStop : ADK-MP - stopFail");
+      syslog(LOG_ERR, "QTIMediaPlayer : handleStop : ADK-MP - stopFail");
       promise->set_value(false);
     } else {
-      syslog(LOG_INFO, "QTIMediaPlayer : handleStop :ADK-MP - stopsuccess");
+      syslog(LOG_DEBUG, "QTIMediaPlayer : handleStop :ADK-MP - stopsuccess");
       /*
                * Based on GStreamer docs, a gst_element_set_state call to change the state to GST_STATE_NULL will never
                * return GST_STATE_CHANGE_ASYNC.
@@ -1042,20 +1046,19 @@ void QTIMediaPlayer::handleStop(QTIMediaPlayer::SourceId id, std::promise<bool>*
       sendPlaybackStopped();
     }
   } else {
-    syslog(LOG_INFO, "QTIMediaPlayer : handleStop : ADK-MP - error nullptr");
+    syslog(LOG_ERR, "QTIMediaPlayer : handleStop : ADK-MP - error nullptr");
     promise->set_value(false);
   }
 }
 
 void QTIMediaPlayer::handlePause(QTIMediaPlayer::SourceId id, std::promise<bool>* promise) {
-  syslog(LOG_INFO, "QTIMediaPlayer : handlePauseCalled  idPassed=%d and currentId=%d", id, m_currentId);
+  syslog(LOG_INFO, "QTIMediaPlayer : handlePauseCalled  idPassed=%lu and currentId=%lu", id, m_currentId);
   if (!validateSourceAndId(id)) {
-    syslog(LOG_INFO, "QTIMediaPlayer : handlePause : validateSourceAndId failed ");
+    syslog(LOG_ERR, "QTIMediaPlayer : handlePause : validateSourceAndId failed ");
     promise->set_value(false);
     return;
   }
   if (player) {
-    syslog(LOG_INFO, "QTIMediaPlayer : handlePause : ADK-MP - GetStateCalled");
     adk::MediaPlayer::State current_state = player->GetState();
     //ToDo need to handle
     // Getting the Getstate failed return value.   (GST_STATE_CHANGE_FAILURE)
@@ -1064,29 +1067,30 @@ void QTIMediaPlayer::handlePause(QTIMediaPlayer::SourceId id, std::promise<bool>
          * If a play() or resume() call is pending, we want to try pausing immediately to avoid blips in audio.
          */
     if (m_playPending || m_resumePending) {
-      syslog(LOG_INFO, "QTIMediaPlayer : handlePause : playOrResumePending ");
+      syslog(LOG_DEBUG, "QTIMediaPlayer : handlePause : playOrResumePending ");
       if (m_pausePending) {
         syslog(LOG_INFO, "QTIMediaPlayer : handlePauseFailed : reason pauseCurrentlyPending");
         promise->set_value(false);
         return;
       }
 
-      syslog(LOG_INFO, "QTIMediaPlayer : handlePause : ADK-MP - PauseCalled");
+      syslog(LOG_DEBUG, "QTIMediaPlayer : handlePause : ADK-MP - PauseCalled");
       auto res = player->Pause();
 
       if (res == adk::MediaPlayer::Failure) {
-        syslog(LOG_INFO, "QTIMediaPlayer : handlePause : ADK-MP - PauseFail");
+        syslog(LOG_ERR, "QTIMediaPlayer : handlePause : ADK-MP - PauseFail");
         promise->set_value(false);
       } else {
-        syslog(LOG_INFO, "QTIMediaPlayer : handlePause :ADK-MP -Pausesuccess ");
+        syslog(LOG_DEBUG, "QTIMediaPlayer : handlePause :ADK-MP -Pausesuccess ");
         m_pauseImmediately = true;
+        syslog(LOG_INFO, "QTIMediaPlayer : handlePause : ADK-MP - m_pauseImmediately = true");
         promise->set_value(true);
       }
       return;
     }
 
     if (current_state != adk::MediaPlayer::State::Playing) {
-      syslog(LOG_INFO, "QTIMediaPlayer : handlePausefailed reason noAudioPlaying");
+      syslog(LOG_WARNING, "QTIMediaPlayer : handlePausefailed reason noAudioPlaying");
       promise->set_value(false);
       return;
     }
@@ -1097,11 +1101,11 @@ void QTIMediaPlayer::handlePause(QTIMediaPlayer::SourceId id, std::promise<bool>
       return;
     }
 
-    syslog(LOG_INFO, "QTIMediaPlayer : handlePause : ADK-MP - PauseCalled");
+    syslog(LOG_DEBUG, "QTIMediaPlayer : handlePause : ADK-MP - PauseCalled");
     auto res = player->Pause();
 
     if (res == adk::MediaPlayer::Failure) {
-      syslog(LOG_INFO, "QTIMediaPlayer : handlePause : ADK-MP - PauseFail");
+      syslog(LOG_ERR, "QTIMediaPlayer : handlePause : ADK-MP - PauseFail");
       promise->set_value(false);
 
     } else {
@@ -1109,33 +1113,32 @@ void QTIMediaPlayer::handlePause(QTIMediaPlayer::SourceId id, std::promise<bool>
       promise->set_value(true);
     }
   } else {
-    syslog(LOG_INFO, "QTIMediaPlayer : handlePause : ADK-MP - error nullptr");
+    syslog(LOG_ERR, "QTIMediaPlayer : handlePause : ADK-MP - error nullptr");
     promise->set_value(false);
   }
 }
 
 void QTIMediaPlayer::handleResume(QTIMediaPlayer::SourceId id, std::promise<bool>* promise) {
-  syslog(LOG_INFO, "QTIMediaPlayer : handleResumeCalled  idPassed=%d and currentId=%d", id, m_currentId);
+  syslog(LOG_INFO, "QTIMediaPlayer : handleResumeCalled  idPassed=%lu and currentId=%lu", id, m_currentId);
   if (!validateSourceAndId(id)) {
-    syslog(LOG_INFO, "QTIMediaPlayer : handleResume : validateSourceAndId failed ");
+    syslog(LOG_ERR, "QTIMediaPlayer : handleResume : validateSourceAndId failed ");
     promise->set_value(false);
     return;
   }
   if (player) {
-    syslog(LOG_INFO, "QTIMediaPlayer : handleResumeCalled : AdkMediaplyer - GetStateCalled");
     adk::MediaPlayer::State current_state = player->GetState();
     //ToDo need to handle
     // Getting the Getstate failed return value.   (GST_STATE_CHANGE_FAILURE)
 
     if (current_state == adk::MediaPlayer::State::Playing) {
-      syslog(LOG_INFO, "QTIMediaPlayer : handleResumeFailed reason alreadyPlaying");
+      syslog(LOG_WARNING, "QTIMediaPlayer : handleResumeFailed reason alreadyPlaying");
       promise->set_value(false);
       return;
     }
 
     // Only unpause if currently paused.
     if (current_state != adk::MediaPlayer::State::Paused) {
-      syslog(LOG_INFO, "QTIMediaPlayer : handleResumeFailed reason notCurrentlyPaused");
+      syslog(LOG_WARNING, "QTIMediaPlayer : handleResumeFailed reason notCurrentlyPaused");
       promise->set_value(false);
       return;
     }
@@ -1146,50 +1149,50 @@ void QTIMediaPlayer::handleResume(QTIMediaPlayer::SourceId id, std::promise<bool
       return;
     }
 
-    syslog(LOG_INFO, "QTIMediaPlayer : handleResume :ADK-MP - playCalled(ResumeCalled)");
+    syslog(LOG_DEBUG, "QTIMediaPlayer : handleResume :ADK-MP - playCalled(ResumeCalled)");
     auto res = player->Play();
 
     if (res == adk::MediaPlayer::Failure) {
-      syslog(LOG_INFO, "QTIMediaPlayer : handleResume :ADK-MP - playFail(ResumeFail)");
+      syslog(LOG_ERR, "QTIMediaPlayer : handleResume :ADK-MP - playFail(ResumeFail)");
       promise->set_value(false);
 
     } else {
-      syslog(LOG_INFO, "QTIMediaPlayer : handleResume :ADK-MP - playsuccess(Resumesuccess)");
+      syslog(LOG_DEBUG, "QTIMediaPlayer : handleResume :ADK-MP - playsuccess(Resumesuccess)");
       // if state change from pause to play success(RESUME)
       m_resumePending = true;
       m_pauseImmediately = false;
       promise->set_value(true);
     }
   } else {
-    syslog(LOG_INFO, "QTIMediaPlayer : handleResume : ADK-MP - error nullptr");
+    syslog(LOG_ERR, "QTIMediaPlayer : handleResume : ADK-MP - error nullptr");
     promise->set_value(false);
   }
 }
 
 void QTIMediaPlayer::handleGetOffset(SourceId id, std::promise<std::chrono::milliseconds>* promise) {
-  syslog(LOG_INFO, "QTIMediaPlayer : handleGetOffsetCalled  idPassed=%d and currentId=%d", id, m_currentId);
+  syslog(LOG_INFO, "QTIMediaPlayer : handleGetOffsetCalled  idPassed=%lu and currentId=%lu", id, m_currentId);
 
   if (!validateSourceAndId(id)) {
-    syslog(LOG_INFO, "QTIMediaPlayer : handleGetOffset : validateSourceAndId fail ");
+    syslog(LOG_ERR, "QTIMediaPlayer : handleGetOffset : validateSourceAndId fail ");
     promise->set_value(m_offsetBeforeTeardown);
     return;
   }
 
   if (player) {
-    syslog(LOG_INFO, "QTIMediaPlayer : handleGetOffset : ADK-MP - GetStateCalled");
     adk::MediaPlayer::State current_state = player->GetState();
     //ToDo need to handle
     // Getting the state was not successful (GST_STATE_CHANGE_ASYNC or GST_STATE_CHANGE_NO_PREROLL).
     // Getting the state failed.   (GST_STATE_CHANGE_FAILURE)
 
     if (current_state != adk::MediaPlayer::State::Playing && current_state != adk::MediaPlayer::State::Paused) {
-      syslog(LOG_INFO, "QTIMediaPlayer : handleGetOffsetFailed reason invalidPipelineState");
+      syslog(LOG_ERR, "QTIMediaPlayer : handleGetOffsetFailed reason invalidPipelineState");
     } else {
-      syslog(LOG_INFO, "QTIMediaPlayer : handleGetOffset : ADK-MP - GetOffsetCalled");
+      syslog(LOG_DEBUG, "QTIMediaPlayer : handleGetOffset : ADK-MP - GetPositionCalled");
       std::chrono::nanoseconds res = player->GetPosition();
 
       if (res != std::chrono::nanoseconds(0)) {
-        syslog(LOG_INFO, "QTIMediaPlayer : handleGetOffset :ADK-MP - GetPositionsuccess");
+        //GetPosition() Query succeeded
+        syslog(LOG_DEBUG, "QTIMediaPlayer : handleGetOffset :ADK-MP - GetPositionsuccess");
         std::chrono::milliseconds startStreamingPoint = std::chrono::milliseconds::zero();
         if (m_urlConverter) {
           startStreamingPoint = m_urlConverter->getStartStreamingPoint();
@@ -1199,12 +1202,12 @@ void QTIMediaPlayer::handleGetOffset(SourceId id, std::promise<std::chrono::mill
             startStreamingPoint + std::chrono::duration_cast<std::chrono::milliseconds>(res));
         return;
       } else {
-        syslog(LOG_INFO, "QTIMediaPlayer : handleGetOffset : ADK-MP - GetPositionFail(zero)");
-        promise->set_value(MEDIA_PLAYER_INVALID_OFFSET);
+        syslog(LOG_ERR, "QTIMediaPlayer : handleGetOffset : ADK-MP - GetPositionFail(zero)");
       }
     }
+    promise->set_value(MEDIA_PLAYER_INVALID_OFFSET);
   } else {
-    syslog(LOG_INFO, "QTIMediaPlayer : handleGetOffset : ADK-MP - error nullptr");
+    syslog(LOG_ERR, "QTIMediaPlayer : handleGetOffset : ADK-MP - error nullptr");
     promise->set_value(MEDIA_PLAYER_INVALID_OFFSET);
   }
 }
@@ -1219,7 +1222,7 @@ void QTIMediaPlayer::handleSetObserver(
 
 void QTIMediaPlayer::sendPlaybackStarted() {
   if (!m_playbackStartedSent) {
-    syslog(LOG_INFO, "QTIMediaPlayer::callingOnPlaybackStarted : currentId=%d", m_currentId);
+    syslog(LOG_INFO, "QTIMediaPlayer::callingOnPlaybackStarted : currentId=%lu", m_currentId);
     m_playbackStartedSent = true;
     m_playPending = false;
     if (m_playerObserver) {
@@ -1230,7 +1233,7 @@ void QTIMediaPlayer::sendPlaybackStarted() {
 
 void QTIMediaPlayer::sendPlaybackFinished() {
   if (m_currentId == ERROR_SOURCE_ID) {
-    syslog(LOG_INFO, "QTIMediaPlayer::sendPlaybackFinished : invalidsourceifd");
+    syslog(LOG_ERR, "QTIMediaPlayer::sendPlaybackFinished : invalidsourceifd");
     return;
   }
   //ToDo should be checked to comment or uncomment
@@ -1239,9 +1242,8 @@ void QTIMediaPlayer::sendPlaybackFinished() {
   m_playbackStartedSent = false;
   if (!m_playbackFinishedSent) {
     m_playbackFinishedSent = true;
-    syslog(LOG_INFO, "QTIMediaPlayer::callingOnPlaybackFinished : currentId=%d", m_currentId);
+    syslog(LOG_INFO, "QTIMediaPlayer::callingOnPlaybackFinished : currentId=%lu", m_currentId);
     if (m_playerObserver) {
-      syslog(LOG_INFO, "QTIMediaPlayer::callingOnPlaybackFinished m_playerObserver : valid");
       m_playerObserver->onPlaybackFinished(m_currentId);
     }
   }
@@ -1254,7 +1256,7 @@ void QTIMediaPlayer::sendPlaybackFinished() {
 }
 
 void QTIMediaPlayer::sendPlaybackPaused() {
-  syslog(LOG_INFO, "QTIMediaPlayer::callingOnPlaybackPaused : currentId=%d", m_currentId);
+  syslog(LOG_INFO, "QTIMediaPlayer::callingOnPlaybackPaused : currentId=%lu", m_currentId);
   m_pausePending = false;
   m_isPaused = true;
   if (m_playerObserver) {
@@ -1263,7 +1265,7 @@ void QTIMediaPlayer::sendPlaybackPaused() {
 }
 
 void QTIMediaPlayer::sendPlaybackResumed() {
-  syslog(LOG_INFO, "QTIMediaPlayer::callingOnPlaybackResumed : currentId=%d", m_currentId);
+  syslog(LOG_INFO, "QTIMediaPlayer::callingOnPlaybackResumed : currentId=%lu", m_currentId);
   m_resumePending = false;
   m_isPaused = false;
   if (m_playerObserver) {
@@ -1275,7 +1277,7 @@ void QTIMediaPlayer::sendPlaybackStopped() {
   if (m_currentId == ERROR_SOURCE_ID) {
     return;
   }
-  syslog(LOG_INFO, "QTIMediaPlayer::callingOnPlaybackStopped : currentId=%d", m_currentId);
+  syslog(LOG_INFO, "QTIMediaPlayer::callingOnPlaybackStopped : currentId=%lu", m_currentId);
   if (m_playerObserver && ERROR_SOURCE_ID != m_currentId) {
     m_playerObserver->onPlaybackStopped(m_currentId);
   }
@@ -1291,7 +1293,7 @@ void QTIMediaPlayer::sendPlaybackError(const ErrorType& type, const std::string&
   if (m_currentId == ERROR_SOURCE_ID) {
     return;
   }
-  syslog(LOG_INFO, "QTIMediaPlayer::callingOnPlaybackError : currentId=%d", m_currentId);
+  syslog(LOG_INFO, "QTIMediaPlayer::callingOnPlaybackError : currentId=%lu", m_currentId);
   m_playPending = false;
   m_pausePending = false;
   m_resumePending = false;
@@ -1313,46 +1315,46 @@ void QTIMediaPlayer::sendPlaybackError(const ErrorType& type, const std::string&
 }
 
 void QTIMediaPlayer::sendBufferUnderrun() {
-  syslog(LOG_INFO, "QTIMediaPlayer::callingsendBufferUnderrun : currentId=%d", m_currentId);
+  syslog(LOG_INFO, "QTIMediaPlayer::callingsendBufferUnderrun : currentId=%lu", m_currentId);
   if (m_playerObserver) {
     m_playerObserver->onBufferUnderrun(m_currentId);
   }
 }
 
 void QTIMediaPlayer::sendBufferRefilled() {
-  syslog(LOG_INFO, "QTIMediaPlayer::callingsendBufferRefilled : currentId=%d", m_currentId);
+  syslog(LOG_INFO, "QTIMediaPlayer::callingsendBufferRefilled : currentId=%lu", m_currentId);
   if (m_playerObserver) {
     m_playerObserver->onBufferRefilled(m_currentId);
   }
 }
 
 bool QTIMediaPlayer::validateSourceAndId(SourceId id) {
-  syslog(LOG_INFO, "QTIMediaPlayer : validateSourceAndId");
+  syslog(LOG_DEBUG, "QTIMediaPlayer : validateSourceAndId");
   if (id != m_currentId) {
-    syslog(LOG_INFO, "QTIMediaPlayer : validateSourceAndIdFailed and reason : sourceIdMismatch");
+    syslog(LOG_ERR, "QTIMediaPlayer : validateSourceAndIdFailed and reason : sourceIdMismatch");
     return false;
   }
   return true;
 }
 
 void QTIMediaPlayer::cleanUpSource() {
-  syslog(LOG_INFO, "QTIMediaPlayer : cleanUpSource() ");
+  syslog(LOG_DEBUG, "QTIMediaPlayer : cleanUpSource() ");
 
   if (player) {
     m_stopcalled = true;
     auto res = player->Stop();
     if (res == adk::MediaPlayer::Failure) {
-      syslog(LOG_INFO, "QTIMediaPlayer : cleanUpSource() : ADK-MP - stopFail");
+      syslog(LOG_ERR, "QTIMediaPlayer : cleanUpSource() : ADK-MP - stopFail");
     }
   } else {
-    syslog(LOG_INFO, "QTIMediaPlayer : cleanUpSource() :- ADK-MP player is nullptr");
+    syslog(LOG_ERR, "QTIMediaPlayer : cleanUpSource() :- ADK-MP player is nullptr");
   }
 }
 
 //Extra adk-mediaplayer functions
 
 std::string QTIMediaPlayer::getCapsString(const avsCommon::utils::AudioFormat& audioFormat) {
-  syslog(LOG_INFO, "QTIMediaPlayer : getCapsString");
+  syslog(LOG_DEBUG, "QTIMediaPlayer : getCapsString");
 
   std::stringstream caps;
   switch (audioFormat.encoding) {
@@ -1360,7 +1362,7 @@ std::string QTIMediaPlayer::getCapsString(const avsCommon::utils::AudioFormat& a
       caps << "audio/x-raw";
       break;
     case AudioFormat::Encoding::OPUS:
-      syslog(LOG_INFO, "QTIMediaPlayer does not handle OPUS data");
+      syslog(LOG_ERR, "QTIMediaPlayer does not handle OPUS data");
       caps << " ";
       break;
   }
@@ -1392,7 +1394,7 @@ std::string QTIMediaPlayer::getCapsString(const avsCommon::utils::AudioFormat& a
 }
 
 void QTIMediaPlayer::OnEndOfStream(void) {
-  syslog(LOG_INFO, "QTIMediaPlayer : ADK-MP::OnEndOfStream");
+  syslog(LOG_DEBUG, "QTIMediaPlayer : ADK-MP::OnEndOfStream");
 
   //ToDo handle later
 #if 0
@@ -1425,23 +1427,26 @@ void QTIMediaPlayer::OnEndOfStream(void) {
 
 void QTIMediaPlayer::OnError_Adk(adk::MediaPlayer::ErrorType error_type,
     std::string error_msg, std::string debug_msg) {
-  syslog(LOG_INFO, "QTIMediaPlayer :ADK-MP::OnError_Adk");
+  std::cout << "OnError_Adk error_msg= " << error_msg << std::endl;
+
+  syslog(LOG_INFO, "QTIMediaPlayer :ADK-MP::OnError_Adk error_type=%d", error_type);
   syslog(LOG_INFO, "QTIMediaPlayer :ADK-MP::OnError_Adk error_msg=%s", error_msg.c_str());
-  syslog(LOG_INFO, "QTIMediaPlayer :ADK-MPr::OnError_Adk debug_msg=%s", debug_msg.c_str());
+  syslog(LOG_INFO, "QTIMediaPlayer :ADK-MP::OnError_Adk debug_msg=%s", debug_msg.c_str());
 
 #if 0
   bool isPlaybackRemote = m_source ? m_source->isPlaybackRemote() : false;
   sendPlaybackError(gerrorToErrorType(error, isPlaybackRemote), error->message);
 #endif
-
-  sendPlaybackError(ErrorType::MEDIA_ERROR_INTERNAL_DEVICE_ERROR, error_msg);
+  if (error_type == adk::MediaPlayer::ErrorType::GENERAL) {
+    sendPlaybackError(ErrorType::MEDIA_ERROR_INTERNAL_DEVICE_ERROR, error_msg);
+  }
 }
 
 // original
 void QTIMediaPlayer::OnStateChanged(adk::MediaPlayer::State new_state) {
   adk::MediaPlayer::State current_state = new_state;
 
-  syslog(LOG_INFO, "QTIMediaPlayer :ADK-MP::OnStateChanged");
+  syslog(LOG_DEBUG, "QTIMediaPlayer :ADK-MP::OnStateChanged");
 
   if (current_state == adk::MediaPlayer::State::Playing) {
     m_oldstateisplay = true;
@@ -1475,20 +1480,18 @@ void QTIMediaPlayer::OnStateChanged(adk::MediaPlayer::State new_state) {
     }
     //Handled in ADK-MP
 #if 0
-     else if (IsoffsetGreaterThanZero) {
-    	  syslog(LOG_INFO, "QTIMediaPlayer :Adk-MediaPlayer::OnStateChanged : State::Paused IsoffsetGreaterThanZero is true");
-    	  IsoffsetGreaterThanZero = false;
-            // GStreamer seeks should be performed when the pipeline is in the PAUSED or PLAYING state only,
-            // so just before we make our first upwards state change from PAUSED to PLAYING, we perform the
-            // seek.
-            if (m_offsetManager.isSeekable() && m_offsetManager.isSeekPointSet()) {
-                if (!seek()) {
-                    std::string error = "seekFailed";
-                    syslog(LOG_INFO, "QTIMediaPlayer :Adk-MediaPlayer::OnStateChanged : State::Paused : seekFailed");
-                    sendPlaybackError(ErrorType::MEDIA_ERROR_INTERNAL_DEVICE_ERROR, error);
-                };
-            }
+    else if (GST_STATE_PLAYING == pendingState) {
+        // GStreamer seeks should be performed when the pipeline is in the PAUSED or PLAYING state only,
+        // so just before we make our first upwards state change from PAUSED to PLAYING, we perform the
+        // seek.
+        if (m_offsetManager.isSeekable() && m_offsetManager.isSeekPointSet()) {
+            if (!seek()) {
+                std::string error = "seekFailed";
+                ACSDK_ERROR(LX(error));
+                sendPlaybackError(ErrorType::MEDIA_ERROR_INTERNAL_DEVICE_ERROR, error);
+            };
         }
+    }
 #endif
     else if (m_oldstateisplay) {
       // State change from PLAYING -> PAUSED.
@@ -1501,33 +1504,33 @@ void QTIMediaPlayer::OnStateChanged(adk::MediaPlayer::State new_state) {
     m_oldstateisplay = false;
 
   } else if (current_state == adk::MediaPlayer::State::Stopped) {
-    syslog(LOG_INFO, "QTIMediaPlayer :ADK-MP::OnStateChanged : State::Stopped");
+    syslog(LOG_DEBUG, "QTIMediaPlayer :ADK-MP::OnStateChanged : State::Stopped");
     if (m_stopcalled) {
       syslog(LOG_INFO, "QTIMediaPlayer :ADK-MP::OnStateChanged : State::Stopped stop operation is called");
       m_oldstateisplay = false;
       sendPlaybackStopped();
       m_stopcalled = false;
     } else {
-      syslog(LOG_INFO, "QTIMediaPlayer :ADK-MP::OnStateChanged : State::Stopped stopcallback is from pushEOS - so do nothing");
+      syslog(LOG_DEBUG, "QTIMediaPlayer :ADK-MP::OnStateChanged : State::Stopped stopcallback is from pushEOS - so do nothing");
     }
   }
 }
 
 void QTIMediaPlayer::OnBuffering(unsigned int buffering_percent) {
-  syslog(LOG_INFO, "QTIMediaPlayer :ADK-MP::OnBuffering");
+  syslog(LOG_DEBUG, "QTIMediaPlayer :ADK-MP::OnBuffering");
   if (buffering_percent < 100) {
     if (player) {
-      syslog(LOG_INFO, "QTIMediaPlayer : OnBufferunderrun : ADK-MP - PauseCalled");
+      syslog(LOG_DEBUG, "QTIMediaPlayer : OnBufferunderrun : ADK-MP - PauseCalled");
       auto res = player->Pause();
 
       if (res == adk::MediaPlayer::Failure) {
-        syslog(LOG_INFO, "QTIMediaPlayer : OnBufferunderrun : ADK-MP - pausingOnBufferUnderrunFailed");
+        syslog(LOG_ERR, "QTIMediaPlayer : OnBufferunderrun : ADK-MP - pausingOnBufferUnderrunFailed");
         std::string error = "pausingOnBufferUnderrunFailed";
         sendPlaybackError(ErrorType::MEDIA_ERROR_INTERNAL_DEVICE_ERROR, error);
         return;
       }
     } else {
-      syslog(LOG_INFO, "QTIMediaPlayer : OnBufferunderrun : ADK-MP - error nullptr");
+      syslog(LOG_ERR, "QTIMediaPlayer : OnBufferunderrun : ADK-MP - error nullptr");
       return;
     }
 
@@ -1536,35 +1539,35 @@ void QTIMediaPlayer::OnBuffering(unsigned int buffering_percent) {
       m_isBufferUnderrun = true;
     }
   } else {
-    syslog(LOG_INFO, "QTIMediaPlayer :ADK-MP::OnBufferRefilled");
+    syslog(LOG_DEBUG, "QTIMediaPlayer :ADK-MP::OnBufferRefilled");
     if (m_pauseImmediately) {
       // To avoid starting to play if a pause() was called immediately after calling a play()
       return;
     }
 
     bool isSeekable = false;
-    syslog(LOG_INFO, "QTIMediaPlayer :ADK-MP::OnBufferRefilled : queryIsSeekablecalled");
+    syslog(LOG_DEBUG, "QTIMediaPlayer :ADK-MP::OnBufferRefilled : queryIsSeekablecalled");
 
     if (queryIsSeekable(&isSeekable)) {
       m_offsetManager.setIsSeekable(isSeekable);
-      syslog(LOG_INFO, "QTIMediaPlayer :ADK-MP::OnBufferRefilled : queryIsSeekable success,m_offsetManager setseekable ");
+      syslog(LOG_DEBUG, "QTIMediaPlayer :ADK-MP::OnBufferRefilled : queryIsSeekable success,m_offsetManager setseekable ");
     }
 
     if (m_offsetManager.isSeekable() && m_offsetManager.isSeekPointSet()) {
-      syslog(LOG_INFO, "QTIMediaPlayer :ADK-MP::OnBufferRefilled : seek called");
+      syslog(LOG_DEBUG, "QTIMediaPlayer :ADK-MP::OnBufferRefilled : seek called");
       seek();
     } else {
       if (player) {
-        syslog(LOG_INFO, "QTIMediaPlayer : OnBufferRefilled : ADK-MP - PlayCalled");
+        syslog(LOG_DEBUG, "QTIMediaPlayer : OnBufferRefilled : ADK-MP - PlayCalled");
         auto res = player->Play();
 
         if (res == adk::MediaPlayer::Failure) {
-          syslog(LOG_INFO, "QTIMediaPlayer : OnBufferRefilled : ADK-MP - resumingOnBufferRefilledFailed");
+          syslog(LOG_ERR, "QTIMediaPlayer : OnBufferRefilled : ADK-MP - resumingOnBufferRefilledFailed");
           std::string error = "resumingOnBufferRefilledFailed";
           sendPlaybackError(ErrorType::MEDIA_ERROR_INTERNAL_DEVICE_ERROR, error);
         }
       } else {
-        syslog(LOG_INFO, "QTIMediaPlayer : OnBufferRefilled : ADK-MP - error nullptr");
+        syslog(LOG_ERR, "QTIMediaPlayer : OnBufferRefilled : ADK-MP - error nullptr");
       }
     }
   }
@@ -1579,21 +1582,20 @@ void QTIMediaPlayer::OnMetadataChanged(void) {
     sendStreamTagsToObserver(std::move(vectorOfTags));
 
   } else {
-    syslog(LOG_INFO, "QTIMediaPlayer : OnMetadataChanged : ADK-MP - error nullptr");
+    syslog(LOG_ERR, "QTIMediaPlayer : OnMetadataChanged : ADK-MP - error nullptr");
   }
 }
 
 void QTIMediaPlayer::SetNextCb(std::function<void(void)> onNextCb) {
-    if(player) {
-        player->SetNextCb(onNextCb);
-    }
+  if (player) {
+    player->SetNextCb(onNextCb);
+  }
 }
 
-
 void QTIMediaPlayer::SetPreviousCb(std::function<void(void)> onPreviousCb) {
-    if(player) {
-        player->SetPreviousCb(onPreviousCb);
-    }
+  if (player) {
+    player->SetPreviousCb(onPreviousCb);
+  }
 }
 
 void QTIMediaPlayer::sendStreamTagsToObserver(std::unique_ptr<const VectorOfTags> vectorOfTags) {

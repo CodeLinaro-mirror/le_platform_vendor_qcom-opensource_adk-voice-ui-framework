@@ -290,7 +290,7 @@ TEST_F(VoiceUIIntentManagerTest, MethodTestSend) {
   //Test Sending of Thermostat Intent - set temperature
 
   intent = IntentManagerEvent::SET_THERMOSTAT_STATE_ABSOLUTE;
-  intent_ext.value = 35;
+  intent_ext.value_uint = 35;
 
   intent_mgr_->SendIntent(intent, intent_ext);
 
@@ -310,7 +310,7 @@ TEST_F(VoiceUIIntentManagerTest, MethodTestSend) {
   //Test Sending of Thermostat Intent - increase temparature
 
   intent = IntentManagerEvent::INCREASE_THERMOSTAT_TEMPERATURE;
-  intent_ext.value = 5;
+  intent_ext.value_uint = 5;
 
   intent_mgr_->SendIntent(intent, intent_ext);
 
@@ -330,7 +330,7 @@ TEST_F(VoiceUIIntentManagerTest, MethodTestSend) {
   //Test Sending of Thermostat Intent - increase temparature
 
   intent = IntentManagerEvent::DECREASE_THERMOSTAT_TEMPERATURE;
-  intent_ext.value = 5;
+  intent_ext.value_uint = 5;
 
   intent_mgr_->SendIntent(intent, intent_ext);
 

@@ -408,7 +408,7 @@ TEST_F(VoiceUIClientTest, TestClientManagerSendIntentExtended) {
 
   IntentManagerEvent intent = IntentManagerEvent::SET_VOLUME_ABSOLUTE;
   IntentManagerEventExtended intent_ext;
-  intent_ext.value = 55;
+  intent_ext.value_uint = 55;
 
   ASSERT_EQ(true, full_client_manager->SendIntent(intent, intent_ext));
 
@@ -422,7 +422,7 @@ TEST_F(VoiceUIClientTest, TestClientManagerSendIntentExtended) {
   ASSERT_EQ(true, modular_client_manager->Initialize());
 
   intent = IntentManagerEvent::SET_VOLUME_ABSOLUTE;
-  intent_ext.value = 55;
+  intent_ext.value_uint = 55;
 
   ASSERT_EQ(true, modular_client_manager->SendIntent(intent, intent_ext));
 
@@ -717,7 +717,7 @@ TEST_F(VoiceUIClientTest, TestQCASRThermostatUseCases) {
   ASSERT_EQ(ModularSolutionIntentID::THERMOSTAT, client_manager->GetPreviousIntentProcessed());
 
   ASSERT_EQ(IntentManagerEvent::SET_THERMOSTAT_STATE_ABSOLUTE, client_observer_mock_->GetLastIntentSent());
-  ASSERT_EQ(30, client_observer_mock_->GetLastEventExtended().value);
+  ASSERT_EQ(30, client_observer_mock_->GetLastEventExtended().value_uint);
 
   //Thermostat Decrease Temperature
   client_manager->ASRCompleteResults("{\"intent\":\"TemperatureIntent\",\"slots\":[{\"name\":\"Difference\",\"value\":\"decrease\"},{\"name\":\"Temperature\",\"value\":\"null\"}]}");

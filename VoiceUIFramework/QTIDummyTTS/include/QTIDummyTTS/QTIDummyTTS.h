@@ -58,7 +58,7 @@ class QTIDummyTTS : public TTSInterface {
   //Speak
   bool Speak();
   //Speak intents
-  bool Speak(TTS_Intents &intent);
+  bool Speak(TTS_Intents intent);
   //Stops Speaking immediately
   bool StopSpeaking();
   //Verify if TTS is speaking
@@ -74,6 +74,7 @@ class QTIDummyTTS : public TTSInterface {
   void OnError(adk::MediaPlayer::ErrorType error_type,
       std::string error_msg, std::string debug_msg);
 
+  void OnStateChanged(adk::MediaPlayer::State new_state);
   std::shared_ptr<voiceUIFramework::voiceUIClient::TTSCallBackInterface> tts_callback_;
 };
 

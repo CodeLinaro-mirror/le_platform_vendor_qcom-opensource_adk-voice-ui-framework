@@ -33,8 +33,11 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
  *    description
  ***************************************************************/
 #include <QTIDummyTTS/QTIDummyTTS.h>
-#include <unistd.h>
+#include <condition_variable>
+#include <iostream>
+#include <mutex>
 #include "gtest/gtest.h"
+
 
 namespace voiceUIFramework {
 namespace voiceUIClient {
@@ -43,42 +46,54 @@ class TTSCallBack : public TTSCallBackInterface {
  public:
   bool IsTTSInitialized = false;
   bool IsTTSSpeakBegin = false;
-  bool IsTTSSpeakEnd = false;
   bool IsTTSSpeakDone = false;
   bool IsTTSError = false;
 
+  std::mutex mutex;
+  std::unique_lock<std::mutex> lock;
+  std::condition_variable cond;
+
   TTSCallBack() {
   }
+
+  bool WaitForObserver() {
+    cond.wait(lock);
+    return true;
+  }
+
   //broadcast TTS ready to use
   void TTSInitialized() {
+    lock = std::unique_lock<std::mutex>(mutex);
     IsTTSInitialized = true;
     syslog(LOG_INFO, "TTSInitialized");
-
-    //TODO Playback some voice Message saying that system is available.
+    cond.notify_one();
   }
 
   //broadcast TTS speak has begun
   void TTSSpeakBegin() {
     IsTTSSpeakBegin = true;
     syslog(LOG_INFO, "TTSSpeakBegin");
+    cond.notify_one();
   }
 
-  //broadcast TTS utterance has ended
+  //broadcast TTS utterance has ended (currently not using )
   void TTSSpeakEnd() {
-    IsTTSSpeakEnd = true;
     syslog(LOG_INFO, "TTSSpeakEnd");
+    cond.notify_one();
   }
 
   //broadcast all TTS utterance queue is done
   void TTSSpeakDone() {
     IsTTSSpeakDone = true;
     syslog(LOG_INFO, "TTSSpeakDone");
+    cond.notify_one();
   }
 
   //broadcast TTS Errors
   void TTSError() {
     IsTTSError = true;
     syslog(LOG_ERR, "TTSError");
+    cond.notify_one();
   }
 
   ~TTSCallBack() {
@@ -109,7 +124,6 @@ class QTIDummyTTSTest : public ::testing::Test {
   virtual void SetUp() {
     tts_callback_ = std::make_shared<voiceUIFramework::voiceUIClient::TTSCallBack>();
     tts_client_ = std::make_shared<voiceUIFramework::ttsEngineDummy::QTIDummyTTS>(tts_callback_);
-    tts_client_->Initialize();
   }
 
   virtual void TearDown() {
@@ -117,60 +131,295 @@ class QTIDummyTTSTest : public ::testing::Test {
 };
 
 TEST_F(QTIDummyTTSTest, Initializetest) {
+  tts_client_->Initialize();
   EXPECT_TRUE(tts_callback_->IsTTSInitialized);
+  tts_callback_->IsTTSInitialized = false;
 }
 
-TEST_F(QTIDummyTTSTest, Speaktest) {
-  EXPECT_TRUE(tts_client_->Speak());
-}
+TEST_F(QTIDummyTTSTest, Play_UNKNOWN_Intent) {
+  tts_client_->Initialize();
+  EXPECT_TRUE(tts_callback_->IsTTSInitialized);
 
-TEST_F(QTIDummyTTSTest, SpeakIntenttest_VOLUME_INCREASE) {
-  TTS_Intents test_intent = TTS_Intents::VOLUME_INCREASE;
-  EXPECT_TRUE(tts_client_->Speak(test_intent));
-  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
-  usleep(3000000);
-  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
-}
+  TTS_Intents temp_intent = TTS_Intents::UNKNOWN;
 
-TEST_F(QTIDummyTTSTest, SpeakIntenttest_VOLUME_DECREASE) {
-  TTS_Intents test_intent = TTS_Intents::VOLUME_DECREASE;
-  EXPECT_TRUE(tts_client_->Speak(test_intent));
-  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
-  usleep(3000000);
-  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
-}
-
-TEST_F(QTIDummyTTSTest, SpeakIntenttest_KITCHEN_LIGHTS_ON) {
-  TTS_Intents test_intent = TTS_Intents::KITCHEN_LIGHTS_ON;
-  EXPECT_TRUE(tts_client_->Speak(test_intent));
-  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
-  usleep(3000000);
-  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
-}
-
-TEST_F(QTIDummyTTSTest, SpeakIntenttest_KITCHEN_LIGHTS_OFF) {
-  TTS_Intents test_intent = TTS_Intents::KITCHEN_LIGHTS_OFF;
-  EXPECT_TRUE(tts_client_->Speak(test_intent));
-  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
-  usleep(3000000);
-  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
-}
-
-TEST_F(QTIDummyTTSTest, SpeakIntenttest_UNKNOWN) {
-  TTS_Intents test_intent = TTS_Intents::UNKNOWN;
-  EXPECT_FALSE(tts_client_->Speak(test_intent));
+  EXPECT_FALSE(tts_client_->Speak(temp_intent));
   EXPECT_FALSE(tts_callback_->IsTTSSpeakBegin);
-  usleep(3000000);
   EXPECT_FALSE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSInitialized = false;
 }
 
-TEST_F(QTIDummyTTSTest, StopSpeakingtest) {
-  EXPECT_TRUE(tts_client_->StopSpeaking());
+TEST_F(QTIDummyTTSTest, Play_Light_Intents) {
+  tts_client_->Initialize();
+  EXPECT_TRUE(tts_callback_->IsTTSInitialized);
+
+  TTS_Intents temp_intent = TTS_Intents::UNKNOWN;
+
+  temp_intent = TTS_Intents::Bedroom_Lights_OFF;
+  EXPECT_TRUE(tts_client_->Speak(temp_intent));
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSSpeakBegin = false;
+  tts_callback_->IsTTSSpeakDone = false;
+  tts_callback_->IsTTSInitialized = false;
+
+  temp_intent = TTS_Intents::Bedroom_Lights_ON;
+  EXPECT_TRUE(tts_client_->Speak(temp_intent));
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSSpeakBegin = false;
+  tts_callback_->IsTTSSpeakDone = false;
+  tts_callback_->IsTTSInitialized = false;
+
+  temp_intent = TTS_Intents::Kitchen_lights_OFF;
+  EXPECT_TRUE(tts_client_->Speak(temp_intent));
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSSpeakBegin = false;
+  tts_callback_->IsTTSSpeakDone = false;
+  tts_callback_->IsTTSInitialized = false;
+
+  temp_intent = TTS_Intents::Kitchen_Lights_ON;
+  EXPECT_TRUE(tts_client_->Speak(temp_intent));
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSSpeakBegin = false;
+  tts_callback_->IsTTSSpeakDone = false;
+  tts_callback_->IsTTSInitialized = false;
+
+  temp_intent = TTS_Intents::Living_Room_Lights_OFF;
+  EXPECT_TRUE(tts_client_->Speak(temp_intent));
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSSpeakBegin = false;
+  tts_callback_->IsTTSSpeakDone = false;
+  tts_callback_->IsTTSInitialized = false;
+
+  temp_intent = TTS_Intents::Living_Room_Lights_ON;
+  EXPECT_TRUE(tts_client_->Speak(temp_intent));
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSSpeakBegin = false;
+  tts_callback_->IsTTSSpeakDone = false;
+  tts_callback_->IsTTSInitialized = false;
+
+  temp_intent = TTS_Intents::Lights_OFF;
+  EXPECT_TRUE(tts_client_->Speak(temp_intent));
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSSpeakBegin = false;
+  tts_callback_->IsTTSSpeakDone = false;
+  tts_callback_->IsTTSInitialized = false;
+
+  temp_intent = TTS_Intents::Lights_ON;
+  EXPECT_TRUE(tts_client_->Speak(temp_intent));
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSSpeakBegin = false;
+  tts_callback_->IsTTSSpeakDone = false;
+  tts_callback_->IsTTSInitialized = false;
 }
 
-TEST_F(QTIDummyTTSTest, IsSpeakingtest) {
-  EXPECT_TRUE(tts_client_->IsSpeaking());
+TEST_F(QTIDummyTTSTest, Play_Voulme_and_Mute_Intents) {
+  tts_client_->Initialize();
+  EXPECT_TRUE(tts_callback_->IsTTSInitialized);
+
+  TTS_Intents temp_intent = TTS_Intents::UNKNOWN;
+
+  temp_intent = TTS_Intents::Device_muted;
+  EXPECT_TRUE(tts_client_->Speak(temp_intent));
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSSpeakBegin = false;
+  tts_callback_->IsTTSSpeakDone = false;
+  tts_callback_->IsTTSInitialized = false;
+
+  temp_intent = TTS_Intents::Device_unmuted;
+  EXPECT_TRUE(tts_client_->Speak(temp_intent));
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSSpeakBegin = false;
+  tts_callback_->IsTTSSpeakDone = false;
+  tts_callback_->IsTTSInitialized = false;
+
+  temp_intent = TTS_Intents::Volume_changed;
+  EXPECT_TRUE(tts_client_->Speak(temp_intent));
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSSpeakBegin = false;
+  tts_callback_->IsTTSSpeakDone = false;
+  tts_callback_->IsTTSInitialized = false;
+
+  temp_intent = TTS_Intents::Volume_Decreased;
+  EXPECT_TRUE(tts_client_->Speak(temp_intent));
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSSpeakBegin = false;
+  tts_callback_->IsTTSSpeakDone = false;
+  tts_callback_->IsTTSInitialized = false;
+
+  temp_intent = TTS_Intents::Volume_Increased;
+  EXPECT_TRUE(tts_client_->Speak(temp_intent));
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSSpeakBegin = false;
+  tts_callback_->IsTTSSpeakDone = false;
+  tts_callback_->IsTTSInitialized = false;
 }
+
+TEST_F(QTIDummyTTSTest, Play_Security_Door_Intents) {
+  tts_client_->Initialize();
+  EXPECT_TRUE(tts_callback_->IsTTSInitialized);
+
+  TTS_Intents temp_intent = TTS_Intents::UNKNOWN;
+
+  temp_intent = TTS_Intents::Front_Door_Closed;
+  EXPECT_TRUE(tts_client_->Speak(temp_intent));
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSSpeakBegin = false;
+  tts_callback_->IsTTSSpeakDone = false;
+  tts_callback_->IsTTSInitialized = false;
+
+  temp_intent = TTS_Intents::Front_Door_Opened;
+  EXPECT_TRUE(tts_client_->Speak(temp_intent));
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSSpeakBegin = false;
+  tts_callback_->IsTTSSpeakDone = false;
+  tts_callback_->IsTTSInitialized = false;
+
+  temp_intent = TTS_Intents::Garage_Door_Closed;
+  EXPECT_TRUE(tts_client_->Speak(temp_intent));
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSSpeakBegin = false;
+  tts_callback_->IsTTSSpeakDone = false;
+  tts_callback_->IsTTSInitialized = false;
+
+  temp_intent = TTS_Intents::Garage_Door_Opened;
+  EXPECT_TRUE(tts_client_->Speak(temp_intent));
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSSpeakBegin = false;
+  tts_callback_->IsTTSSpeakDone = false;
+  tts_callback_->IsTTSInitialized = false;
+}
+
+TEST_F(QTIDummyTTSTest, Play_Telephone_Intents) {
+  tts_client_->Initialize();
+  EXPECT_TRUE(tts_callback_->IsTTSInitialized);
+
+  TTS_Intents temp_intent = TTS_Intents::UNKNOWN;
+
+  temp_intent = TTS_Intents::Call_Ended;
+  EXPECT_TRUE(tts_client_->Speak(temp_intent));
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSSpeakBegin = false;
+  tts_callback_->IsTTSSpeakDone = false;
+  tts_callback_->IsTTSInitialized = false;
+
+  temp_intent = TTS_Intents::Incoming_call_accepted;
+  EXPECT_TRUE(tts_client_->Speak(temp_intent));
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSSpeakBegin = false;
+  tts_callback_->IsTTSSpeakDone = false;
+  tts_callback_->IsTTSInitialized = false;
+
+  temp_intent = TTS_Intents::Incoming_call_Rejected;
+  EXPECT_TRUE(tts_client_->Speak(temp_intent));
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSSpeakBegin = false;
+  tts_callback_->IsTTSSpeakDone = false;
+  tts_callback_->IsTTSInitialized = false;
+}
+
+TEST_F(QTIDummyTTSTest, Play_Set_Control_device_state_Intents) {
+  tts_client_->Initialize();
+  EXPECT_TRUE(tts_callback_->IsTTSInitialized);
+
+  TTS_Intents temp_intent = TTS_Intents::UNKNOWN;
+
+  temp_intent = TTS_Intents::Thermostat_OFF;
+  EXPECT_TRUE(tts_client_->Speak(temp_intent));
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSSpeakBegin = false;
+  tts_callback_->IsTTSSpeakDone = false;
+  tts_callback_->IsTTSInitialized = false;
+
+  temp_intent = TTS_Intents::Thermostat_ON;
+  EXPECT_TRUE(tts_client_->Speak(temp_intent));
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSSpeakBegin = false;
+  tts_callback_->IsTTSSpeakDone = false;
+  tts_callback_->IsTTSInitialized = false;
+}
+
+TEST_F(QTIDummyTTSTest, Play_Thermostat_changed__Intents) {
+  tts_client_->Initialize();
+  EXPECT_TRUE(tts_callback_->IsTTSInitialized);
+
+  TTS_Intents temp_intent = TTS_Intents::UNKNOWN;
+
+  temp_intent = TTS_Intents::Thermostat_temp_changed;
+  EXPECT_TRUE(tts_client_->Speak(temp_intent));
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakBegin);
+  EXPECT_TRUE(tts_callback_->WaitForObserver());
+  EXPECT_TRUE(tts_callback_->IsTTSSpeakDone);
+  tts_callback_->IsTTSSpeakBegin = false;
+  tts_callback_->IsTTSSpeakDone = false;
+  tts_callback_->IsTTSInitialized = false;
+}
+
 }  // namespace ttsEngineDummy
 }  // namespace voiceUIFramework
 

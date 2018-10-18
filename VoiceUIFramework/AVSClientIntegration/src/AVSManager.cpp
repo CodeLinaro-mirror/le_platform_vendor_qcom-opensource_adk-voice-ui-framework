@@ -328,9 +328,25 @@ bool AVSManager::ValidateCredentials() {
   }
   syslog(LOG_INFO, "AVSManager::ValidateCredentials(): Waiting for AVS credential onboarding");
 
+  /// play Prompt for Onboard
+  IntentManagerEvent intent = IntentManagerEvent::AVS_ONBOARDING_PROMPT;
+  if (client_observer_) {
+    client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+  }
+
+  int Onboard_prompt_count = 0;
   do {
+    Onboard_prompt_count++;
     std::this_thread::sleep_for(std::chrono::milliseconds(2000));
     syslog(LOG_INFO, "AVSManager::ValidateCredentials() Waiting for Onboarding");
+    if (Onboard_prompt_count == 7) {
+      /// play Prompt for Onboard after every 14 seconds
+      IntentManagerEvent intent = IntentManagerEvent::AVS_ONBOARDING_PROMPT;
+      if (client_observer_) {
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+      }
+      Onboard_prompt_count = 0;
+    }
   } while ((!onboard_requested_) && (!onboard_cancelled_));
 
   //Client was stopped even before the credentials from AVS were validated

@@ -110,6 +110,8 @@ IPCSender::IPCSender()
   intent_to_ipc_signal_map_[IntentManagerEvent::DISPLAY_MANAGER_NOTIFICATION] =
       SIGNAL_NOTIFICATION;
 
+  intent_to_ipc_signal_map_[IntentManagerEvent::AVS_ONBOARDING_PROMPT] = SIGNAL_AUDIO_PROMPT_PLAY;
+  intent_to_ipc_signal_map_[IntentManagerEvent::UNKNOWN_INTENT] = SIGNAL_UNKNOWN;
   // Database file updated
   intent_to_ipc_signal_map_[IntentManagerEvent::DB_FILE_UPDATED] =
       SIGNAL_DB_UPDATED;
@@ -211,6 +213,12 @@ int IPCSender::SendIntent(IntentManagerEvent intent) {
         arg_br = std::make_tuple(NAMESPACE_VOICEUI, SIGNAL_LED_STATUS_IDLE,
             event_map);
         break;
+        // Send To Voice Prompt for Onboard and onboard failure
+      case IntentManagerEvent::AVS_ONBOARDING_PROMPT:
+        event_map[VARIANT_NAME_TYPE] = AdkVariant::encode<std::string>("Cue");
+        event_map[VARIANT_NAME_NAME] = AdkVariant::encode<std::string>("Alexa_Voice_Service_needs_to_be_on-boarded");
+        arg_br = std::make_tuple(NAMESPACE_AUDIO_MANAGER, SIGNAL_AUDIO_PROMPT_PLAY, event_map);
+        break;
     }
     SendAdkMessage(arg_br);
   } else {
@@ -233,6 +241,7 @@ int IPCSender::SendIntent(IntentManagerEvent intent,
       intent_to_ipc_signal_map_.find(intent);
   std::tuple<std::string, std::string, std::map<std::string, AdkVariant>>
       arg_br;
+  std::tuple<std::string, std::string, std::map<std::string, AdkVariant>> arg_br_2;
   if (it != intent_to_ipc_signal_map_.end()) {
     switch (it->first) {
       // Step is defined by the client
@@ -393,6 +402,12 @@ int IPCSender::SendIntent(IntentManagerEvent intent,
 
         arg_br = std::make_tuple(NAMESPACE_VOICEUI, SIGNAL_ONBOARDING_ERROR,
             event_map);
+        if (intent_ext.str_1 == "AVS") {
+          event_map[VARIANT_NAME_TYPE] = AdkVariant::encode<std::string>("Cue");
+          event_map[VARIANT_NAME_NAME] = AdkVariant::encode<std::string>("Alexa_Voice_Service_on-boarding_has_failed");
+          arg_br_2 = std::make_tuple(NAMESPACE_AUDIO_MANAGER, SIGNAL_AUDIO_PROMPT_PLAY, event_map);
+        }
+        SendAdkMessage(arg_br_2);
         break;
 
       case IntentManagerEvent::ONBOARDING_SUCCESS:
@@ -400,6 +415,12 @@ int IPCSender::SendIntent(IntentManagerEvent intent,
             AdkVariant::encode<std::string>(intent_ext.str_1);
         arg_br = std::make_tuple(NAMESPACE_VOICEUI, SIGNAL_ONBOARDING_SUCCESS,
             event_map);
+        if (intent_ext.str_1 == "AVS") {
+          event_map[VARIANT_NAME_TYPE] = AdkVariant::encode<std::string>("Cue");
+          event_map[VARIANT_NAME_NAME] = AdkVariant::encode<std::string>("Alexa_Voice_Service_is_ready");
+          arg_br_2 = std::make_tuple(NAMESPACE_AUDIO_MANAGER, SIGNAL_AUDIO_PROMPT_PLAY, event_map);
+        }
+        SendAdkMessage(arg_br_2);
         break;
 
       default:

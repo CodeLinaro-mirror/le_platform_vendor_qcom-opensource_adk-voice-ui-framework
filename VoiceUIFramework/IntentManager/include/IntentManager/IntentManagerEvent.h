@@ -120,6 +120,7 @@ enum class IntentManagerEvent {
 
   // AVS
   SET_AVS_LOCALE,
+  AVS_ONBOARDING_PROMPT,
   AUTHENTICATE_AVS,
 
   UNKNOWN_INTENT

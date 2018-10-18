@@ -87,6 +87,7 @@ namespace voiceUIIntentManager {
 #define SIGNAL_AUDIO_TRACK_PAUSE "track_pause"
 #define SIGNAL_AUDIO_TRACK_PLAY_PAUSE_TOGGLE "track_play_pause_toggle"
 #define SIGNAL_AUDIO_TRACK_STOP "track_stop"
+#define SIGNAL_AUDIO_PROMPT_PLAY "prompt_play"
 
 // others
 #define SIGNAL_AUDIO_SOURCE_SELECT "source_select"
@@ -141,6 +142,8 @@ namespace voiceUIIntentManager {
 #define VARIANT_NAME_SOURCE_NAME "source-name"
 #define VARIANT_NAME_VOLUME_LEVEL "volume"
 #define VARIANT_NAME_KEY "key"
+#define VARIANT_NAME_TYPE "type"
+#define VARIANT_NAME_NAME "name"
 #define VARIANT_NAME_CLIENT "client"
 #define VARIANT_NAME_URL "url"
 #define VARIANT_NAME_CODE "code"
