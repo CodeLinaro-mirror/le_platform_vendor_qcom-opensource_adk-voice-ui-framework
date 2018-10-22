@@ -431,7 +431,6 @@ TEST_F(VoiceUIClientTest, TestClientManagerSendIntentExtended) {
 }
 
 //Only execute it on TARGET - dependencies to QC Local ASR+NLU
-#ifndef HOST_SANITY_TESTS_ENABLED
 TEST_F(VoiceUIClientTest, TestASRUseCaseFlow) {
   syslog(LOG_DEBUG, "***** VoiceUIClientTest::TestASRUseCaseFlow - START");
 
@@ -929,8 +928,6 @@ TEST_F(VoiceUIClientTest, TestQCASRConnectionUseCases) {
 
 //client_manager->ASRCompleteResults("{\"intent\":\"ConnectionIntent\",\"slots\":[{\"name\":\"ConnectionTarget\",\"value\":\"optical\"}]}");
 //ASSERT_EQ(ModularSolutionIntentID::CONNECTION,client_manager->GetPreviousIntentProcessed());
-
-#endif
 
 }  // namespace
    // namespace

@@ -530,8 +530,7 @@ TEST_F(VoiceUIManagerTest, MethodTestInternetStatusForMultipleClients) {
   syslog(LOG_INFO, "VoiceUIManagerTest::MethodTestInternetStatusForMultipleClients - END");
 }
 
-//Only execute it on TARGET - dependencies to GST + AudioHal
-#ifndef HOST_SANITY_TESTS_ENABLED
+
 // Tests that the VoiceUIManager::CreateClient() for real Clients
 TEST_F(VoiceUIManagerTest, MethodTestCreateMultipleRealClients) {
   syslog(LOG_INFO, "***** VoiceUIManagerTest::MethodTestCreateMultipleRealClients - START");
@@ -555,7 +554,6 @@ TEST_F(VoiceUIManagerTest, MethodTestCreateMultipleRealClients) {
   syslog(LOG_INFO, "\n");
   syslog(LOG_INFO, "VoiceUIManagerTest::MethodTestCreateMultipleRealClients - END");
 }
-#endif
 
 }  // namespace
 

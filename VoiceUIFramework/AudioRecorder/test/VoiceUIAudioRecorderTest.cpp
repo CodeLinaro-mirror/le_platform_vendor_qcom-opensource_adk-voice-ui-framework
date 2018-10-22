@@ -42,9 +42,8 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <AudioRecorder/BaseAudioRecorder.h>
 #include <VoiceUIUtils/GlobalValues.h>
 #include <Wakeword/WakeWordInterface.h>
-#ifndef HOST_SANITY_TESTS_ENABLED
 #include <AudioRecorder/QAHWManager.h>
-#endif
+
 
 #include "gtest/gtest.h"
 
@@ -298,7 +297,6 @@ TEST_F(VoiceUIAudioRecorderTest, MethodTestWakewordIntegrationNonAlwaysOnFailing
 }
 
 //Only execute it on TARGET - dependencies to GST + AudioHal
-#ifndef HOST_SANITY_TESTS_ENABLED
 //Test AudioRecorderObserver integration
 TEST_F(VoiceUIAudioRecorderTest, MethodTestAudioRecorderObserver) {
   syslog(LOG_INFO, "***** VoiceUIAudioRecorderTest::MethodTestAudioRecorderObserver - START");
@@ -366,7 +364,6 @@ TEST_F(VoiceUIAudioRecorderTest, MethodTestAudioRecorderObserver) {
   ASSERT_TRUE(wake_word_mock_->IsRecognizing());
   ASSERT_FALSE(audio_recorder->IsRecording());
 }
-#endif
 
 //Test Audiorecorder engine for AlwaysOn Voice UI Clients(with wakeword embedded)
 TEST_F(VoiceUIAudioRecorderTest, MethodTestAlwaysOn) {
