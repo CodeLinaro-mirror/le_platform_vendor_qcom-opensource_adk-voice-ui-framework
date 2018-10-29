@@ -434,7 +434,8 @@ class QTIMediaPlayer
   //////////////////////////////extra functions //////////////////////////
   void tryread_AttachementReader(size_t size_needed);
 
-  void tryread_IstreamReader(size_t size_needed, bool repeat);
+  void tryread_IstreamReader(size_t size_needed);
+  bool Istream_repeat;
 
   static std::string getCapsString(const avsCommon::utils::AudioFormat& audioFormat);
 
