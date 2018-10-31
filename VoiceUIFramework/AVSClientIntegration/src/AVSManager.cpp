@@ -470,8 +470,8 @@ void AVSManager::IntentReceived(IntentManagerEvent intent, IntentManagerEventExt
       int8_t avs_volume = static_cast<int8_t>(std::round(Volume));
 
       syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - VOL_UPDATED_EVENT - volume %d", avs_volume);
-      interaction_manager_->setVolume(SpeakerInterface::Type::AVS_SYNCED, avs_volume);
-      interaction_manager_->setVolume(SpeakerInterface::Type::LOCAL, avs_volume);
+      interaction_manager_->setVolume(SpeakerInterface::Type::AVS_SYNCED, avs_volume, false);
+      interaction_manager_->setVolume(SpeakerInterface::Type::LOCAL, avs_volume, false);
       syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - VOL_UPDATED_EVENT - DONE");
     }
 

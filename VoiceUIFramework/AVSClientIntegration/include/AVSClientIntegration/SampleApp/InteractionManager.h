@@ -106,7 +106,7 @@ class InteractionManager
   /**
      * Should be called after a user wishes to set absolute volume.
      */
-  void setVolume(avsCommon::sdkInterfaces::SpeakerInterface::Type type, int8_t volume);
+  void setVolume(avsCommon::sdkInterfaces::SpeakerInterface::Type type, int8_t volume, bool SetVolumeAndNotify = true);
 
   /**
      * Should be called after a user wishes to set mute.

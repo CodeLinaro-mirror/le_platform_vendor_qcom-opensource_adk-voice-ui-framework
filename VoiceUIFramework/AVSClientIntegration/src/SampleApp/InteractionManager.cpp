@@ -102,8 +102,8 @@ void InteractionManager::adjustVolume(avsCommon::sdkInterfaces::SpeakerInterface
   });
 }
 
-void InteractionManager::setVolume(avsCommon::sdkInterfaces::SpeakerInterface::Type type, int8_t volume) {
-  executor_.submit([this, type, volume]() {
+void InteractionManager::setVolume(avsCommon::sdkInterfaces::SpeakerInterface::Type type, int8_t volume, bool SetVolumeAndNotify) {
+  executor_.submit([this, type, volume,SetVolumeAndNotify]() {
     /*
          * Group the unmute action as part of the same affordance that caused the volume change, so we don't
          * send another event. This isn't a requirement by AVS.
@@ -116,7 +116,14 @@ void InteractionManager::setVolume(avsCommon::sdkInterfaces::SpeakerInterface::T
     unmuteFuture.get();
 
     tempM_client = avs_client_.lock();
-    std::future<bool> future = tempM_client->getSpeakerManager()->setVolume(type, volume);
+    std::future<bool> future;
+    if (SetVolumeAndNotify) {
+    	syslog(LOG_INFO, " InteractionManager::setVolume() - : set the volume and notify to observer ");
+      future = tempM_client->getSpeakerManager()->setVolume(type, volume);
+    } else {
+    	syslog(LOG_INFO, " InteractionManager::setVolume() - just notify to observer(volume_updated) ");
+      future = tempM_client->getSpeakerManager()->setVolume(type, volume, true);
+    }
     if (!future.valid()) {
       return;
     }
