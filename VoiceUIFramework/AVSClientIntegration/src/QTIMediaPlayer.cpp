@@ -27,7 +27,7 @@
 
 /*************************************************************
  *  @file    QTIMediaPlayer.cpp
- *  @brief   
+ *  @brief
  *
  *  DESCRIPTION
  *
@@ -85,17 +85,24 @@ static const int8_t GST_ADJUST_VOLUME_MIN = -1;
 /// GStreamer Volume Adjust Maximum.
 static const int8_t GST_ADJUST_VOLUME_MAX = 1;
 
+/// Mimimum level for equalizer bands
+static const int MIN_EQUALIZER_LEVEL = -24;
+
+/// Maximum level for equalizer bands
+static const int MAX_EQUALIZER_LEVEL = 12;
+
 /// Represents the zero volume to avoid the actual 0.0 value. Used as a fix for GStreamer crashing on 0 volume for PCM.
 //static const gdouble VOLUME_ZERO = 0.0000001;
 static const double VOLUME_ZERO = 0.0;
 
 std::shared_ptr<QTIMediaPlayer> QTIMediaPlayer::create(
     std::shared_ptr<avsCommon::sdkInterfaces::HTTPContentFetcherInterfaceFactoryInterface> contentFetcherFactory,
+    bool enableEqualizer,
     SpeakerInterface::Type type,
     std::string name) {
   syslog(LOG_DEBUG, "QTIMediaPlayer: createCalled ");
 
-  std::shared_ptr<QTIMediaPlayer> mediaPlayer(new QTIMediaPlayer(contentFetcherFactory, type, name));
+  std::shared_ptr<QTIMediaPlayer> mediaPlayer(new QTIMediaPlayer(contentFetcherFactory, enableEqualizer, type, name));
   if (mediaPlayer->init(name)) {
     return mediaPlayer;
   } else {
@@ -429,15 +436,16 @@ SpeakerInterface::Type QTIMediaPlayer::getSpeakerType() {
 
 QTIMediaPlayer::QTIMediaPlayer(
     std::shared_ptr<avsCommon::sdkInterfaces::HTTPContentFetcherInterfaceFactoryInterface> contentFetcherFactory,
+    bool enableEqualizer,
     SpeakerInterface::Type type,
     std::string name)
-    : RequiresShutdown{name}, m_contentFetcherFactory{contentFetcherFactory}, m_speakerType{type}, m_playbackStartedSent{false}, m_playbackFinishedSent{false}, m_isPaused{false}, m_isBufferUnderrun{false}, m_playerObserver{nullptr}, m_currentId{ERROR}, m_playPending{false}, m_pausePending{false}, m_resumePending{false}, m_pauseImmediately{false}, player{nullptr}, m_oldstateisplay{false}, m_stopcalled{false}, m_sourceRetryCount{0}, Istream_Reader{nullptr}, Attachment_Reader{nullptr} {
+    : RequiresShutdown{name}, m_contentFetcherFactory{contentFetcherFactory}, m_equalizerEnabled{enableEqualizer}, m_speakerType{type}, m_playbackStartedSent{false}, m_playbackFinishedSent{false}, m_isPaused{false}, m_isBufferUnderrun{false}, m_playerObserver{nullptr}, m_currentId{ERROR}, m_playPending{false}, m_pausePending{false}, m_resumePending{false}, m_pauseImmediately{false}, player{nullptr}, m_oldstateisplay{false}, m_stopcalled{false}, m_sourceRetryCount{0}, Istream_Reader{nullptr}, Attachment_Reader{nullptr} {
 }
 
-void QTIMediaPlayer::tearDownTransientPipelineElements() {
+void QTIMediaPlayer::tearDownTransientPipelineElements(bool notifyStop) {
   syslog(LOG_DEBUG, "QTIMediaPlayer : tearDownTransientPipelineElements ");
   saveOffsetBeforeTeardown();
-  if (m_currentId != ERROR_SOURCE_ID) {
+  if (notifyStop) {
     sendPlaybackStopped();
   }
   m_currentId = ERROR_SOURCE_ID;
@@ -771,7 +779,7 @@ void QTIMediaPlayer::tryread_IstreamReader(size_t size_needed) {
     syslog(LOG_INFO, "QTIMediaPlayer : tryread_IR- size_filled<0 :: Recursivecall to tryread_IR");
     tryread_IstreamReader(size_needed);
   }
-  return ;
+  return;
 }
 void QTIMediaPlayer::handleSetAttachmentReaderSource(
     std::shared_ptr<AttachmentReader> reader,
@@ -779,7 +787,7 @@ void QTIMediaPlayer::handleSetAttachmentReaderSource(
     const avsCommon::utils::AudioFormat* audioFormat) {
   syslog(LOG_INFO, "QTIMediaPlayer : handleSetARSource");
 
-  tearDownTransientPipelineElements();
+  tearDownTransientPipelineElements(true);
 
   Attachment_Reader = std::move(reader);
   adk::MediaPlayer::MediaInfo info;
@@ -878,7 +886,7 @@ void QTIMediaPlayer::handleSetIStreamSource(
     std::shared_ptr<std::istream> stream,
     bool repeat,
     std::promise<QTIMediaPlayer::SourceId>* promise) {
-  tearDownTransientPipelineElements();
+  tearDownTransientPipelineElements(true);
 
   syslog(LOG_INFO, "QTIMediaPlayer : handleSetIStreamSource");
   Istream_Reader = std::move(stream);
@@ -920,7 +928,7 @@ void QTIMediaPlayer::handleSetUrlSource(
     std::promise<SourceId>* promise) {
   syslog(LOG_INFO, "QTIMediaPlayer : handleSetUrlSource");
 
-  tearDownTransientPipelineElements();
+  tearDownTransientPipelineElements(true);
 
   m_urlConverter = alexaClientSDK::playlistParser::UrlContentToAttachmentConverter::create(
       m_contentFetcherFactory, url, shared_from_this(), offset);
@@ -1253,8 +1261,6 @@ void QTIMediaPlayer::sendPlaybackFinished() {
     syslog(LOG_ERR, "QTIMediaPlayer::sendPlaybackFinished : invalidsourceifd");
     return;
   }
-  //ToDo should be checked to comment or uncomment
-  // cleanUpSource();
   m_isPaused = false;
   m_playbackStartedSent = false;
   if (!m_playbackFinishedSent) {
@@ -1264,8 +1270,7 @@ void QTIMediaPlayer::sendPlaybackFinished() {
       m_playerObserver->onPlaybackFinished(m_currentId);
     }
   }
-  m_currentId = ERROR_SOURCE_ID;
-  tearDownTransientPipelineElements();
+  tearDownTransientPipelineElements(false);
   if (m_urlConverter) {
     m_urlConverter->shutdown();
   }
@@ -1298,8 +1303,7 @@ void QTIMediaPlayer::sendPlaybackStopped() {
   if (m_playerObserver && ERROR_SOURCE_ID != m_currentId) {
     m_playerObserver->onPlaybackStopped(m_currentId);
   }
-  m_currentId = ERROR_SOURCE_ID;
-  tearDownTransientPipelineElements();
+  tearDownTransientPipelineElements(false);
   if (m_urlConverter) {
     m_urlConverter->shutdown();
   }
@@ -1323,8 +1327,7 @@ void QTIMediaPlayer::sendPlaybackError(const ErrorType& type, const std::string&
   if (m_playerObserver) {
     m_playerObserver->onPlaybackError(m_currentId, type, error);
   }
-  m_currentId = ERROR_SOURCE_ID;
-  tearDownTransientPipelineElements();
+  tearDownTransientPipelineElements(false);
   if (m_urlConverter) {
     m_urlConverter->shutdown();
   }
@@ -1430,24 +1433,24 @@ void QTIMediaPlayer::OnEndOfStream(void) {
     auto res = player->Stop();
     if (res == adk::MediaPlayer::Failure) {
       syslog(LOG_ERR, "QTIMediaPlayer : Has additional_data : ADK-MP - stopFail");
-          const std::string errorMessage{"reason=setPipelineToNullFailed"};
+      const std::string errorMessage{"reason=setPipelineToNullFailed"};
       syslog(LOG_ERR, "QTIMediaPlayer : Has additional_data continuingPlaybackFailed : reason=setPipelineToNullFailed");
-          sendPlaybackError(ErrorType::MEDIA_ERROR_INTERNAL_DEVICE_ERROR, errorMessage);
+      sendPlaybackError(ErrorType::MEDIA_ERROR_INTERNAL_DEVICE_ERROR, errorMessage);
       return;
     } else {
       syslog(LOG_DEBUG, "QTIMediaPlayer : Has additional_data :ADK-MP - stopsuccess");
-      }
+    }
 
     syslog(LOG_DEBUG, "QTIMediaPlayer : Has additional_data  : ADK-MP - playCalled");
     auto res1 = player->Play();
     if (res1 == adk::MediaPlayer::Failure) {
-          const std::string errorMessage{"reason=setPipelineToPlayingFailed"};
+      const std::string errorMessage{"reason=setPipelineToPlayingFailed"};
       syslog(LOG_ERR, "QTIMediaPlayer : Has additional_data continuingPlaybackFailed : reason=gstElementSetStateFailure");
-          sendPlaybackError(ErrorType::MEDIA_ERROR_INTERNAL_DEVICE_ERROR, errorMessage);
+      sendPlaybackError(ErrorType::MEDIA_ERROR_INTERNAL_DEVICE_ERROR, errorMessage);
       return;
     } else {
       syslog(LOG_DEBUG, "QTIMediaPlayer : Has additional_data :ADK-MP - playsuccess");
-      }
+    }
   }
   sendPlaybackFinished();
 }
@@ -1670,6 +1673,53 @@ std::unique_ptr<const VectorOfTags> QTIMediaPlayer::collectTags(std::map<adk::Me
     vectorOfTags.push_back(tagKeyValueType);
   }
   return make_unique<const VectorOfTags>(vectorOfTags);
+}
+
+void QTIMediaPlayer::setEqualizerBandLevels(audio::EqualizerBandLevelMap bandLevelMap) {
+  //    if (!m_equalizerEnabled) {
+  //        return;
+  //    }
+  //    std::promise<void> promise;
+  //    auto future = promise.get_future();
+  //    std::function<gboolean()> callback = [this, &promise, bandLevelMap]() {
+  //        auto it = bandLevelMap.find(audio::EqualizerBand::BASS);
+  //        if (bandLevelMap.end() != it) {
+  //            g_object_set(
+  //                G_OBJECT(m_pipeline.equalizer),
+  //                GSTREAMER_BASS_BAND_NAME,
+  //                static_cast<gdouble>(clampEqualizerLevel(it->second)),
+  //                NULL);
+  //        }
+  //        it = bandLevelMap.find(audio::EqualizerBand::MIDRANGE);
+  //        if (bandLevelMap.end() != it) {
+  //            g_object_set(
+  //                G_OBJECT(m_pipeline.equalizer),
+  //                GSTREAMER_MIDRANGE_BAND_NAME,
+  //                static_cast<gdouble>(clampEqualizerLevel(it->second)),
+  //                NULL);
+  //        }
+  //        it = bandLevelMap.find(audio::EqualizerBand::TREBLE);
+  //        if (bandLevelMap.end() != it) {
+  //            g_object_set(
+  //                G_OBJECT(m_pipeline.equalizer),
+  //                GSTREAMER_TREBLE_BAND_NAME,
+  //                static_cast<gdouble>(clampEqualizerLevel(it->second)),
+  //                NULL);
+  //        }
+  //        promise.set_value();
+  //        return false;
+  //    };
+  //    if (queueCallback(&callback) != UNQUEUED_CALLBACK) {
+  //        future.get();
+  //    }
+}
+
+int QTIMediaPlayer::getMinimumBandLevel() {
+  return MIN_EQUALIZER_LEVEL;
+}
+
+int QTIMediaPlayer::getMaximumBandLevel() {
+  return MAX_EQUALIZER_LEVEL;
 }
 
 }  // namespace mediaPlayer

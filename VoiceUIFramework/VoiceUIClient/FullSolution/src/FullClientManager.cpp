@@ -43,10 +43,11 @@ FullClientManager::FullClientManager(
     bool wake_word_embedded,
     std::shared_ptr<voiceUIFramework::voiceUIClient::ClientObserver> client_observer)
     : BaseClientManager(client_id, wake_word_embedded, client_observer) {
+  syslog(LOG_INFO, "FullClientManager FullClientManager called for %s", ClientIDToString(client_id).c_str());
 }
 
 FullClientManager::~FullClientManager() {
-  // TODO Auto-generated destructor stub
+  syslog(LOG_INFO, "---FullClientManager::~FullClientManager");
 }
 
 bool FullClientManager::ValidateCredentials() {

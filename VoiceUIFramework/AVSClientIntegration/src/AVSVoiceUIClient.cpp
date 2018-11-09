@@ -54,6 +54,7 @@ AVSVoiceUIClient::~AVSVoiceUIClient() {
 }
 
 bool AVSVoiceUIClient::Configure() {
+  syslog(LOG_INFO, "AVSVoiceUIClient::Configure()");
   //Check if AVS Solution is enabled
   auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
   if (voice_ui_config) {
@@ -79,6 +80,7 @@ void AVSVoiceUIClient::IntentReceived(IntentManagerEvent intent, IntentManagerEv
   base_client_manager_->IntentReceived(intent, intent_ext);
 }
 bool AVSVoiceUIClient::Stop() {
+  syslog(LOG_INFO, "AVSVoiceUIClient::Stop()");
   base_client_manager_->StopClient();
   return true;
 }

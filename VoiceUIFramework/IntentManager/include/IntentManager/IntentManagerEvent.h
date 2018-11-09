@@ -122,6 +122,7 @@ enum class IntentManagerEvent {
   SET_AVS_LOCALE,
   AVS_ONBOARDING_PROMPT,
   AUTHENTICATE_AVS,
+  RESET_AVS_AUTHENTICATION,
 
   UNKNOWN_INTENT
 };
@@ -262,6 +263,8 @@ inline const std::string IntentManagerEventToString(IntentManagerEvent event) {
       return "SET_AVS_LOCALE";
     case IntentManagerEvent::AUTHENTICATE_AVS:
       return "AUTHENTICATE_AVS";
+    case IntentManagerEvent::RESET_AVS_AUTHENTICATION:
+      return "RESET AVS AUTHENTICATION";
     case IntentManagerEvent::UNKNOWN_INTENT:
       return "Unknown Intent";
   }

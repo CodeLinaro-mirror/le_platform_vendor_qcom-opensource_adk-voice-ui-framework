@@ -199,6 +199,38 @@ void VoiceUIManager::SendIntent(VoiceUIClientID client_id, IntentManagerEvent in
   }
 }
 
+void VoiceUIManager::RequestRestartClient(VoiceUIClientID client_id) {
+  syslog(LOG_INFO, "VoiceUIManager::RequestClientRestart - client_id: %s", ClientIDToString(client_id).c_str());
+
+  //TODO restart on the FLY
+
+  //  //Stop client
+  //  if (!StopClient(client_id)) {
+  //    syslog(LOG_ERR, "VoiceUIManager::RequestClientRestart - Fail to STOP/Delete client:", ClientIDToString(client_id).c_str());
+  //  }
+  //Sleep for 8 seconds
+  //  std::this_thread::sleep_for(std::chrono::milliseconds(8000));
+  //  syslog(LOG_INFO, "VoiceUIManager::RequestClientRestart - Restarting Client:", ClientIDToString(client_id).c_str());
+
+  //  bool ret = false;
+  //  switch (client_id) {
+  //    case VoiceUIClientID::AVS_SOLUTION:
+  //      //Re create and restart AVS client - Wakeword embeeded = FALSE
+  //      ret = CreateClient(client_id, false);
+  //      break;
+  //    case VoiceUIClientID::MODULAR_SOLUTION_QC:
+  //      //Re create and restart Modular Client client - Wakeword embeeded = FALSE
+  //      ret = CreateClient(client_id, false);
+  //      break;
+  //    default:
+  //      syslog(LOG_ERR, "VoiceUIManager::RequestClientRestart  - CreateClient: %s Unsupported", ClientIDToString(client_id).c_str());
+  //      break;
+  //  }
+  //  if (!ret) {
+  //    syslog(LOG_ERR, "VoiceUIManager::RequestClientRestart - Fail to Create Client:", ClientIDToString(client_id).c_str());
+  //  }
+}
+
 void VoiceUIManager::IntentReceived(IntentManagerEvent &intent) {
   syslog(LOG_INFO, "VoiceUIManager::IntentReceived - Intent: %s", IntentManagerEventToString(intent).c_str());
 
@@ -249,7 +281,7 @@ void VoiceUIManager::IntentReceived(IntentManagerEvent &intent, IntentManagerEve
     auto client = client_map_.find(ClientIDToIndex(clientid));
     if (client != client_map_.end()) {
       if (nullptr != client->second) {
-        syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - client %s Enable %d", ClientIDToString(clientid), enable);
+        syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - client %s Enable %d", ClientIDToString(clientid).c_str(), enable);
         client->second->SetActive(enable);
       }
     } else {
@@ -351,14 +383,15 @@ bool VoiceUIManager::StartClient(VoiceUIClientID client_id) {
   return false;
 }
 
-//TODO: VERIFY HOW TO STOP CLIENT WHEN ENABLE STATUS IS CHANGED
 bool VoiceUIManager::StopClient(VoiceUIClientID client_id) {
   auto client = client_map_.find(ClientIDToIndex(client_id));
-
   if (client != client_map_.end()) {
     syslog(LOG_INFO, "VoiceUIManager::StopClient - Client: %s", ClientIDToString(client_id).c_str());
     if (nullptr != client->second) {
       client->second->Stop();
+      client->second->Shutdown();
+      //Delete client from client List
+      client_map_.erase(client);
     }
     return true;
   } else {

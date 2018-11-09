@@ -26,6 +26,7 @@
 
 #include <memory>
 
+#include <AVSClientIntegration/SampleApp/GuiRenderer.h>
 #include <AVSClientIntegration/SampleApp/UIManager.h>
 #include <AVSCommon/SDKInterfaces/DialogUXStateObserverInterface.h>
 #include <AVSCommon/SDKInterfaces/SpeakerInterface.h>
@@ -58,6 +59,7 @@ class InteractionManager
       std::shared_ptr<avsManager::UIManager> userInterface,
       capabilityAgents::aip::AudioProvider holdToTalkAudioProvider,
       capabilityAgents::aip::AudioProvider tapToTalkAudioProvider,
+      std::shared_ptr<avsManager::GuiRenderer> guiRenderer = nullptr,
       capabilityAgents::aip::AudioProvider wakeWordAudioProvider = capabilityAgents::aip::AudioProvider::null(),
       std::shared_ptr<esp::ESPDataProviderInterface> espProvider = nullptr,
       std::shared_ptr<esp::ESPDataModifierInterface> espModifier = nullptr,
@@ -94,6 +96,41 @@ class InteractionManager
   void playbackPrevious();
 
   /**
+  * Should be called whenever a user presses 'SKIP_FORWARD' for playback.
+  */
+  void playbackSkipForward();
+
+  /**
+  * Should be called whenever a user presses 'SKIP_BACKWARD' for playback.
+  */
+  void playbackSkipBackward();
+
+  /**
+  * Should be called whenever a user presses 'SHUFFLE' for playback.
+  */
+  void playbackShuffle();
+
+  /**
+  * Should be called whenever a user presses 'LOOP' for playback.
+  */
+  void playbackLoop();
+
+  /**
+  * Should be called whenever a user presses 'REPEAT' for playback.
+  */
+  void playbackRepeat();
+
+  /**
+  * Should be called whenever a user presses 'THUMBS_UP' for playback.
+  */
+  void playbackThumbsUp();
+
+  /**
+  * Should be called whenever a user presses 'THUMBS_DOWN' for playback.
+  */
+  void playbackThumbsDown();
+
+  /**
      * Should be called when setting value is selected by the user.
      */
   void changeSetting(const std::string& key, const std::string& value);
@@ -114,6 +151,16 @@ class InteractionManager
   void setMute(avsCommon::sdkInterfaces::SpeakerInterface::Type type, bool mute);
 
   /**
+   * Reset the device and remove any customer data.
+   */
+  void resetDevice();
+
+  /**
+  * Prompts the user to confirm the intent to re-authorize the device.
+  */
+  void confirmReauthorizeDevice();
+
+  /**
      * UXDialogObserverInterface methods
      */
   void onDialogUXStateChanged(DialogUXState newState) override;
@@ -126,6 +173,9 @@ class InteractionManager
 
   /// The user interface manager.
   std::shared_ptr<avsManager::UIManager> userinterface_manager_;
+
+  /// The gui renderer.
+  std::shared_ptr<avsManager::GuiRenderer> m_guiRenderer;
 
   /// The hold to talk audio provider.
   capabilityAgents::aip::AudioProvider hold_to_talk_audio_provider_;
@@ -154,6 +204,9 @@ class InteractionManager
   /// @{
   void doShutdown() override;
   /// @}
+
+  /// sends Gui Toggle event
+  void sendGuiToggleEvent(const std::string& toggleName, avsCommon::avs::PlaybackToggle toggleType);
 };
 
 }  // namespace avsManager

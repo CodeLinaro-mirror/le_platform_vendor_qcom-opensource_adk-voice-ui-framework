@@ -63,6 +63,8 @@ static const std::string WELCOME_MESSAGE =
     "|       Press 'l' followed by Enter to Start Local ASR interaction manually     |\n"
     "| AVS Locale:                                                                   |\n"
     "|       Press 'e' followed by Enter to Change AVS locale to en-GB this menu.    |\n"
+    "| AVS Re Authorization:                                                         |\n"
+    "|       Press 'z' followed by Enter to Re Authorize AVS.                        |\n"
     "| help:                                                                         |\n"
     "|       Press 'h' followed by Enter to PRINT this menu.                         |\n"
     "| Quit:                                                                         |\n"
@@ -80,6 +82,7 @@ static const char VOLDOWN = '-';
 static const char TOGGLE_MUTE = 'm';
 static const char AVS_AUTHENTICATION = 'a';
 static const char AVS_LOCALE = 'e';
+static const char REAUTHORIZE = 'z';
 
 //Notification Observer Client Class to handle callbacks from Voice UI Clients
 class NotificationObserverClient : public NotificationObserver {
@@ -167,7 +170,7 @@ int main(int argc, char **argv) {
         syslog(LOG_INFO, "AVS Authentication started...");
         intent = IntentManagerEvent::ONBOARDING_REQUESTED;
         intent_ext_.str_1 = "AVS";
-        voice_ui_manager->IntentReceived(intent,intent_ext_);
+        voice_ui_manager->IntentReceived(intent, intent_ext_);
         break;
       case AVS_LOCALE:
         syslog(LOG_INFO, "AVS locale change triggered ...");
@@ -180,8 +183,17 @@ int main(int argc, char **argv) {
         //  {"ja-JP"},
         //  {"en-AU"},
         //  {"fr-FR"},
+        //  {"it-IT"},
+        //  {"es-ES"},
         intent_ext_.str_1 = "en-GB";
         voice_ui_manager->IntentReceived(intent, intent_ext_);
+        break;
+      case REAUTHORIZE:
+        intent = IntentManagerEvent::RESET_AVS_AUTHENTICATION;
+        voice_ui_manager->IntentReceived(intent);
+        std::this_thread::sleep_for(std::chrono::milliseconds(10000));
+        syslog(LOG_DEBUG, "VoiceUI needs to be restarted!");
+        loop = false;
         break;
       case HELP:
         std::cout << WELCOME_MESSAGE.c_str() << std::endl;
@@ -195,6 +207,6 @@ int main(int argc, char **argv) {
   //Shutdown Voice UI Manager
   voice_ui_manager->Shutdown();
 
-  syslog(LOG_DEBUG, "Exiting Sample APP - Shutdown done!!!");
+  syslog(LOG_DEBUG, "Exiting Sample APP");
   return 0;
 }

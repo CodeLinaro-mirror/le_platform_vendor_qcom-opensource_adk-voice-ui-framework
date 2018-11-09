@@ -47,7 +47,7 @@ BaseClientManager::BaseClientManager(
 }
 
 BaseClientManager::~BaseClientManager() {
-  // TODO Auto-generated destructor stub
+  syslog(LOG_INFO, "---BaseClientManager::~BaseClientManager");
 }
 
 bool BaseClientManager::IsActive() {

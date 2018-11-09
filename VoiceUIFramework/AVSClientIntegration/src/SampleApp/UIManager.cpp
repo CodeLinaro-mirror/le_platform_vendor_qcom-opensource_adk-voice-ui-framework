@@ -32,13 +32,23 @@ namespace avsManager {
 using namespace alexaClientSDK;
 using namespace alexaClientSDK::avsCommon::sdkInterfaces;
 
-static const std::string AUTH_FAILED_STR =
-    "| Status : Unrecoverable authorization failure.                              |\n";
-
-static const std::string CAPABILITIES_API_FAILED_STR =
-    "| Status : Unrecoverable Capabilities API call failure.                      |\n";
 
 static const std::string ENTER_LIMITED = "Entering limited interaction mode.";
+
+static const std::string REAUTHORIZE_CONFIRMATION =
+    "+----------------------------------------------------------------------------+\n"
+    "|                 Device Re-authorization Confirmation:                      |\n"
+    "|                                                                            |\n"
+    "| This operation will remove all your personal information, device settings, |\n"
+    "| and downloaded content. Are you sure you want to reauthorize your device?  |\n"
+    "|                                                                            |\n"
+    "| Press 'Y' followed by Enter to reset the device.                           |\n"
+    "| Press 'N' followed by Enter to cancel re-authorization.                    |\n"
+    "+----------------------------------------------------------------------------+\n";
+
+static const std::string RESET_WARNING =
+    "Device was reset! Please don't forget to deregister it. For more details "
+    "visit https://www.amazon.com/gp/help/customer/display.html?nodeId=201357520";
 
 UIManager::UIManager()
     : dialog_state_{DialogUXState::IDLE}, capabilities_state_{CapabilitiesObserverInterface::State::UNINITIALIZED}, capabilities_error_{CapabilitiesObserverInterface::Error::UNINITIALIZED}, auth_state_{AuthObserverInterface::State::UNINITIALIZED}, auth_check_counter_{0}, connection_status_{avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::Status::DISCONNECTED} {
@@ -145,9 +155,9 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
     }
 
     //Start Recording on Audio Hal when in EXPECTING_SPEECH state
-    if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::EXPECTING_SPEECH == state) {
-      std::cout << "InteractionManager::onDialogUXStateChanged to EXPECTING_SPEECH " << std::endl;
-      syslog(LOG_INFO, " InteractionManager::onDialogUXStateChanged to EXPECTING_SPEECH ");
+    if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::EXPECTING == state) {
+      std::cout << "InteractionManager::onDialogUXStateChanged to EXPECTING " << std::endl;
+      syslog(LOG_INFO, " InteractionManager::onDialogUXStateChanged to EXPECTING ");
       //Stop ST Hal recognition
       if (wakeword_engine_)
         wakeword_engine_->StopRecognition();
@@ -211,6 +221,7 @@ void UIManager::onRequestAuthorization(const std::string& url, const std::string
     oss << "To authorize, browse to: '" << url << "' and enter the code: " << code;
     ConsolePrinter::prettyPrint(oss.str());
 
+    //TODO: CHECK if we still need it.
     //Send Autorization code to DisplayManager
     intent = IntentManagerEvent::DISPLAY_MANAGER_NOTIFICATION;
     IntentManagerEventExtended intent_ext;
@@ -297,10 +308,7 @@ void UIManager::onAuthStateChange(AuthObserverInterface::State newState, AuthObs
           intent_iot_ext.value_uint = 1;
           client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent_iot, intent_iot_ext);
         } break;
-        case AuthObserverInterface::State::UNRECOVERABLE_ERROR: {
-          std::ostringstream oss;
-          oss << "UNRECOVERABLE AUTHORIZATION ERROR: " << newError;
-          ConsolePrinter::prettyPrint({oss.str(), ENTER_LIMITED});
+        case AuthObserverInterface::State::UNRECOVERABLE_ERROR:
 
           IntentManagerEvent intent_iot;
           intent_iot = IntentManagerEvent::ONBOARDING_ERROR;
@@ -309,7 +317,34 @@ void UIManager::onAuthStateChange(AuthObserverInterface::State newState, AuthObs
           intent_iot_ext.str_2 = "Unrecoverable Error";
           intent_iot_ext.value_uint = 1;
           client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent_iot, intent_iot_ext);
-        } break;
+
+          switch (newError) {
+            case AuthObserverInterface::Error::SUCCESS:
+            case AuthObserverInterface::Error::UNKNOWN_ERROR:
+            case AuthObserverInterface::Error::AUTHORIZATION_FAILED:
+            case AuthObserverInterface::Error::UNAUTHORIZED_CLIENT:
+            case AuthObserverInterface::Error::SERVER_ERROR:
+            case AuthObserverInterface::Error::INVALID_REQUEST:
+            case AuthObserverInterface::Error::INVALID_VALUE:
+            case AuthObserverInterface::Error::UNSUPPORTED_GRANT_TYPE:
+            case AuthObserverInterface::Error::AUTHORIZATION_PENDING:
+            case AuthObserverInterface::Error::SLOW_DOWN:
+            case AuthObserverInterface::Error::INTERNAL_ERROR:
+            case AuthObserverInterface::Error::INVALID_CBL_CLIENT_ID: {
+              std::ostringstream oss;
+              oss << "UNRECOVERABLE AUTHORIZATION ERROR: " << newError;
+              ConsolePrinter::prettyPrint({oss.str(), ENTER_LIMITED});
+              break;
+            }
+            case AuthObserverInterface::Error::AUTHORIZATION_EXPIRED:
+              ConsolePrinter::prettyPrint(
+                  {"AUTHORIZATION FAILED", "RE-AUTHORIZATION REQUIRED", ENTER_LIMITED});
+              break;
+            case AuthObserverInterface::Error::INVALID_CODE_PAIR:
+              ConsolePrinter::prettyPrint(
+                  {"AUTHORIZATION CODE EXPIRED", "(RE)-AUTHORIZATION REQUIRED", ENTER_LIMITED});
+              break;
+          }
       }
     }
   });
@@ -358,6 +393,14 @@ void UIManager::microphoneOn() {
   executor_.submit([this]() { printState(); });
 }
 
+void UIManager::printResetWarning() {
+  executor_.submit([]() { ConsolePrinter::prettyPrint(RESET_WARNING); });
+}
+
+void UIManager::printReauthorizeConfirmation() {
+  executor_.submit([]() { ConsolePrinter::simplePrint(REAUTHORIZE_CONFIRMATION); });
+}
+
 void UIManager::printState() {
   if (connection_status_ == avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::Status::DISCONNECTED) {
     ConsolePrinter::prettyPrint("Client not connected!");
@@ -371,8 +414,8 @@ void UIManager::printState() {
       case DialogUXState::LISTENING:
         ConsolePrinter::prettyPrint("Listening...");
         return;
-      case DialogUXState::EXPECTING_SPEECH:
-        ConsolePrinter::prettyPrint("Expected Speech...");
+      case DialogUXState::EXPECTING:
+        ConsolePrinter::prettyPrint("Expecting Speech...");
         return;
       case DialogUXState::THINKING:
         ConsolePrinter::prettyPrint("Thinking...");
@@ -415,8 +458,18 @@ void UIManager::restartSVA() {
 }
 
 void UIManager::shutdown() {
-  if (wakeword_engine_)
+  syslog(LOG_INFO, "UIManager::shutdown() - Remove AVS session form Wakeword Engine ");
+  if (wakeword_engine_) {
     wakeword_engine_->StopRecognition();
+    wakeword_engine_->RemoveObserver(VoiceUIClientID::AVS_SOLUTION);
+  }
+}
+
+void UIManager::onLogout() {
+  syslog(LOG_INFO, " UIManager::onLogout() - AVS LOGOUT was DONE. Restart AVS Services ");
+
+  //Restart Client
+  client_observer_->RequestRestartClient(VoiceUIClientID::AVS_SOLUTION);
 }
 
 }  // namespace avsManager
