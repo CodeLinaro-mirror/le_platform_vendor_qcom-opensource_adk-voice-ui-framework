@@ -39,7 +39,7 @@ namespace voiceUIFramework {
 namespace voiceUIIntentManager {
 
 VoiceUIMessageService::VoiceUIMessageService()
-    : message_service_("voiceui-intent") {
+    : message_service_("voiceui_intent") {
   syslog(LOG_INFO, "IPCSender::IPCSender - IPCSender Built!");
 
   // Create MAP of Intents to IPC message signals
@@ -323,13 +323,13 @@ int VoiceUIMessageService::SendIntent(IntentManagerEvent intent,
       case IntentManagerEvent::AUTHENTICATE_AVS: {
         auto message_case = message.mutable_voiceui_authenticate_avs();
         message_case->set_url(intent_ext.str_1);
-        message_case->set_code(intent_ext.str_1);
+        message_case->set_code(intent_ext.str_2);
         break;
       }
       case IntentManagerEvent::ONBOARDING_ERROR: {
         auto message_case = message.mutable_voiceui_avs_onboarding_error();
         message_case->set_client(intent_ext.str_1);
-        message_case->set_error(intent_ext.str_1);
+        message_case->set_error(intent_ext.str_2);
         message_case->set_reattempt(intent_ext.value_uint);
         break;
       }
