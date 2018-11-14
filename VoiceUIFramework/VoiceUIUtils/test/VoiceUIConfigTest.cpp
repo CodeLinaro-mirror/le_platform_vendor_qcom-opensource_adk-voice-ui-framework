@@ -103,16 +103,16 @@ TEST_F(VoiceUIConfigTest, MethodTestReadDb) {
   ret_value_int = voice_ui_config->ReadWithDefault<int>(0, "voiceui.num_clients");
   ASSERT_EQ(2, ret_value_int);
 
-  ret_value_int = voice_ui_config->ReadWithDefault<int>(0, "voiceui.framework.default.client");
+  ret_value_int = voice_ui_config->ReadWithDefault<int>(0, "voiceui.ffv.default.client");
   ASSERT_EQ(1, ret_value_int);
 
-  ret_value_bool = voice_ui_config->ReadWithDefault<bool>(false, "voiceui.framework.status.enabled");
+  ret_value_bool = voice_ui_config->ReadWithDefault<bool>(false, "voiceui.ffv.status.enabled");
   ASSERT_EQ(true, ret_value_bool);
 
-  ret_value_bool = voice_ui_config->ReadWithDefault<bool>(false, "voiceui.framework.voice.dump.enabled");
+  ret_value_bool = voice_ui_config->ReadWithDefault<bool>(false, "voiceui.ffv.voice.dump.enabled");
   ASSERT_EQ(true, ret_value_bool);
 
-  return_value_string = voice_ui_config->ReadWithDefault<std::string>("_invalid_path", "voiceui.framework.voice.dump.path");
+  return_value_string = voice_ui_config->ReadWithDefault<std::string>("_invalid_path", "voiceui.ffv.voice.dump.path");
   ASSERT_STREQ("/data/voice-ui-framework", return_value_string.c_str());
   syslog(LOG_INFO, "Source %s", return_value_string.c_str());
 
@@ -120,12 +120,8 @@ TEST_F(VoiceUIConfigTest, MethodTestReadDb) {
   return_value_string = voice_ui_config->ReadWithDefault<std::string>("abcd", voiceUIFramework::voiceUIUtils::Keys::k_avs_sound_model_);
   ASSERT_STREQ("/data/voice-ui-framework/sm3_gmm_0703_cnn_jan08_Alexa.uim", return_value_string.c_str());
 
-
   syslog(LOG_INFO, "***** VoiceUIConfigTest::MethodTestReadDb - END");
-
 }
-
-
 
 }  // namespace
 

@@ -60,7 +60,7 @@ namespace voiceUIFramework {
 namespace qtiASRClient {
 
 // Path to configuration file (from command line arguments).
-std::string asr_model_file_ = "/data/voice-ui-framework/model.english.1.0_1.1.2.fixed.svd.asr";
+std::string asr_model_file_ = "/data/voice-ui-framework/model.fixed.1.0_1.2.0.asr";
 
 // "RIFF"
 #define WAV_IDENTIFIER_SIZE 4
@@ -118,17 +118,17 @@ QTILocalASRNLU::QTILocalASRNLU(std::shared_ptr<voiceUIFramework::voiceUIClient::
     voicedump_path_ = voice_ui_config->ReadWithDefault<std::string>("/data", voiceUIUtils::Keys::k_framework_voice_dump_path_);
 
     //ASR parameters TODO: Load form DB
-    asr_threshold_ = 0;
+    asr_threshold_ = 82;
     asr_timeout_ = 10000;
-    asr_max_pause_ = 500;
+    asr_max_pause_ = 1000;
 
   } else {
     syslog(LOG_ERR, "VoiceUIConfig not Initialized");
     voicedump_enable_ = true;
     voicedump_path_ = "/data/";
-    asr_threshold_ = 0;
+    asr_threshold_ = 82;
     asr_timeout_ = 10000;
-    asr_max_pause_ = 500;
+    asr_max_pause_ = 1000;
   }
   syslog(LOG_INFO, "Voice Dump Status = %d", voicedump_enable_);
   syslog(LOG_INFO, "Voice Dump for Local ASR Path = %s", voicedump_path_.c_str());
@@ -287,7 +287,7 @@ void QTILocalASRNLU::setTimeout(uint32_t detection_timeout) {
   asr_timeout_param_t cfg;
   cfg.detection_timeout = detection_timeout;
   CHECK(asr_set(asr_, ASR_ID_TIMEOUT_PARAM, (int8_t *)&cfg, sizeof(cfg)));
-  printf("timeout is set to %d ms\n", detection_timeout);
+  printf("timeout is set to %u ms\n", detection_timeout);
 }
 
 void QTILocalASRNLU::setMaxpause(uint32_t max_pause_duration) {
@@ -296,7 +296,7 @@ void QTILocalASRNLU::setMaxpause(uint32_t max_pause_duration) {
   asr_max_pause_duration_param_t cfg;
   cfg.max_pause_duration = max_pause_duration;
   CHECK(asr_set(asr_, ASR_ID_MAX_PAUSE_PARAM, (int8_t *)&cfg, sizeof(cfg)));
-  printf("max_pause_duration is set to %d ms\n", max_pause_duration);
+  printf("max_pause_duration is set to %u ms\n", max_pause_duration);
 }
 
 void QTILocalASRNLU::banner(uint64_t gVer) {

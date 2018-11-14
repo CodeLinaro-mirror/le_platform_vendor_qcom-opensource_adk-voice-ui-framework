@@ -119,6 +119,7 @@ bool ModularClientManager::Initialize() {
   nlu_intent_map_[IntentIDToString(ModularSolutionIntentID::TELEPHONE)] = ModularSolutionIntentID::TELEPHONE;
   nlu_intent_map_[IntentIDToString(ModularSolutionIntentID::SECURITY)] = ModularSolutionIntentID::SECURITY;
   nlu_intent_map_[IntentIDToString(ModularSolutionIntentID::CONNECTION)] = ModularSolutionIntentID::CONNECTION;
+  nlu_intent_map_[IntentIDToString(ModularSolutionIntentID::BLUETOOTH)] = ModularSolutionIntentID::BLUETOOTH;
   nlu_intent_map_[IntentIDToString(ModularSolutionIntentID::UNKNOWN)] = ModularSolutionIntentID::UNKNOWN;
 
   return true;
@@ -419,6 +420,9 @@ bool ModularClientManager::ProcessJSON(const std::string& jsonstr) {
         break;
       case ModularSolutionIntentID::CONNECTION:
         ProcessNLUConnectionIntent(slots);
+        break;
+      case ModularSolutionIntentID::BLUETOOTH:
+        ProcessNLUBluetoothIntent(slots);
         break;
       default:
         syslog(LOG_ERR, "ModularClientManager::ProcessJSON - NLU Domain not valid");
@@ -913,6 +917,29 @@ void ModularClientManager::ProcessNLUConnectionIntent(const Json::Value& slots) 
       client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION_QC, intent, intent_ext);
       // TODO: handle voice promts when the connection related .wav files are available
     }
+  }
+}
+
+void ModularClientManager::ProcessNLUBluetoothIntent(const Json::Value& slots) {
+  syslog(LOG_INFO, "ModularClientManager::ProcessNLUBluetoothIntent");
+
+  std::string target;
+  bool valid_command = true;
+
+  for (int i = 0; i < slots.size(); i++) {
+    if (!BLuetoothIntentIDToString(BluetoothIntentID::BLUETOOTHACTION).compare(slots[i]["name"].asString())) {
+      target = slots[i]["value"].asString();
+    } else {
+      valid_command = false;
+      syslog(LOG_ERR, "ModularClientManager::ProcessNLUBluetoothIntent - Invalid Slot Information");
+    }
+  }
+
+  if (valid_command) {
+    syslog(LOG_INFO, "ModularClientManager::ProcessNLUBluetoothIntent - BluetoothIntent - Action = %s", target.c_str());
+    //Send Connection status to IntentManager
+
+    //TODO: SEND BT EVENTS TO CONNECTIVITY MANAGER
   }
 }
 
