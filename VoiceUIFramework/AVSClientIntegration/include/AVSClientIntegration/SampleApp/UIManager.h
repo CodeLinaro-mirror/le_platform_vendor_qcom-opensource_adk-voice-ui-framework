@@ -34,6 +34,7 @@
 #include <AVSCommon/SDKInterfaces/SpeakerManagerObserverInterface.h>
 #include <AVSCommon/Utils/SDKVersion.h>
 #include <AVSCommon/Utils/Threading/Executor.h>
+#include <Alerts/AlertObserverInterface.h>
 #include <CBLAuthDelegate/CBLAuthRequesterInterface.h>
 #include <RegistrationManager/RegistrationObserverInterface.h>
 
@@ -50,6 +51,7 @@ namespace voiceUIFramework {
 namespace avsManager {
 
 using namespace alexaClientSDK;
+using namespace alexaClientSDK::capabilityAgents::alerts;
 
 /**
  * This class manages the states that the user will see when interacting with the Sample Application. For now, it simply
@@ -64,7 +66,8 @@ class UIManager
       public avsCommon::sdkInterfaces::SpeakerManagerObserverInterface,
       public avsCommon::sdkInterfaces::NotificationsObserverInterface,
       public authorization::cblAuthDelegate::CBLAuthRequesterInterface,
-      public registrationManager::RegistrationObserverInterface {
+      public registrationManager::RegistrationObserverInterface,
+      public AlertObserverInterface {
  public:
   /**
      * Constructor.
@@ -113,6 +116,11 @@ class UIManager
   /// @name RegistrationObserverInterface Functions
   /// @{
   void onLogout() override;
+  /// @}
+
+  /// @name AlertObserverInterface Methods
+  /// @{
+  void onAlertStateChange(const std::string& token, AlertObserverInterface::State state, const std::string& reason) override;
   /// @}
 
   /**
@@ -192,6 +200,8 @@ class UIManager
   std::shared_ptr<voiceUIFramework::audioRecorder::AudioRecorderInterface> audio_recorder_;
   std::shared_ptr<voiceUIFramework::voiceUIClient::ClientObserver> client_observer_;
 
+  //Hack for Direction of arrival Angule
+  int angle;
 };
 
 }  // namespace avsManager

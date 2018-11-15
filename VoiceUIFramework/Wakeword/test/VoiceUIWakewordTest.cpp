@@ -162,7 +162,7 @@ TEST_F(VoiceUIWakewordTest, MethodTestWakewordAddObserverMultiple) {
   ASSERT_EQ(true, wake_word_observer_avs_->ObserverAddedCalled);
 
   auto wake_word_observer_qc_ = std::make_shared<MockWakeWordObserver>();
-  ASSERT_EQ(true, wake_word_->AddObserver(VoiceUIClientID::MODULAR_SOLUTION_QC, wake_word_observer_qc_));
+  ASSERT_EQ(true, wake_word_->AddObserver(VoiceUIClientID::MODULAR_SOLUTION, wake_word_observer_qc_));
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   ASSERT_EQ(true, wake_word_observer_qc_->ObserverAddedCalled);
 }
@@ -184,7 +184,7 @@ TEST_F(VoiceUIWakewordTest, MethodTestWakewordAddObserverDuplicate) {
 TEST_F(VoiceUIWakewordTest, MethodTestWakewordAddObserverInvalidClients) {
   ASSERT_NE(nullptr, wake_word_);
   auto wake_word_observer_dummy_ = std::make_shared<MockWakeWordObserver>();
-  ASSERT_EQ(false, wake_word_->AddObserver(VoiceUIClientID::MODULAR_SOLUTION_OEM, wake_word_observer_dummy_));
+  ASSERT_EQ(false, wake_word_->AddObserver(VoiceUIClientID::MODULAR_SOLUTION, wake_word_observer_dummy_));
   ASSERT_EQ(false, wake_word_observer_dummy_->ObserverAddedCalled);
   ASSERT_EQ(false, wake_word_->AddObserver(VoiceUIClientID::CORTANA_SOLUTION, wake_word_observer_dummy_));
   ASSERT_EQ(false, wake_word_observer_dummy_->ObserverAddedCalled);
@@ -199,13 +199,13 @@ TEST_F(VoiceUIWakewordTest, MethodTestWakewordAddObserverInvalidClients) {
 TEST_F(VoiceUIWakewordTest, MethodTestWakewordAddObserverWithNoObserverObject) {
   ASSERT_NE(nullptr, wake_word_);
   ASSERT_EQ(false, wake_word_->AddObserver(VoiceUIClientID::AVS_SOLUTION, nullptr));
-  ASSERT_EQ(false, wake_word_->AddObserver(VoiceUIClientID::MODULAR_SOLUTION_QC, nullptr));
+  ASSERT_EQ(false, wake_word_->AddObserver(VoiceUIClientID::MODULAR_SOLUTION, nullptr));
 }
 
 TEST_F(VoiceUIWakewordTest, MethodTestWakewordRemoveObserver) {
   ASSERT_NE(nullptr, wake_word_);
   ASSERT_EQ(false, wake_word_->RemoveObserver(VoiceUIClientID::AVS_SOLUTION));
-  ASSERT_EQ(false, wake_word_->RemoveObserver(VoiceUIClientID::MODULAR_SOLUTION_QC));
+  ASSERT_EQ(false, wake_word_->RemoveObserver(VoiceUIClientID::MODULAR_SOLUTION));
 }
 
 TEST_F(VoiceUIWakewordTest, MethodTestWakewordAddRemoveObserverSingle) {
@@ -227,7 +227,7 @@ TEST_F(VoiceUIWakewordTest, MethodTestWakewordAddMultipleRemoveObserverSingle) {
   ASSERT_EQ(true, wake_word_observer_avs_->ObserverAddedCalled);
 
   auto wake_word_observer_qc_ = std::make_shared<MockWakeWordObserver>();
-  ASSERT_EQ(true, wake_word_->AddObserver(VoiceUIClientID::MODULAR_SOLUTION_QC, wake_word_observer_qc_));
+  ASSERT_EQ(true, wake_word_->AddObserver(VoiceUIClientID::MODULAR_SOLUTION, wake_word_observer_qc_));
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   ASSERT_EQ(true, wake_word_observer_qc_->ObserverAddedCalled);
 
@@ -244,12 +244,12 @@ TEST_F(VoiceUIWakewordTest, MethodTestWakewordAddMultipleRemoveObserverMultiple)
   ASSERT_EQ(true, wake_word_observer_avs_->ObserverAddedCalled);
 
   auto wake_word_observer_qc_ = std::make_shared<MockWakeWordObserver>();
-  ASSERT_EQ(true, wake_word_->AddObserver(VoiceUIClientID::MODULAR_SOLUTION_QC, wake_word_observer_qc_));
+  ASSERT_EQ(true, wake_word_->AddObserver(VoiceUIClientID::MODULAR_SOLUTION, wake_word_observer_qc_));
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   ASSERT_EQ(true, wake_word_observer_qc_->ObserverAddedCalled);
 
   ASSERT_EQ(true, wake_word_->RemoveObserver(VoiceUIClientID::AVS_SOLUTION));
-  ASSERT_EQ(true, wake_word_->RemoveObserver(VoiceUIClientID::MODULAR_SOLUTION_QC));
+  ASSERT_EQ(true, wake_word_->RemoveObserver(VoiceUIClientID::MODULAR_SOLUTION));
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   ASSERT_EQ(true, wake_word_observer_avs_->ObserverRemovedCalled);
   ASSERT_EQ(true, wake_word_observer_qc_->ObserverRemovedCalled);
@@ -439,11 +439,11 @@ TEST_F(VoiceUIWakewordTest, MethodTestWakewordSnapDragonTestManual) {
   syslog(LOG_INFO, "***** VoiceUIWakewordTest::MethodTestWakewordSnapDragonTestManual - START");
   ASSERT_NE(nullptr, wake_word_);
   auto wake_word_observer_qc_ = std::make_shared<MockWakeWordObserver>();
-  ASSERT_EQ(true, wake_word_->AddObserver(VoiceUIClientID::MODULAR_SOLUTION_QC, wake_word_observer_qc_));
+  ASSERT_EQ(true, wake_word_->AddObserver(VoiceUIClientID::MODULAR_SOLUTION, wake_word_observer_qc_));
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   ASSERT_EQ(true, wake_word_observer_qc_->ObserverAddedCalled);
 
-  ASSERT_EQ(0, wake_word_->StartRecognition(VoiceUIClientID::MODULAR_SOLUTION_QC));
+  ASSERT_EQ(0, wake_word_->StartRecognition(VoiceUIClientID::MODULAR_SOLUTION));
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   ASSERT_EQ(true, wake_word_observer_qc_->StartRecognitionCompleteCalled);
 
@@ -464,11 +464,11 @@ TEST_F(VoiceUIWakewordTest, MethodTestWakewordSnapDragonTestManual) {
     cout << "LAB Capture for 5 sec";
     std::this_thread::sleep_for(std::chrono::milliseconds(5000));
 
-    wake_word_->GetDOADirection(VoiceUIClientID::MODULAR_SOLUTION_QC);
-    wake_word_->GetChannelIndex(VoiceUIClientID::MODULAR_SOLUTION_QC);
+    wake_word_->GetDOADirection(VoiceUIClientID::MODULAR_SOLUTION);
+    wake_word_->GetChannelIndex(VoiceUIClientID::MODULAR_SOLUTION);
 
     //Stop Audio Capture
-    wake_word_->StopAudioCapture(VoiceUIClientID::MODULAR_SOLUTION_QC);
+    wake_word_->StopAudioCapture(VoiceUIClientID::MODULAR_SOLUTION);
 
     cout << "Playing back LAB DATA  Every 10 sec\n";
     //TODO:
@@ -482,11 +482,11 @@ TEST_F(VoiceUIWakewordTest, MethodTestWakewordSnapDragonTestManual) {
       break;
   }
 
-  ASSERT_EQ(0, wake_word_->StopRecognition(VoiceUIClientID::MODULAR_SOLUTION_QC));
+  ASSERT_EQ(0, wake_word_->StopRecognition(VoiceUIClientID::MODULAR_SOLUTION));
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   ASSERT_EQ(true, wake_word_observer_qc_->StopRecognitionCompleteCalled);
 
-  ASSERT_EQ(true, wake_word_->RemoveObserver(VoiceUIClientID::MODULAR_SOLUTION_QC));
+  ASSERT_EQ(true, wake_word_->RemoveObserver(VoiceUIClientID::MODULAR_SOLUTION));
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   ASSERT_EQ(true, wake_word_observer_qc_->ObserverRemovedCalled);
   syslog(LOG_INFO, "***** VoiceUIWakewordTest::MethodTestWakewordSnapDragonTestManual - END");
@@ -559,13 +559,13 @@ TEST_F(VoiceUIWakewordTest, MethodTestMultiWakewordTestManual) {
   auto wake_word_observer_qc_ = std::make_shared<MockWakeWordObserver>();
 
   ASSERT_EQ(true, wake_word_->AddObserver(VoiceUIClientID::AVS_SOLUTION, wake_word_observer_avs_));
-  ASSERT_EQ(true, wake_word_->AddObserver(VoiceUIClientID::MODULAR_SOLUTION_QC, wake_word_observer_qc_));
+  ASSERT_EQ(true, wake_word_->AddObserver(VoiceUIClientID::MODULAR_SOLUTION, wake_word_observer_qc_));
 
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   ASSERT_EQ(true, wake_word_observer_avs_->ObserverAddedCalled);
   ASSERT_EQ(true, wake_word_observer_qc_->ObserverAddedCalled);
 
-  ASSERT_EQ(0, wake_word_->StartRecognition(VoiceUIClientID::MODULAR_SOLUTION_QC));
+  ASSERT_EQ(0, wake_word_->StartRecognition(VoiceUIClientID::MODULAR_SOLUTION));
   ASSERT_EQ(0, wake_word_->StartRecognition(VoiceUIClientID::AVS_SOLUTION));
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   ASSERT_EQ(true, wake_word_observer_avs_->StartRecognitionCompleteCalled);
@@ -596,7 +596,7 @@ TEST_F(VoiceUIWakewordTest, MethodTestMultiWakewordTestManual) {
     //Stop Audio Capture
     if (wake_word_observer_qc_->OnKeywordDetectedCalled) {
       wake_word_observer_qc_->OnKeywordDetectedCalled = false;
-      wake_word_->StopAudioCapture(VoiceUIClientID::MODULAR_SOLUTION_QC);
+      wake_word_->StopAudioCapture(VoiceUIClientID::MODULAR_SOLUTION);
       
     } else {
       wake_word_observer_avs_->OnKeywordDetectedCalled = false;
@@ -616,13 +616,13 @@ TEST_F(VoiceUIWakewordTest, MethodTestMultiWakewordTestManual) {
       break;
   }
 
-  ASSERT_EQ(0, wake_word_->StopRecognition(VoiceUIClientID::MODULAR_SOLUTION_QC));
+  ASSERT_EQ(0, wake_word_->StopRecognition(VoiceUIClientID::MODULAR_SOLUTION));
   ASSERT_EQ(0, wake_word_->StopRecognition(VoiceUIClientID::AVS_SOLUTION));
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   ASSERT_EQ(true, wake_word_observer_avs_->StopRecognitionCompleteCalled);
   ASSERT_EQ(true, wake_word_observer_qc_->StopRecognitionCompleteCalled);
 
-  ASSERT_EQ(true, wake_word_->RemoveObserver(VoiceUIClientID::MODULAR_SOLUTION_QC));
+  ASSERT_EQ(true, wake_word_->RemoveObserver(VoiceUIClientID::MODULAR_SOLUTION));
   ASSERT_EQ(true, wake_word_->RemoveObserver(VoiceUIClientID::AVS_SOLUTION));
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   ASSERT_EQ(true, wake_word_observer_avs_->ObserverRemovedCalled);
@@ -642,7 +642,7 @@ TEST_F(VoiceUIWakewordTest, MethodTestWakewordAddObserver) {
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   ASSERT_EQ(true, wake_word_observer_avs_->StartRecognitionCompleteCalled);
 
-  ASSERT_EQ(true, wake_word_->StartRecognition(VoiceUIClientID::MODULAR_SOLUTION_QC));
+  ASSERT_EQ(true, wake_word_->StartRecognition(VoiceUIClientID::MODULAR_SOLUTION));
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   ASSERT_EQ(true, wake_word_observer_qc_->StartRecognitionCompleteCalled);
 
@@ -650,7 +650,7 @@ TEST_F(VoiceUIWakewordTest, MethodTestWakewordAddObserver) {
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   ASSERT_EQ(true, wake_word_observer_avs_->ObserverRemovedCalled);
 
-  ASSERT_EQ(true, wake_word_->RemoveObserver(VoiceUIClientID::MODULAR_SOLUTION_QC));
+  ASSERT_EQ(true, wake_word_->RemoveObserver(VoiceUIClientID::MODULAR_SOLUTION));
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   ASSERT_EQ(true, wake_word_observer_qc_->ObserverRemovedCalled);
 

@@ -118,7 +118,7 @@ int main(int argc, char **argv) {
   //Create AVS Cortana
   voice_ui_manager->CreateClient(VoiceUIClientID::GVA_SOLUTION, true);
   //Create AVS Modular - QC ASR/NLu
-  voice_ui_manager->CreateClient(VoiceUIClientID::MODULAR_SOLUTION_QC, false);
+  voice_ui_manager->CreateClient(VoiceUIClientID::MODULAR_SOLUTION, false);
 
   std::this_thread::sleep_for(std::chrono::milliseconds(5000));
   std::cout << WELCOME_MESSAGE.c_str() << std::endl;

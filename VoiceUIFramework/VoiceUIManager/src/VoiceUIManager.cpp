@@ -150,7 +150,7 @@ void VoiceUIManager::ActiveStatus(VoiceUIClientID client_id, bool state) {
           voice_ui_intent_manager_->SendIntent(intent, intent_ext);
         }
       } break;
-      case VoiceUIClientID::MODULAR_SOLUTION_QC: {
+      case VoiceUIClientID::MODULAR_SOLUTION: {
         if (voice_ui_config->Write<bool>(state, voiceUIUtils::Keys::k_modular_status_)) {
           // Send database Updated
           IntentManagerEvent intent;
@@ -218,7 +218,7 @@ void VoiceUIManager::RequestRestartClient(VoiceUIClientID client_id) {
   //      //Re create and restart AVS client - Wakeword embeeded = FALSE
   //      ret = CreateClient(client_id, false);
   //      break;
-  //    case VoiceUIClientID::MODULAR_SOLUTION_QC:
+  //    case VoiceUIClientID::MODULAR_SOLUTION:
   //      //Re create and restart Modular Client client - Wakeword embeeded = FALSE
   //      ret = CreateClient(client_id, false);
   //      break;
@@ -277,27 +277,33 @@ void VoiceUIManager::IntentReceived(IntentManagerEvent &intent, IntentManagerEve
   if (intent == IntentManagerEvent::VOICEUI_STATUS) {
     syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - VOICEUI_STATUS");
     auto clientid = StringToClientID(intent_ext.str_1);
-    auto enable = intent_ext.bool_state;
+    auto status = intent_ext.bool_state_1;
+    auto wakeword_status = intent_ext.bool_state_2;
     auto client = client_map_.find(ClientIDToIndex(clientid));
     if (client != client_map_.end()) {
       if (nullptr != client->second) {
-        syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - client %s Enable %d", ClientIDToString(clientid).c_str(), enable);
-        client->second->SetActive(enable);
+        syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - client %s Enable %d", ClientIDToString(clientid).c_str(), status);
+        client->second->SetActive(status);
       }
     } else {
       syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - Client Not Found");
     }
-    return;
+  } else if (intent == IntentManagerEvent::SET_DEFAULT_CLIENT) {
+    auto clientid = StringToClientID(intent_ext.str_1);
+    syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - SET_DEFAULT_CLIENT %s", ClientIDToString(clientid).c_str());
+    default_client_id_ = clientid;
   }
-  syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - Sending intent for ALL Clients");
-
-  // Get an iterator pointing to beginning of map
-  std::unordered_map<int, std::shared_ptr<BaseVoiceUIClient>>::iterator it = client_map_.begin();
-  // Iterate over all items on map to broadcast event/command to all Voice UI Clients
-  while (it != client_map_.end()) {
-    if (nullptr != it->second) {
-      it->second->IntentReceived(intent, intent_ext);
-      it++;
+  //Events for all clients
+  else {
+    syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - Sending intent for ALL Clients");
+    // Get an iterator pointing to beginning of map
+    std::unordered_map<int, std::shared_ptr<BaseVoiceUIClient>>::iterator it = client_map_.begin();
+    // Iterate over all items on map to broadcast event/command to all Voice UI Clients
+    while (it != client_map_.end()) {
+      if (nullptr != it->second) {
+        it->second->IntentReceived(intent, intent_ext);
+        it++;
+      }
     }
   }
 }
@@ -334,7 +340,7 @@ bool VoiceUIManager::CreateClient(VoiceUIClientID client_id, bool wake_word_embe
 
   switch (client_id) {
 #ifdef MODULAR_CLIENT_ENABLED
-    case VoiceUIClientID::MODULAR_SOLUTION_QC: {
+    case VoiceUIClientID::MODULAR_SOLUTION: {
       client = std::make_shared<ModularVoiceUIClient>(shared_from_this(), client_id, wake_word_embedded);
     } break;
 #endif

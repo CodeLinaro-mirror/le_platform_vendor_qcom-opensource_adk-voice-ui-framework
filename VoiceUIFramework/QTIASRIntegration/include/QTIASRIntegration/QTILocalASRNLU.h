@@ -107,6 +107,8 @@ class QTILocalASRNLU : public voiceUIFramework::voiceUIClient::ASRInterface, pub
   //voice dump file
   bool voicedump_enable_;
   std::string voicedump_path_;
+  //ASR sound Model
+  std::string asr_model_file_;
 
   //ASR parameters
   //threshold

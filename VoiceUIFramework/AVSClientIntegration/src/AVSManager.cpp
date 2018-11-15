@@ -336,18 +336,18 @@ bool AVSManager::ValidateCredentials() {
     client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
   }
 
-  int Onboard_prompt_count = 0;
+  int Onboard_prompt_count = 60;
   do {
-    Onboard_prompt_count++;
+    Onboard_prompt_count--;
     std::this_thread::sleep_for(std::chrono::milliseconds(2000));
     syslog(LOG_INFO, "AVSManager::ValidateCredentials() Waiting for Onboarding");
-    if (Onboard_prompt_count == 7) {
-      /// play Prompt for Onboard after every 14 seconds
+    if (Onboard_prompt_count == 0) {
+      /// play Prompt for Onboard after every 2 minutes (60*2 = 120 seconds)
       IntentManagerEvent intent = IntentManagerEvent::AVS_ONBOARDING_PROMPT;
       if (client_observer_) {
         client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
       }
-      Onboard_prompt_count = 0;
+      Onboard_prompt_count = 60;
     }
   } while ((!onboard_requested_) && (!onboard_cancelled_));
 
@@ -475,9 +475,9 @@ void AVSManager::IntentReceived(IntentManagerEvent intent, IntentManagerEventExt
     }
 
     else if (intent == IntentManagerEvent::MUTE_UPDATED_EVENT) {
-      syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - MUTE_UPDATED_EVENT - mute %d", intent_ext.bool_state);
-      interaction_manager_->setMute(SpeakerInterface::Type::AVS_SPEAKER_VOLUME, intent_ext.bool_state);
-      interaction_manager_->setMute(SpeakerInterface::Type::AVS_ALERTS_VOLUME, intent_ext.bool_state);
+      syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - MUTE_UPDATED_EVENT - mute %d", intent_ext.bool_state_1);
+      interaction_manager_->setMute(SpeakerInterface::Type::AVS_SPEAKER_VOLUME, intent_ext.bool_state_1);
+      interaction_manager_->setMute(SpeakerInterface::Type::AVS_ALERTS_VOLUME, intent_ext.bool_state_1);
       syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - MUTE_UPDATED_EVENT - DONE");
     } else if (intent == IntentManagerEvent::SET_AVS_LOCALE) {
       syslog(LOG_INFO, "AVSManager::IntentReceived - AVS_LOCALE: default_client_->changeSetting() to = %s", intent_ext.str_1.c_str());
@@ -946,6 +946,7 @@ bool AVSManager::setUpSDK() {
   userinterface_manager_->addQTIInterfaces(wake_word_, audio_recorder_, client_observer_);
 
   default_client_->addAlexaDialogStateObserver(interaction_manager_);
+  default_client_->addAlertsObserver(userinterface_manager_);
 
   // Creating the revoke authorization observer.
   auto revokeObserver =

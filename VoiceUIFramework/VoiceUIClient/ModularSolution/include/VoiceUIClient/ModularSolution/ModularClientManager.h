@@ -65,7 +65,8 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <VoiceUIClient/ModularSolution/TTS/TTSCallBackInterface.h>
 #include <VoiceUIClient/ModularSolution/TTS/TTSInterface.h>
 #include <VoiceUIClient/ModularSolution/VoiceIntents.h>
-
+#include <VoiceUIUtils/VoiceUIConfig.h>
+	
 namespace voiceUIFramework {
 namespace voiceUIClient {
 
@@ -113,6 +114,10 @@ inline const std::string ModularClientStateToString(ModularClientState state) {
   }
   return "Invalid Modular Client STATE";
 }
+
+#define QTI_LOCAL_ASR "QTI Local ASR"
+#define NO_CLIENT_SELECTED "none"
+#define LOCAL_FILES "local files"
 
 class ModularClientManager : public BaseClientManager,
                              public NLUCallBackInterface,
@@ -174,6 +179,9 @@ class ModularClientManager : public BaseClientManager,
   //get modular client current state
   ModularClientState GetClientState();
 
+  static constexpr unsigned int IpcSignalHash(const char* s, int off = 0) {
+    return !s[off] ? 5381 : (IpcSignalHash(s, off + 1) * 33) ^ s[off];
+}
  protected:
   //set modular client state
   void SetClientState(ModularClientState state);
@@ -210,6 +218,12 @@ class ModularClientManager : public BaseClientManager,
   std::shared_ptr<ModularAudioRecorderObserver> modular_audiorecorder_observer_;
   //Modular Wakeword Callback object
   std::shared_ptr<ModularWakewordObserver> modular_wakeword_observer_;
+
+  //current solutions read form VoiceUI db
+  std::string selected_asr_;
+  std::string selected_nlu_;
+  std::string selected_tts_;
+  
 };
 
 }  // namespace voiceUIClient

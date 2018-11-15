@@ -58,10 +58,10 @@ bool AVSVoiceUIClient::Configure() {
   //Check if AVS Solution is enabled
   auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
   if (voice_ui_config) {
-    bool is_enable = voice_ui_config->ReadWithDefault<int>(true, voiceUIUtils::Keys::k_avs_status_);
+    bool is_enable = voice_ui_config->ReadWithDefault<bool>(true, voiceUIUtils::Keys::k_avs_status_);
     //TODO ENABLE OR DISABLE CLIENT base_client_manager_->SetActive(is_enable);
     if (!is_enable) {
-      syslog(LOG_ERR, "AVSVoiceUIClient::Configure() - AVS Solution DISABLED");
+      syslog(LOG_ERR, "AVSVoiceUIClient::Configure() - AVS Solution DISABLED (Check VoiceUI Database)");
       return false;
     }
   } else {

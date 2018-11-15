@@ -59,9 +59,6 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 namespace voiceUIFramework {
 namespace qtiASRClient {
 
-// Path to configuration file (from command line arguments).
-std::string asr_model_file_ = "/data/voice-ui-framework/model.fixed.1.0_1.2.0.asr";
-
 // "RIFF"
 #define WAV_IDENTIFIER_SIZE 4
 
@@ -116,22 +113,28 @@ QTILocalASRNLU::QTILocalASRNLU(std::shared_ptr<voiceUIFramework::voiceUIClient::
     voicedump_enable_ = voice_ui_config->ReadWithDefault<bool>(true, voiceUIUtils::Keys::k_framework_voice_dump_status_);
     //Read Voice Dump Path
     voicedump_path_ = voice_ui_config->ReadWithDefault<std::string>("/data", voiceUIUtils::Keys::k_framework_voice_dump_path_);
-
-    //ASR parameters TODO: Load form DB
-    asr_threshold_ = 82;
-    asr_timeout_ = 10000;
-    asr_max_pause_ = 1000;
+    //Read ASR sound model
+    asr_model_file_ = voice_ui_config->ReadWithDefault<std::string>("model.fixed.1.0_1.2.0.asr", voiceUIUtils::Keys::k_modular_qtiasr_soundmodel_);
+    //ASR parameters
+    asr_threshold_ = voice_ui_config->ReadWithDefault<int>(82, voiceUIUtils::Keys::k_modular_qtiasr_threshold_);
+    asr_timeout_ = voice_ui_config->ReadWithDefault<int>(10000, voiceUIUtils::Keys::k_modular_qtiasr_timeout_);
+    asr_max_pause_ = voice_ui_config->ReadWithDefault<int>(1000, voiceUIUtils::Keys::k_modular_qtiasr_maxpause_);
 
   } else {
     syslog(LOG_ERR, "VoiceUIConfig not Initialized");
     voicedump_enable_ = true;
     voicedump_path_ = "/data/";
+    asr_model_file_ = "/data/voice-ui-framework/model.fixed.1.0_1.2.0.asr";
     asr_threshold_ = 82;
     asr_timeout_ = 10000;
     asr_max_pause_ = 1000;
   }
   syslog(LOG_INFO, "Voice Dump Status = %d", voicedump_enable_);
   syslog(LOG_INFO, "Voice Dump for Local ASR Path = %s", voicedump_path_.c_str());
+  syslog(LOG_INFO, "QTILocalASRNLU::QTILocalASRNLU() - ASR model File = %s", asr_model_file_.c_str());
+  syslog(LOG_INFO, "QTILocalASRNLU::QTILocalASRNLU() - ASR Threshold = %d", asr_threshold_);
+  syslog(LOG_INFO, "QTILocalASRNLU::QTILocalASRNLU() - ASR Timeout = %d", asr_timeout_);
+  syslog(LOG_INFO, "QTILocalASRNLU::QTILocalASRNLU() - ASR Max Pause = %d", asr_max_pause_);
 }
 
 QTILocalASRNLU::~QTILocalASRNLU() {
@@ -273,12 +276,12 @@ void QTILocalASRNLU::setThreshold(uint32_t threshold) {
   asr_threshold_param_t cfg;
   cfg.threshold = threshold;
   CHECK(asr_set(asr_, ASR_ID_THRESHOLD_PARAM, (int8_t *)&cfg, sizeof(cfg)));
-  printf("set threshold is %d\n", cfg.threshold);
+  syslog(LOG_INFO, "QTILocalASRNLU::setThreshold() - Set threshold is %d\n", cfg.threshold);
 
   uint32_t get_struct_filled_size = 0;
   asr_threshold_param_t cfg_get = {0};
   CHECK(asr_get(asr_, ASR_ID_THRESHOLD_PARAM, (int8_t *)&cfg_get, sizeof(cfg_get), &get_struct_filled_size));
-  printf("get threshold is %d\n", cfg_get.threshold);
+  syslog(LOG_INFO, "QTILocalASRNLU::setThreshold() - Get threshold is %d\n", cfg_get.threshold);
 }
 
 void QTILocalASRNLU::setTimeout(uint32_t detection_timeout) {
@@ -287,7 +290,7 @@ void QTILocalASRNLU::setTimeout(uint32_t detection_timeout) {
   asr_timeout_param_t cfg;
   cfg.detection_timeout = detection_timeout;
   CHECK(asr_set(asr_, ASR_ID_TIMEOUT_PARAM, (int8_t *)&cfg, sizeof(cfg)));
-  printf("timeout is set to %u ms\n", detection_timeout);
+  syslog(LOG_INFO, "QTILocalASRNLU::setTimeout() is set to %d ms\n", detection_timeout);
 }
 
 void QTILocalASRNLU::setMaxpause(uint32_t max_pause_duration) {
@@ -296,7 +299,7 @@ void QTILocalASRNLU::setMaxpause(uint32_t max_pause_duration) {
   asr_max_pause_duration_param_t cfg;
   cfg.max_pause_duration = max_pause_duration;
   CHECK(asr_set(asr_, ASR_ID_MAX_PAUSE_PARAM, (int8_t *)&cfg, sizeof(cfg)));
-  printf("max_pause_duration is set to %u ms\n", max_pause_duration);
+  syslog(LOG_INFO, "QTILocalASRNLU::setMaxpause() - is set to %d ms\n", max_pause_duration);
 }
 
 void QTILocalASRNLU::banner(uint64_t gVer) {

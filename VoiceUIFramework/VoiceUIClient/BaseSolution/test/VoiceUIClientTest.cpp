@@ -81,7 +81,7 @@ class ClientObserverMock : public ClientObserver {
   //Sends Intent from Voice UI Client
   virtual void SendIntent(VoiceUIClientID client_id, IntentManagerEvent intent) {
     syslog(LOG_INFO, "ClientObserverMock::SendIntent -  Event: %s", IntentManagerEventToString(intent).c_str());
-    if (intent != IntentManagerEvent::LED_PATTERN_IDLE && intent != IntentManagerEvent::LED_PATTERN_LISTENING && intent != IntentManagerEvent::LED_PATTERN_ONBOARDING && intent != IntentManagerEvent::LED_PATTERN_SPEAKING) {
+    if (intent != IntentManagerEvent::LED_PATTERN_IDLE && intent != IntentManagerEvent::LED_PATTERN_LISTENING && intent != IntentManagerEvent::LED_PATTERN_ONBOARDING && intent != IntentManagerEvent::LED_PATTERN_SPEAKING && intent != IntentManagerEvent::LED_PATTERN_THINKING) {
       last_intent_sent_ = intent;
     }
   }
@@ -91,6 +91,9 @@ class ClientObserverMock : public ClientObserver {
       last_intent_sent_ = intent;
       last_event_extended_ = intent_ext;
     }
+  }
+  //Request Client Restart
+  virtual void RequestRestartClient(VoiceUIClientID client_id) {
   }
 
   IntentManagerEvent GetLastIntentSent() {
@@ -173,13 +176,13 @@ TEST_F(VoiceUIClientTest, TestCreateModularClient) {
 
   bool wake_word_embedded = true;
 
-  std::shared_ptr<BaseVoiceUIClient> client_wakeword_embeeded = std::make_shared<ModularVoiceUIClient>(client_observer_mock_, VoiceUIClientID::MODULAR_SOLUTION_QC, wake_word_embedded);
+  std::shared_ptr<BaseVoiceUIClient> client_wakeword_embeeded = std::make_shared<ModularVoiceUIClient>(client_observer_mock_, VoiceUIClientID::MODULAR_SOLUTION, wake_word_embedded);
   ASSERT_EQ(true, client_wakeword_embeeded->Start());
   //shutdown Client to join client Thread to main Thread
   client_wakeword_embeeded->Shutdown();
 
   wake_word_embedded = false;
-  std::shared_ptr<BaseVoiceUIClient> client = std::make_shared<ModularVoiceUIClient>(client_observer_mock_, VoiceUIClientID::MODULAR_SOLUTION_QC, wake_word_embedded);
+  std::shared_ptr<BaseVoiceUIClient> client = std::make_shared<ModularVoiceUIClient>(client_observer_mock_, VoiceUIClientID::MODULAR_SOLUTION, wake_word_embedded);
   ASSERT_EQ(true, client->Start());
   //shutdown Client to join client Thread to main Thread
   client->Shutdown();
@@ -201,12 +204,12 @@ TEST_F(VoiceUIClientTest, TestClientID) {
   full_client_wakeword_embeeded->Shutdown();
 
   //Modular Solution
-  clientID = VoiceUIClientID::MODULAR_SOLUTION_QC;
+  clientID = VoiceUIClientID::MODULAR_SOLUTION;
 
   std::shared_ptr<BaseVoiceUIClient> modular_client_wakeword_embeeded = std::make_shared<ModularVoiceUIClient>(client_observer_mock_, clientID, wake_word_embedded);
   ASSERT_EQ(true, modular_client_wakeword_embeeded->Start());
 
-  ASSERT_EQ(modular_client_wakeword_embeeded->GetClientID(), VoiceUIClientID::MODULAR_SOLUTION_QC);
+  ASSERT_EQ(modular_client_wakeword_embeeded->GetClientID(), VoiceUIClientID::MODULAR_SOLUTION);
 
   //shutdown Client to join client Thread to main Thread
   modular_client_wakeword_embeeded->Shutdown();
@@ -228,7 +231,7 @@ TEST_F(VoiceUIClientTest, TestFalseClientID) {
   full_client_wakeword_embeeded->Shutdown();
 
   //Modular Solution
-  clientID = VoiceUIClientID::MODULAR_SOLUTION_QC;
+  clientID = VoiceUIClientID::MODULAR_SOLUTION;
 
   std::shared_ptr<BaseVoiceUIClient> modular_client_wakeword_embeeded = std::make_shared<ModularVoiceUIClient>(client_observer_mock_, clientID, wake_word_embedded);
   ASSERT_EQ(true, modular_client_wakeword_embeeded->Start());
@@ -265,7 +268,7 @@ TEST_F(VoiceUIClientTest, TestClientActiveState) {
   full_client->Shutdown();
 
   //Modular Solution
-  clientID = VoiceUIClientID::MODULAR_SOLUTION_QC;
+  clientID = VoiceUIClientID::MODULAR_SOLUTION;
 
   std::shared_ptr<BaseVoiceUIClient> modular_client = std::make_shared<ModularVoiceUIClient>(client_observer_mock_, clientID, wake_word_embedded);
   ASSERT_EQ(true, modular_client->Start());
@@ -312,7 +315,7 @@ TEST_F(VoiceUIClientTest, TestClientMuteState) {
   full_client->Shutdown();
 
   //Modular Solution
-  clientID = VoiceUIClientID::MODULAR_SOLUTION_QC;
+  clientID = VoiceUIClientID::MODULAR_SOLUTION;
 
   std::shared_ptr<BaseVoiceUIClient> modular_client = std::make_shared<ModularVoiceUIClient>(client_observer_mock_, clientID, wake_word_embedded);
   ASSERT_EQ(true, modular_client->Start());
@@ -351,7 +354,7 @@ TEST_F(VoiceUIClientTest, TestCreatModularClientManager) {
   syslog(LOG_DEBUG, "***** VoiceUIClientTest::TestCreatModularClientManager - START");
 
   bool wake_word_embedded = false;
-  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION_QC;
+  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION;
 
   std::shared_ptr<BaseClientManager> client_manager = std::make_shared<ModularClientManager>(clientID, wake_word_embedded, client_observer_mock_);
 
@@ -416,7 +419,7 @@ TEST_F(VoiceUIClientTest, TestClientManagerSendIntentExtended) {
   full_client_manager->Shutdown();
 
   //Modular Solution
-  clientID = VoiceUIClientID::MODULAR_SOLUTION_QC;
+  clientID = VoiceUIClientID::MODULAR_SOLUTION;
 
   std::shared_ptr<BaseClientManager> modular_client_manager = std::make_shared<ModularClientManager>(clientID, wake_word_embedded, client_observer_mock_);
   ASSERT_EQ(true, modular_client_manager->Initialize());
@@ -435,7 +438,7 @@ TEST_F(VoiceUIClientTest, TestASRUseCaseFlow) {
   syslog(LOG_DEBUG, "***** VoiceUIClientTest::TestASRUseCaseFlow - START");
 
   bool wake_word_embedded = false;
-  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION_QC;
+  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION;
 
   std::shared_ptr<ModularClientManagerMock> client_manager = std::make_shared<ModularClientManagerMock>(clientID, wake_word_embedded, client_observer_mock_);
   ASSERT_EQ(true, client_manager->Initialize());
@@ -472,7 +475,7 @@ TEST_F(VoiceUIClientTest, TestASRInvalidUseCaseFlow) {
   syslog(LOG_DEBUG, "***** VoiceUIClientTest::TestASRInvalidUseCaseFlow - START");
 
   bool wake_word_embedded = false;
-  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION_QC;
+  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION;
 
   std::shared_ptr<ModularClientManagerMock> client_manager = std::make_shared<ModularClientManagerMock>(clientID, wake_word_embedded, client_observer_mock_);
   ASSERT_EQ(true, client_manager->Initialize());
@@ -497,7 +500,7 @@ TEST_F(VoiceUIClientTest, TestASRErrorFlow) {
   syslog(LOG_DEBUG, "***** VoiceUIClientTest::TestASRErrorFlow - START");
 
   bool wake_word_embedded = false;
-  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION_QC;
+  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION;
 
   std::shared_ptr<ModularClientManagerMock> client_manager = std::make_shared<ModularClientManagerMock>(clientID, wake_word_embedded, client_observer_mock_);
   ASSERT_EQ(true, client_manager->Initialize());
@@ -516,7 +519,7 @@ TEST_F(VoiceUIClientTest, TestQCASRUseCaseIntents) {
   syslog(LOG_DEBUG, "***** VoiceUIClientTest::TestQCASRUseCaseIntents - START");
 
   bool wake_word_embedded = false;
-  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION_QC;
+  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION;
 
   std::shared_ptr<ModularClientManagerMock> client_manager = std::make_shared<ModularClientManagerMock>(clientID, wake_word_embedded, client_observer_mock_);
   ASSERT_EQ(true, client_manager->Initialize());
@@ -562,7 +565,7 @@ TEST_F(VoiceUIClientTest, TestQCASRVolumeUseCases) {
   syslog(LOG_DEBUG, "***** VoiceUIClientTest::TestQCASRVolumeUseCases - START");
 
   bool wake_word_embedded = false;
-  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION_QC;
+  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION;
 
   std::shared_ptr<ModularClientManagerMock> client_manager = std::make_shared<ModularClientManagerMock>(clientID, wake_word_embedded, client_observer_mock_);
 
@@ -588,13 +591,13 @@ TEST_F(VoiceUIClientTest, TestQCASRVolumeUseCases) {
   client_manager->ASRCompleteResults("{\"intent\":\"VolumeIntent\",\"slots\":[{\"name\":\"Volume\",\"value\":\"null\"},{\"name\":\"VolumeState\",\"value\":\"mute\"}]}");
   ASSERT_EQ(ModularSolutionIntentID::VOLUME, client_manager->GetPreviousIntentProcessed());
   ASSERT_EQ(IntentManagerEvent::SET_MUTE_STATE, client_observer_mock_->GetLastIntentSent());
-  ASSERT_EQ(true, client_observer_mock_->GetLastEventExtended().bool_state);
+  ASSERT_EQ(true, client_observer_mock_->GetLastEventExtended().bool_state_1);
 
   //VOLUME Unmute
   client_manager->ASRCompleteResults("{\"intent\":\"VolumeIntent\",\"slots\":[{\"name\":\"Volume\",\"value\":\"null\"},{\"name\":\"VolumeState\",\"value\":\"unmute\"}]}");
   ASSERT_EQ(ModularSolutionIntentID::VOLUME, client_manager->GetPreviousIntentProcessed());
   ASSERT_EQ(IntentManagerEvent::SET_MUTE_STATE, client_observer_mock_->GetLastIntentSent());
-  ASSERT_EQ(false, client_observer_mock_->GetLastEventExtended().bool_state);
+  ASSERT_EQ(false, client_observer_mock_->GetLastEventExtended().bool_state_1);
 
   //shutdown Client to join client Thread to main Thread
   client_manager->Shutdown();
@@ -605,7 +608,7 @@ TEST_F(VoiceUIClientTest, TestQCASRLightUseCases) {
   syslog(LOG_DEBUG, "***** VoiceUIClientTest::TestQCASRLightUseCases - START");
 
   bool wake_word_embedded = false;
-  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION_QC;
+  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION;
 
   std::shared_ptr<ModularClientManagerMock> client_manager = std::make_shared<ModularClientManagerMock>(clientID, wake_word_embedded, client_observer_mock_);
 
@@ -676,7 +679,7 @@ TEST_F(VoiceUIClientTest, TestQCASRControlUseCases) {
   syslog(LOG_DEBUG, "***** VoiceUIClientTest::TestQCASRControlUseCases - START");
 
   bool wake_word_embedded = false;
-  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION_QC;
+  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION;
 
   std::shared_ptr<ModularClientManagerMock> client_manager = std::make_shared<ModularClientManagerMock>(clientID, wake_word_embedded, client_observer_mock_);
 
@@ -705,7 +708,7 @@ TEST_F(VoiceUIClientTest, TestQCASRThermostatUseCases) {
   syslog(LOG_DEBUG, "***** VoiceUIClientTest::TestQCASRThermostatUseCases - START");
 
   bool wake_word_embedded = false;
-  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION_QC;
+  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION;
 
   std::shared_ptr<ModularClientManagerMock> client_manager = std::make_shared<ModularClientManagerMock>(clientID, wake_word_embedded, client_observer_mock_);
 
@@ -737,7 +740,7 @@ TEST_F(VoiceUIClientTest, TestQCASRMusicUseCases) {
   syslog(LOG_DEBUG, "***** VoiceUIClientTest::TestQCASRMusicUseCases - START");
 
   bool wake_word_embedded = false;
-  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION_QC;
+  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION;
 
   std::shared_ptr<ModularClientManagerMock> client_manager = std::make_shared<ModularClientManagerMock>(clientID, wake_word_embedded, client_observer_mock_);
 
@@ -792,7 +795,7 @@ TEST_F(VoiceUIClientTest, TestQCASRTelephoneUseCases) {
   syslog(LOG_DEBUG, "***** VoiceUIClientTest::TestQCASRTelephoneUseCases - START");
 
   bool wake_word_embedded = false;
-  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION_QC;
+  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION;
 
   std::shared_ptr<ModularClientManagerMock> client_manager = std::make_shared<ModularClientManagerMock>(clientID, wake_word_embedded, client_observer_mock_);
 
@@ -825,7 +828,7 @@ TEST_F(VoiceUIClientTest, TestQCASRSecurityUseCases) {
   syslog(LOG_DEBUG, "***** VoiceUIClientTest::TestQCASRSecurityUseCases - START");
 
   bool wake_word_embedded = false;
-  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION_QC;
+  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION;
 
   std::shared_ptr<ModularClientManagerMock> client_manager = std::make_shared<ModularClientManagerMock>(clientID, wake_word_embedded, client_observer_mock_);
 
@@ -868,7 +871,7 @@ TEST_F(VoiceUIClientTest, TestQCASRConnectionUseCases) {
   syslog(LOG_DEBUG, "***** VoiceUIClientTest::TestQCASRConnectionUseCases - START");
 
   bool wake_word_embedded = false;
-  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION_QC;
+  VoiceUIClientID clientID = VoiceUIClientID::MODULAR_SOLUTION;
 
   std::shared_ptr<ModularClientManagerMock> client_manager = std::make_shared<ModularClientManagerMock>(clientID, wake_word_embedded, client_observer_mock_);
 

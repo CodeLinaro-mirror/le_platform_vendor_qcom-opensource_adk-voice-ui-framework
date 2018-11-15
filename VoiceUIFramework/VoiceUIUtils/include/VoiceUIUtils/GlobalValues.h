@@ -48,8 +48,7 @@ enum class VoiceUIClientID {
   AVS_SOLUTION,
   CORTANA_SOLUTION,
   GVA_SOLUTION,
-  MODULAR_SOLUTION_QC,
-  MODULAR_SOLUTION_OEM,
+  MODULAR_SOLUTION,
   MOCK_FULL_SOLUTION,
   MOCK_MODULAR_SOLUTION
 };
@@ -65,10 +64,8 @@ inline const std::string ClientIDToString(VoiceUIClientID client) {
       return "Cortana Client";
     case VoiceUIClientID::GVA_SOLUTION:
       return "Google Voice Assistant Client";
-    case VoiceUIClientID::MODULAR_SOLUTION_QC:
-      return "QC ASR/NLU Modular Client";
-    case VoiceUIClientID::MODULAR_SOLUTION_OEM:
-      return "OEM Modular Client";
+    case VoiceUIClientID::MODULAR_SOLUTION:
+      return "ASR/NLU/TTS Modular Client";
     case VoiceUIClientID::MOCK_FULL_SOLUTION:
       return "Mock Full Solution";
     case VoiceUIClientID::MOCK_MODULAR_SOLUTION:
@@ -88,14 +85,12 @@ inline int ClientIDToIndex(VoiceUIClientID client) {
       return 2;
     case VoiceUIClientID::GVA_SOLUTION:
       return 3;
-    case VoiceUIClientID::MODULAR_SOLUTION_QC:
+    case VoiceUIClientID::MODULAR_SOLUTION:
       return 4;
-    case VoiceUIClientID::MODULAR_SOLUTION_OEM:
-      return 5;
     case VoiceUIClientID::MOCK_FULL_SOLUTION:
-      return 6;
+      return 5;
     case VoiceUIClientID::MOCK_MODULAR_SOLUTION:
-      return 7;
+      return 6;
   }
   return -1;
 }
@@ -107,8 +102,8 @@ inline VoiceUIClientID StringToClientID(std::string client) {
     return VoiceUIClientID::CORTANA_SOLUTION;
   if (client.compare("GVA") == 0)
     return VoiceUIClientID::GVA_SOLUTION;
-  if (client.compare("MODULAR_QC") == 0)
-    return VoiceUIClientID::MODULAR_SOLUTION_QC;
+  if (client.compare("MODULAR") == 0)
+    return VoiceUIClientID::MODULAR_SOLUTION;
 
   return VoiceUIClientID::UNKNOWN_CLIENT;
 }

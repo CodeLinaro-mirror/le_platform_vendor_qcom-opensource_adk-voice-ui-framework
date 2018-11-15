@@ -249,7 +249,7 @@ TEST_F(VoiceUIManagerTest, MethodTestCreateMultipleClients) {
   ASSERT_EQ(true, vmgr_->CreateClient(client_id, wake_word_embedded));
   ASSERT_EQ(2, vmgr_->GetClientListCount());
 
-  client_id = VoiceUIClientID::MODULAR_SOLUTION_QC;
+  client_id = VoiceUIClientID::MODULAR_SOLUTION;
   wake_word_embedded = false;
   ASSERT_EQ(true, vmgr_->VoiceUIManager::CreateClient(client_id, wake_word_embedded));
   ASSERT_EQ(3, vmgr_->GetClientListCount());
@@ -411,59 +411,59 @@ TEST_F(VoiceUIManagerTest, MethodTestNotificationObserverOnVoiceUIManager) {
 
   //In Sequence
 
-  vmgr_->NewSolutionStatus(VoiceUIClientID::MODULAR_SOLUTION_QC, VUISolutionStatus::IDLE);
+  vmgr_->NewSolutionStatus(VoiceUIClientID::MODULAR_SOLUTION, VUISolutionStatus::IDLE);
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   //Note a single space
   ASSERT_EQ(" NewSolutionStatus: " + VUISolutionStatusToString(VUISolutionStatus::IDLE), notification_observer_->latest_event_string);
-  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION_QC, notification_observer_->latest_client_id);
+  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION, notification_observer_->latest_client_id);
 
-  vmgr_->NewSolutionStatus(VoiceUIClientID::MODULAR_SOLUTION_QC, VUISolutionStatus::LISTENING);
+  vmgr_->NewSolutionStatus(VoiceUIClientID::MODULAR_SOLUTION, VUISolutionStatus::LISTENING);
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   ASSERT_EQ(" NewSolutionStatus: " + VUISolutionStatusToString(VUISolutionStatus::LISTENING), notification_observer_->latest_event_string);
-  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION_QC, notification_observer_->latest_client_id);
+  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION, notification_observer_->latest_client_id);
 
-  vmgr_->NewSolutionStatus(VoiceUIClientID::MODULAR_SOLUTION_QC, VUISolutionStatus::BUSY);
+  vmgr_->NewSolutionStatus(VoiceUIClientID::MODULAR_SOLUTION, VUISolutionStatus::BUSY);
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   ASSERT_EQ(" NewSolutionStatus: " + VUISolutionStatusToString(VUISolutionStatus::BUSY), notification_observer_->latest_event_string);
-  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION_QC, notification_observer_->latest_client_id);
+  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION, notification_observer_->latest_client_id);
 
-  vmgr_->NewSolutionStatus(VoiceUIClientID::MODULAR_SOLUTION_QC, VUISolutionStatus::SPEAKING);
+  vmgr_->NewSolutionStatus(VoiceUIClientID::MODULAR_SOLUTION, VUISolutionStatus::SPEAKING);
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   ASSERT_EQ(" NewSolutionStatus: " + VUISolutionStatusToString(VUISolutionStatus::SPEAKING), notification_observer_->latest_event_string);
-  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION_QC, notification_observer_->latest_client_id);
+  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION, notification_observer_->latest_client_id);
 
-  vmgr_->NewSolutionStatus(VoiceUIClientID::MODULAR_SOLUTION_QC, VUISolutionStatus::INVALID);
+  vmgr_->NewSolutionStatus(VoiceUIClientID::MODULAR_SOLUTION, VUISolutionStatus::INVALID);
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   ASSERT_EQ(" NewSolutionStatus: " + VUISolutionStatusToString(VUISolutionStatus::INVALID), notification_observer_->latest_event_string);
-  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION_QC, notification_observer_->latest_client_id);
+  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION, notification_observer_->latest_client_id);
 
-  vmgr_->MuteStatus(VoiceUIClientID::MODULAR_SOLUTION_QC, true);
+  vmgr_->MuteStatus(VoiceUIClientID::MODULAR_SOLUTION, true);
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   ASSERT_EQ(" MuteStatus", notification_observer_->latest_event_string);
-  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION_QC, notification_observer_->latest_client_id);
+  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION, notification_observer_->latest_client_id);
 
-  vmgr_->KeywordDetected(VoiceUIClientID::MODULAR_SOLUTION_QC);
+  vmgr_->KeywordDetected(VoiceUIClientID::MODULAR_SOLUTION);
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   ASSERT_EQ(" KeywordDetected", notification_observer_->latest_event_string);
-  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION_QC, notification_observer_->latest_client_id);
+  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION, notification_observer_->latest_client_id);
 
-  vmgr_->DirectionOfArrival(VoiceUIClientID::MODULAR_SOLUTION_QC, 65);
+  vmgr_->DirectionOfArrival(VoiceUIClientID::MODULAR_SOLUTION, 65);
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   //TODO: Value of DoA
   ASSERT_EQ(" DirectionOfArrival", notification_observer_->latest_event_string);
-  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION_QC, notification_observer_->latest_client_id);
+  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION, notification_observer_->latest_client_id);
 
-  vmgr_->VolumeStatus(VoiceUIClientID::MODULAR_SOLUTION_QC, 77);
+  vmgr_->VolumeStatus(VoiceUIClientID::MODULAR_SOLUTION, 77);
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   //TODO: Value of Volume
   ASSERT_EQ(" VolumeStatus", notification_observer_->latest_event_string);
-  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION_QC, notification_observer_->latest_client_id);
+  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION, notification_observer_->latest_client_id);
 
-  vmgr_->ActiveStatus(VoiceUIClientID::MODULAR_SOLUTION_QC, true);
+  vmgr_->ActiveStatus(VoiceUIClientID::MODULAR_SOLUTION, true);
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   //TODO: Value of Volume
   ASSERT_EQ(" ActiveStatus", notification_observer_->latest_event_string);
-  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION_QC, notification_observer_->latest_client_id);
+  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION, notification_observer_->latest_client_id);
 
   syslog(LOG_INFO, "***** VoiceUIManagerTest::MethodTestNotificationObserverOnVoiceUIManager - END");
 }
@@ -478,19 +478,19 @@ TEST_F(VoiceUIManagerTest, MethodTestNotificationObserverMultipleOnVoiceUIManage
 
   syslog(LOG_INFO, "***** VoiceUIManagerTest::MethodTestNotificationObserverMultipleOnVoiceUIManager - START");
 
-  vmgr_->NewSolutionStatus(VoiceUIClientID::MODULAR_SOLUTION_QC, VUISolutionStatus::IDLE);
+  vmgr_->NewSolutionStatus(VoiceUIClientID::MODULAR_SOLUTION, VUISolutionStatus::IDLE);
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
 
   //Note a single space
   //notification_observer_
   ASSERT_EQ(" NewSolutionStatus: " + VUISolutionStatusToString(VUISolutionStatus::IDLE), notification_observer_->latest_event_string);
-  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION_QC, notification_observer_->latest_client_id);
+  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION, notification_observer_->latest_client_id);
   //notification_observer_1_
   ASSERT_EQ(" NewSolutionStatus: " + VUISolutionStatusToString(VUISolutionStatus::IDLE), notification_observer_1_->latest_event_string);
-  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION_QC, notification_observer_1_->latest_client_id);
+  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION, notification_observer_1_->latest_client_id);
   //notification_observer_2_
   ASSERT_EQ(" NewSolutionStatus: " + VUISolutionStatusToString(VUISolutionStatus::IDLE), notification_observer_2_->latest_event_string);
-  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION_QC, notification_observer_2_->latest_client_id);
+  ASSERT_EQ(VoiceUIClientID::MODULAR_SOLUTION, notification_observer_2_->latest_client_id);
 
   syslog(LOG_INFO, "***** VoiceUIManagerTest::MethodTestNotificationObserverMultipleOnVoiceUIManager - END");
 }
@@ -536,7 +536,7 @@ TEST_F(VoiceUIManagerTest, MethodTestCreateMultipleRealClients) {
   syslog(LOG_INFO, "***** VoiceUIManagerTest::MethodTestCreateMultipleRealClients - START");
 
   //Adding AVS as a Client
-  auto client_id = VoiceUIClientID::MODULAR_SOLUTION_QC;
+  auto client_id = VoiceUIClientID::MODULAR_SOLUTION;
   bool wake_word_embedded = false;
   ASSERT_EQ(0, vmgr_->GetClientListCount());
   ASSERT_EQ(true, vmgr_->VoiceUIManager::CreateClient(client_id, wake_word_embedded));

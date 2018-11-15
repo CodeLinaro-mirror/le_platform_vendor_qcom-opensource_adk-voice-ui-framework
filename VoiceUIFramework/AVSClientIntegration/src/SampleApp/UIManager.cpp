@@ -31,7 +31,7 @@ namespace avsManager {
 
 using namespace alexaClientSDK;
 using namespace alexaClientSDK::avsCommon::sdkInterfaces;
-
+using namespace alexaClientSDK::capabilityAgents::alerts;
 
 static const std::string ENTER_LIMITED = "Entering limited interaction mode.";
 
@@ -81,7 +81,7 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       if (client_observer_)
         client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::IDLE);
 
-      //Turn OFF ALL LEDs
+      //Send message for IDLE LED state
       IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
       if (client_observer_)
         client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
@@ -99,10 +99,23 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       if (client_observer_)
         client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::LISTENING);
 
-      //Turn ON ALL LEDs - GREEN
+      //Send message for LISTENING LED state
       IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_LISTENING;
       if (client_observer_)
         client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+
+      //Send Direction OF Arrival Message
+      IntentManagerEvent intent_2;
+      intent_2 = IntentManagerEvent::DIRECTION_OF_ARRIVAL;
+      IntentManagerEventExtended intent_ext;
+      intent_ext.value_uint = angle;
+      if (client_observer_)
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent_2, intent_ext);
+      //Move angle to next Sector and if necessary reset it.
+      angle = +40;
+      if (angle > 360) {
+        angle = 1;
+      }
     }
 
     if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::SPEAKING == state) {
@@ -113,7 +126,7 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       if (client_observer_)
         client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::SPEAKING);
 
-      //Turn ON ALL LEDs - RED
+      //Send message for SPEAKING state
       IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_SPEAKING;
       if (client_observer_)
         client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
@@ -127,8 +140,8 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       if (client_observer_)
         client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::IDLE);
 
-      //Turn OFF ALL LEDs
-      IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
+      //Send message for SPEECH DONE LED state
+      IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_SPEECH_DONE;
       if (client_observer_)
         client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
     }
@@ -148,8 +161,8 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       if (client_observer_)
         client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::BUSY);
 
-      //Turn OFF ALL LEDs
-      IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
+      //Send message for THINKING/BUSY state
+      IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_THINKING;
       if (client_observer_)
         client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
     }
@@ -169,7 +182,7 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       if (client_observer_)
         client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::EXPECTING_SPEECH);
 
-      //Turn ON ALL LEDs - GREEN
+      //Send message for LISTENING LED state
       IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_LISTENING;
       if (client_observer_)
         client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
@@ -374,6 +387,68 @@ void UIManager::onSetIndicator(avsCommon::avs::IndicatorState state) {
   });
 }
 
+void UIManager::onAlertStateChange(
+    const std::string& alertToken,
+    AlertObserverInterface::State state,
+    const std::string& reason) {
+  ACSDK_DEBUG9(LX("onAlertStateChange").d("alertToken", alertToken).d("state", state).d("reason", reason));
+
+  IntentManagerEvent intent;
+
+  switch (state) {
+    case AlertObserverInterface::State::READY:
+      syslog(LOG_INFO, "UIManager::onAlertStateChange() - READY ");
+      break;
+
+    case AlertObserverInterface::State::STARTED:
+      syslog(LOG_INFO, "UIManager::onAlertStateChange() - STARTED ");
+
+      //Send message for ALARM/REMINDER STARTED
+      intent = IntentManagerEvent::LED_PATTERN_ALERT;
+      if (client_observer_)
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+      break;
+
+    case AlertObserverInterface::State::SNOOZED:
+      syslog(LOG_INFO, "UIManager::onAlertStateChange() - SNOOZED ");
+
+      //Send message for IDLE LED state
+      intent = IntentManagerEvent::LED_PATTERN_IDLE;
+      if (client_observer_)
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+      break;
+
+    case AlertObserverInterface::State::STOPPED:
+      syslog(LOG_INFO, "UIManager::onAlertStateChange() - STOPPED ");
+
+      //Send message for IDLE LED state
+      intent = IntentManagerEvent::LED_PATTERN_IDLE;
+      if (client_observer_)
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+      break;
+
+    case AlertObserverInterface::State::COMPLETED:
+      syslog(LOG_INFO, "UIManager::onAlertStateChange() - COMPLETED ");
+      break;
+
+    case AlertObserverInterface::State::ERROR:
+      syslog(LOG_INFO, "UIManager::onAlertStateChange() - ERROR");
+      break;
+
+    case AlertObserverInterface::State::PAST_DUE:
+      syslog(LOG_INFO, "UIManager::onAlertStateChange() - PAST_DUE ");
+      break;
+
+    case AlertObserverInterface::State::FOCUS_ENTERED_FOREGROUND:
+      syslog(LOG_INFO, "UIManager::onAlertStateChange() - FOCUS_ENTERED_FOREGROUND");
+      break;
+
+    case AlertObserverInterface::State::FOCUS_ENTERED_BACKGROUND:
+      syslog(LOG_INFO, "UIManager::onAlertStateChange() - FOCUS_ENTERED_BACKGROUND");
+      break;
+  }
+}
+
 void UIManager::setMicrophoneOn() {
   if (wakeword_engine_)
     wakeword_engine_->StartRecognition();
@@ -458,7 +533,7 @@ void UIManager::restartSVA() {
 }
 
 void UIManager::shutdown() {
-  syslog(LOG_INFO, "UIManager::shutdown() - Remove AVS session form Wakeword Engine ");
+  syslog(LOG_INFO, "UIManager::shutdown() - Remove AVS session from Wakeword Engine ");
   if (wakeword_engine_) {
     wakeword_engine_->StopRecognition();
     wakeword_engine_->RemoveObserver(VoiceUIClientID::AVS_SOLUTION);

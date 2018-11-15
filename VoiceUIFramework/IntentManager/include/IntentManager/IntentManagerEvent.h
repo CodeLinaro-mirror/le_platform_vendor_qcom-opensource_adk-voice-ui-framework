@@ -60,8 +60,12 @@ enum class IntentManagerEvent {
   TAP_BUTTON_COMMAND_QCASR,
   LED_PATTERN_IDLE,
   LED_PATTERN_LISTENING,
+  LED_PATTERN_THINKING,
   LED_PATTERN_SPEAKING,
+  LED_PATTERN_SPEECH_DONE,
   LED_PATTERN_ONBOARDING,
+  DIRECTION_OF_ARRIVAL,
+  LED_PATTERN_ALERT,
   // Increase/Decrease System Volume
   // Increases/Decreases by "step" provided by the client
   // Or by 0.1 on a scale of 0 to 1
@@ -163,7 +167,8 @@ struct IntentManagerEventExtended {
   unsigned int value_uint;
   double value_double_1;
   double value_double_2;
-  bool bool_state;
+  bool bool_state_1;
+  bool bool_state_2;
   std::string str_1;
   std::string str_2;
 };
@@ -191,8 +196,16 @@ inline const std::string IntentManagerEventToString(IntentManagerEvent event) {
       return "LED pattern IDLE";
     case IntentManagerEvent::LED_PATTERN_LISTENING:
       return "LED pattern LISTENING";
+    case IntentManagerEvent::LED_PATTERN_THINKING:
+      return "LED pattern THINKING";
     case IntentManagerEvent::LED_PATTERN_SPEAKING:
       return "LED pattern SPEAKING";
+    case IntentManagerEvent::LED_PATTERN_SPEECH_DONE:
+      return "LED PATTERN SPEECH DONE";
+    case IntentManagerEvent::DIRECTION_OF_ARRIVAL:
+      return "DIRECTION OF ARRIVAL";
+    case IntentManagerEvent::LED_PATTERN_ALERT:
+      return "LED PATTERN ALERT ON";
     case IntentManagerEvent::LED_PATTERN_ONBOARDING:
       return "LED pattern ONBOARDING";
     case IntentManagerEvent::SET_VOLUME_ABSOLUTE:
@@ -246,23 +259,25 @@ inline const std::string IntentManagerEventToString(IntentManagerEvent event) {
     case IntentManagerEvent::DISPLAY_MANAGER_NOTIFICATION:
       return "DISPLAY MANAGER NOTIFICATION";
     case IntentManagerEvent::DB_FILE_UPDATED:
-      return "DB_FILE_UPDATED";
+      return "DB FILE UPDATED";
     case IntentManagerEvent::ONBOARDING_REQUESTED:
       return "ONBOARDING REQUESTED";
     case IntentManagerEvent::VOICEUI_STATUS:
-      return "VOICEUI_STATUS";
+      return "VOICEUI STATUS";
     case IntentManagerEvent::SET_DEFAULT_CLIENT:
-      return "SET_DEFAULT_CLIENT";
+      return "SET DEFAULT CLIENT";
     case IntentManagerEvent::SET_MODULAR_CLIENT_PROPS:
-      return "SET_MODULAR_CLIENT_PROPS";
+      return "SET MODULAR CLIENT PROPS";
     case IntentManagerEvent::ONBOARDING_ERROR:
-      return "ONBOARDING_ERROR";
+      return "ONBOARDING ERROR";
     case IntentManagerEvent::ONBOARDING_SUCCESS:
-      return "ONBOARDING_SUCCESS";
+      return "ONBOARDING SUCCESS";
     case IntentManagerEvent::SET_AVS_LOCALE:
-      return "SET_AVS_LOCALE";
+      return "SET AVS LOCALE";
+    case IntentManagerEvent::AVS_ONBOARDING_PROMPT:
+      return "AVS ONBOARDING PROMPT";
     case IntentManagerEvent::AUTHENTICATE_AVS:
-      return "AUTHENTICATE_AVS";
+      return "AUTHENTICATE AVS";
     case IntentManagerEvent::RESET_AVS_AUTHENTICATION:
       return "RESET AVS AUTHENTICATION";
     case IntentManagerEvent::UNKNOWN_INTENT:

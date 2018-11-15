@@ -48,15 +48,25 @@ VoiceUIMessageService::VoiceUIMessageService()
   intent_to_adk_message_map_[IntentManagerEvent::LED_PATTERN_IDLE] =
       AdkMessage::kVoiceuiStatusIdle;
   intent_to_adk_message_map_[IntentManagerEvent::LED_PATTERN_LISTENING] =
-       AdkMessage::kVoiceuiStatusListening;
+      AdkMessage::kVoiceuiStatusListening;
+  intent_to_adk_message_map_[IntentManagerEvent::LED_PATTERN_THINKING] =
+      AdkMessage::kVoiceuiStatusThinking;
   intent_to_adk_message_map_[IntentManagerEvent::LED_PATTERN_SPEAKING] =
-       AdkMessage::kVoiceuiStatusSpeaking;
+      AdkMessage::kVoiceuiStatusSpeaking;
+  intent_to_adk_message_map_[IntentManagerEvent::LED_PATTERN_SPEECH_DONE] =
+      AdkMessage::kVoiceuiStatusSpeechDone;
   intent_to_adk_message_map_[IntentManagerEvent::LED_PATTERN_ONBOARDING] =
-       AdkMessage::kVoiceuiStatusIdle;
+      AdkMessage::kVoiceuiStatusIdle;
+  intent_to_adk_message_map_[IntentManagerEvent::LED_PATTERN_ALERT] =
+      AdkMessage::kVoiceuiStatusAlert;
+
+  //Direction Of Arrival
+  intent_to_adk_message_map_[IntentManagerEvent::DIRECTION_OF_ARRIVAL] =
+      AdkMessage::kVoiceuiStatusDirectionOfArrival;
 
   // Volume Intents
   intent_to_adk_message_map_[IntentManagerEvent::INCREASE_VOLUME] =
-       AdkMessage::kAudioVolumeUp;
+      AdkMessage::kAudioVolumeUp;
   intent_to_adk_message_map_[IntentManagerEvent::DECREASE_VOLUME] =
       AdkMessage::kAudioVolumeDown;
   intent_to_adk_message_map_[IntentManagerEvent::SET_VOLUME_ABSOLUTE] =
@@ -90,36 +100,36 @@ VoiceUIMessageService::VoiceUIMessageService()
   intent_to_adk_message_map_[IntentManagerEvent::STOP_PLAYBACK] =
       AdkMessage::kAudioTrackStop;
   intent_to_adk_message_map_[IntentManagerEvent::PLAY_NEXT_TRACK] =
-       AdkMessage::kAudioTrackNext;
+      AdkMessage::kAudioTrackNext;
   intent_to_adk_message_map_[IntentManagerEvent::PLAY_PREVIOUS_TRACK] =
-       AdkMessage::kAudioTrackPrevious;
+      AdkMessage::kAudioTrackPrevious;
   intent_to_adk_message_map_[IntentManagerEvent::PAUSE_PLAYBACK] =
-       AdkMessage::kAudioTrackPause;
+      AdkMessage::kAudioTrackPause;
   intent_to_adk_message_map_[IntentManagerEvent::TOGGLE_PLAY_PAUSE] =
-       AdkMessage::kAudioTrackPlayPauseToggle;
+      AdkMessage::kAudioTrackPlayPauseToggle;
 
   // Source Select
   intent_to_adk_message_map_[IntentManagerEvent::SELECT_SOURCE] =
-       AdkMessage::kAudioSourceSelect;
+      AdkMessage::kAudioSourceSelect;
 
   // Display Manager Notification
   intent_to_adk_message_map_[IntentManagerEvent::DISPLAY_MANAGER_NOTIFICATION] =
-       AdkMessage::kDisplayNotification;
+      AdkMessage::kDisplayNotification;
 
   // Database file updated
   intent_to_adk_message_map_[IntentManagerEvent::DB_FILE_UPDATED] =
-       AdkMessage::kVoiceuiDatabaseUpdated;
+      AdkMessage::kVoiceuiDatabaseUpdated;
 
   // Authenticate AVS instructions
   intent_to_adk_message_map_[IntentManagerEvent::AUTHENTICATE_AVS] =
-       AdkMessage::kVoiceuiAuthenticateAvs;
+      AdkMessage::kVoiceuiAuthenticateAvs;
 
   // Report Onboarding Error
   intent_to_adk_message_map_[IntentManagerEvent::ONBOARDING_ERROR] =
-       AdkMessage::kVoiceuiAvsOnboardingError;
+      AdkMessage::kVoiceuiAvsOnboardingError;
 
   intent_to_adk_message_map_[IntentManagerEvent::UNKNOWN_INTENT] =
-       AdkMessage::AdkMsgCase::ADK_MSG_NOT_SET;
+      AdkMessage::AdkMsgCase::ADK_MSG_NOT_SET;
 
   // Message Signals Directed to VoiceUI
   voice_ui_messages_.emplace(AdkMessage::kVoiceuiTapAvs, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleVoiceUIIntent);
@@ -152,11 +162,13 @@ VoiceUIMessageService::VoiceUIMessageService()
   adk_message_to_intent_map_[AdkMessage::kAudioVolumeUpdated] = IntentManagerEvent::VOL_UPDATED_EVENT;
   adk_message_to_intent_map_[AdkMessage::kAudioMuteUpdated] = IntentManagerEvent::MUTE_UPDATED_EVENT;
 }
-VoiceUIMessageService::~VoiceUIMessageService() { syslog(LOG_INFO, "VoiceUIMessageService::~VoiceUIMessageService"); }
+VoiceUIMessageService::~VoiceUIMessageService() {
+  syslog(LOG_INFO, "VoiceUIMessageService::~VoiceUIMessageService");
+}
 
 int VoiceUIMessageService::SendIntent(IntentManagerEvent intent) {
   syslog(LOG_INFO, "IPCSender::SendIntent - Intent to be sent: %s ",
-         IntentManagerEventToString(intent).c_str());
+      IntentManagerEventToString(intent).c_str());
 
   adk::msg::AdkMessage message;
   // TODO: Verify if we need this Interator
@@ -203,8 +215,17 @@ int VoiceUIMessageService::SendIntent(IntentManagerEvent intent) {
       case IntentManagerEvent::LED_PATTERN_LISTENING:
         message.mutable_voiceui_status_listening();
         break;
+      case IntentManagerEvent::LED_PATTERN_THINKING:
+        message.mutable_voiceui_status_thinking();
+        break;
+      case IntentManagerEvent::LED_PATTERN_ALERT:
+        message.mutable_voiceui_status_alert();
+        break;
       case IntentManagerEvent::LED_PATTERN_SPEAKING:
         message.mutable_voiceui_status_speaking();
+        break;
+      case IntentManagerEvent::LED_PATTERN_SPEECH_DONE:
+        message.mutable_voiceui_status_speech_done();
         break;
       case IntentManagerEvent::LED_PATTERN_ONBOARDING:
         message.mutable_voiceui_start_onboarding();
@@ -213,16 +234,16 @@ int VoiceUIMessageService::SendIntent(IntentManagerEvent intent) {
     SendAdkMessage(message);
   } else {
     syslog(LOG_ERR,
-           "Intent is not a valid ADK-IPC Message, Ignoring Intent = %s",
-           IntentManagerEventToString(intent).c_str());
+        "Intent is not a valid ADK-IPC Message, Ignoring Intent = %s",
+        IntentManagerEventToString(intent).c_str());
   }
   return 0;
 }
 
 int VoiceUIMessageService::SendIntent(IntentManagerEvent intent,
-                          IntentManagerEventExtended intent_ext) {
+    IntentManagerEventExtended intent_ext) {
   syslog(LOG_INFO, "IPCSender::SendIntentExtended - Intent to be sent: %s ",
-         IntentManagerEventToString(intent).c_str());
+      IntentManagerEventToString(intent).c_str());
   auto it = intent_to_adk_message_map_.find(intent);
 
   adk::msg::AdkMessage message;
@@ -279,7 +300,7 @@ int VoiceUIMessageService::SendIntent(IntentManagerEvent intent,
       }
       case IntentManagerEvent::SET_MUTE_STATE: {
         auto message_case = message.mutable_audio_mute_set();
-        message_case->set_mute(intent_ext.bool_state);
+        message_case->set_mute(intent_ext.bool_state_1);
         break;
       }
       case IntentManagerEvent::SELECT_SOURCE: {
@@ -333,18 +354,23 @@ int VoiceUIMessageService::SendIntent(IntentManagerEvent intent,
         message_case->set_reattempt(intent_ext.value_uint);
         break;
       }
+      case IntentManagerEvent::DIRECTION_OF_ARRIVAL: {
+        auto message_case = message.mutable_voiceui_status_direction_of_arrival();
+        message_case->set_angle(intent_ext.value_uint);
+        break;
+      }
       default:
         syslog(LOG_ERR,
-               "Intent is not a Supported ADK-IPC Message,Ignoring Intent = %s",
-               IntentManagerEventToString(intent).c_str());
+            "Intent is not a Supported ADK-IPC Message,Ignoring Intent = %s",
+            IntentManagerEventToString(intent).c_str());
         break;
     }
 
     SendAdkMessage(message);
   } else {
     syslog(LOG_ERR,
-           "Intent is not a valid ADK-IPC Message,Ignoring Intent = %s",
-           IntentManagerEventToString(intent).c_str());
+        "Intent is not a valid ADK-IPC Message,Ignoring Intent = %s",
+        IntentManagerEventToString(intent).c_str());
   }
   return 0;
 }
@@ -364,32 +390,32 @@ bool VoiceUIMessageService::Start() {
   }
   // Register for message signals for "Voiceui" namespace
   for (std::map<adk::msg::AdkMessage::AdkMsgCase, msgSignalHandler_>::iterator it = voice_ui_messages_.begin(); it != voice_ui_messages_.end(); ++it) {
-      message_service_.Subscribe(it->first,
-                                 [this](adk::msg::AdkMessage msg) {
-        // process message signal
-        syslog(LOG_INFO, "AdkMessage (Voiceui) has been received with argument: %s ", msg.DebugString().c_str());
-        auto iter = voice_ui_messages_.find(msg.adk_msg_case());
-        if (iter == voice_ui_messages_.end()) {
-          // not found
-        } else {
-          (this->*iter->second)(msg);
-        }
-      });
-     // Register handler for this particular signal
+    message_service_.Subscribe(it->first,
+        [this](adk::msg::AdkMessage msg) {
+          // process message signal
+          syslog(LOG_INFO, "AdkMessage (Voiceui) has been received with argument: %s ", msg.DebugString().c_str());
+          auto iter = voice_ui_messages_.find(msg.adk_msg_case());
+          if (iter == voice_ui_messages_.end()) {
+            // not found
+          } else {
+            (this->*iter->second)(msg);
+          }
+        });
+    // Register handler for this particular signal
   }
   for (std::map<adk::msg::AdkMessage::AdkMsgCase, msgSignalHandler_>::iterator it = other_adk_messages_.begin(); it != other_adk_messages_.end(); ++it) {
-      message_service_.Subscribe(it->first,
-                                 [this](adk::msg::AdkMessage msg) {
-        // process message signal
-        syslog(LOG_INFO, "AdkMessage (Voiceui) has been received with argument: %s ", msg.DebugString().c_str());
-        auto iter = other_adk_messages_.find(msg.adk_msg_case());
-        if (iter == other_adk_messages_.end()) {
-          // not found
-        } else {
-          (this->*iter->second)(msg);
-        }
-      });
-     // Register handler for this particular signal
+    message_service_.Subscribe(it->first,
+        [this](adk::msg::AdkMessage msg) {
+          // process message signal
+          syslog(LOG_INFO, "AdkMessage (Voiceui) has been received with argument: %s ", msg.DebugString().c_str());
+          auto iter = other_adk_messages_.find(msg.adk_msg_case());
+          if (iter == other_adk_messages_.end()) {
+            // not found
+          } else {
+            (this->*iter->second)(msg);
+          }
+        });
+    // Register handler for this particular signal
   }
   return true;
 }
@@ -405,7 +431,7 @@ void VoiceUIMessageService::HandleVoiceUIIntent(adk::msg::AdkMessage &msg) {
   IntentManagerEventExtended intent_ext_;
 
   syslog(LOG_INFO, "IPCReceiver::HandleVoiceUIIntent - payload_map = %s",
-         ipc_msg.c_str());
+      ipc_msg.c_str());
 
   auto it = adk_message_to_intent_map_.find(msg.adk_msg_case());
   if (it != adk_message_to_intent_map_.end()) {
@@ -416,7 +442,7 @@ void VoiceUIMessageService::HandleVoiceUIIntent(adk::msg::AdkMessage &msg) {
         syslog(LOG_DEBUG, "SIGNAL_BUTTON_TAP_AVS");
         intent_ = it->second;
         syslog(LOG_DEBUG, "SIGNAL_BUTTON_TAP_AVS - Intent_ = %s",
-               IntentManagerEventToString(intent_).c_str());
+            IntentManagerEventToString(intent_).c_str());
         if (intent_observer_) {
           syslog(LOG_DEBUG, "SIGNAL_BUTTON_TAP_AVS - Sending Intent");
           intent_observer_->IntentReceived(intent_);
@@ -428,7 +454,7 @@ void VoiceUIMessageService::HandleVoiceUIIntent(adk::msg::AdkMessage &msg) {
         syslog(LOG_DEBUG, "SIGNAL_BUTTON_TAP_QCASR");
         intent_ = it->second;
         syslog(LOG_DEBUG, "SIGNAL_BUTTON_TAP_QCASR - Intent_ = %s",
-               IntentManagerEventToString(intent_).c_str());
+            IntentManagerEventToString(intent_).c_str());
         if (intent_observer_) {
           syslog(LOG_DEBUG, "SIGNAL_BUTTON_TAP_QCASR - Sending Intent");
           intent_observer_->IntentReceived(intent_);
@@ -441,7 +467,7 @@ void VoiceUIMessageService::HandleVoiceUIIntent(adk::msg::AdkMessage &msg) {
         syslog(LOG_DEBUG, "SIGNAL_START_ONBOARD");
         intent_ = it->second;
         syslog(LOG_DEBUG, "SIGNAL_START_ONBOARD - Intent_ = %s",
-               IntentManagerEventToString(intent_).c_str());
+            IntentManagerEventToString(intent_).c_str());
         intent_ext_.str_1 = msg.voiceui_start_onboarding().client();
         if (intent_observer_) {
           intent_observer_->IntentReceived(intent_, intent_ext_);
@@ -454,9 +480,9 @@ void VoiceUIMessageService::HandleVoiceUIIntent(adk::msg::AdkMessage &msg) {
         syslog(LOG_DEBUG, "SIGNAL_VOICEUI_STATUS");
         intent_ = it->second;
         syslog(LOG_DEBUG, "SIGNAL_VOICEUI_STATUS - Intent_ = %s",
-               IntentManagerEventToString(intent_).c_str());
+            IntentManagerEventToString(intent_).c_str());
         intent_ext_.str_1 = msg.voiceui_status().client();
-        intent_ext_.bool_state = msg.voiceui_status().status();
+        intent_ext_.bool_state_1 = msg.voiceui_status().status();
         if (intent_observer_) {
           intent_observer_->IntentReceived(intent_, intent_ext_);
         } else {
@@ -468,8 +494,21 @@ void VoiceUIMessageService::HandleVoiceUIIntent(adk::msg::AdkMessage &msg) {
         syslog(LOG_DEBUG, "SIGNAL_SET_DEFAULT_CLIENT");
         intent_ = it->second;
         syslog(LOG_DEBUG, "SIGNAL_SET_DEFAULT_CLIENT - Intent_ = %s",
-               IntentManagerEventToString(intent_).c_str());
+            IntentManagerEventToString(intent_).c_str());
         intent_ext_.str_1 = msg.voiceui_set_default_client().client();
+        if (intent_observer_) {
+          intent_observer_->IntentReceived(intent_, intent_ext_);
+        } else {
+          syslog(LOG_ERR, "No Intent Observer Registered");
+        }
+        break;
+
+      case AdkMessage::kVoiceuiSetAvsLocale:
+        syslog(LOG_DEBUG, "SIGNAL_SET_AVS_LOCALE");
+        intent_ = it->second;
+        syslog(LOG_DEBUG, "SIGNAL_SET_AVS_LOCALE - Intent_ = %s",
+            IntentManagerEventToString(intent_).c_str());
+        intent_ext_.str_1 = msg.voiceui_set_avs_locale().locale();
         if (intent_observer_) {
           intent_observer_->IntentReceived(intent_, intent_ext_);
         } else {
@@ -481,28 +520,28 @@ void VoiceUIMessageService::HandleVoiceUIIntent(adk::msg::AdkMessage &msg) {
         syslog(LOG_DEBUG, "SIGNAL_SET_MODULAR_CLIENT_PROPS");
         intent_ = it->second;
         syslog(LOG_DEBUG, "SIGNAL_SET_MODULAR_CLIENT_PROPS - Intent_ = %s",
-               IntentManagerEventToString(intent_).c_str());
+            IntentManagerEventToString(intent_).c_str());
         intent_ext_.modular_properties.path = msg.voiceui_set_modular_client_props().path();
-        intent_ext_.modular_properties.language =msg.voiceui_set_modular_client_props().language();
+        intent_ext_.modular_properties.language = msg.voiceui_set_modular_client_props().language();
         intent_ext_.modular_properties.asr = msg.voiceui_set_modular_client_props().asr();
         intent_ext_.modular_properties.nlu = msg.voiceui_set_modular_client_props().nlu();
         intent_ext_.modular_properties.tts = msg.voiceui_set_modular_client_props().tts();
         if (intent_observer_) {
           intent_observer_->IntentReceived(intent_, intent_ext_);
-          } else {
-            syslog(LOG_ERR, "No Intent Observer Registered");
-          }
+        } else {
+          syslog(LOG_ERR, "No Intent Observer Registered");
+        }
         break;
       default:
         syslog(LOG_ERR,
-               "IPCReceiver::HandleVoiceUIIntent: There is no Handle for "
-               "Message = %s",
-               ipc_msg.c_str());
+            "IPCReceiver::HandleVoiceUIIntent: There is no Handle for "
+            "Message = %s",
+            ipc_msg.c_str());
         break;
     }
   } else {
     syslog(LOG_ERR, "Payload is not a valid message. Message  Received = %s",
-           ipc_msg.c_str());
+        ipc_msg.c_str());
   }
 }
 
@@ -517,8 +556,8 @@ void VoiceUIMessageService::HandleOtherAdkMessageSignal(adk::msg::AdkMessage &ms
   IntentManagerEventExtended intent_ext_;
 
   syslog(LOG_INFO,
-         "IPCReceiver::HandleOtherAdkMessageSignal - payload_map = %s",
-         ipc_msg.c_str());
+      "IPCReceiver::HandleOtherAdkMessageSignal - payload_map = %s",
+      ipc_msg.c_str());
 
   auto it = adk_message_to_intent_map_.find(msg.adk_msg_case());
 
@@ -536,16 +575,16 @@ void VoiceUIMessageService::HandleOtherAdkMessageSignal(adk::msg::AdkMessage &ms
         break;
       case AdkMessage::kAudioMuteUpdated:
         intent_ = it->second;
-        intent_ext_.bool_state = msg.audio_mute_updated().mute();
+        intent_ext_.bool_state_1 = msg.audio_mute_updated().mute();
         if (intent_observer_) {
           intent_observer_->IntentReceived(intent_, intent_ext_);
         } else {
           syslog(LOG_ERR, "No Intent Observer Registered");
         }
         break;
-      case AdkMessage::kButtonPressed:{
+      case AdkMessage::kButtonPressed: {
         // There any many intents based out of this signal
-        const char *button_value =  msg.button_pressed().button().c_str();
+        const char *button_value = msg.button_pressed().button().c_str();
         switch (IpcSignalHash(button_value)) {
           case IpcSignalHash(VARIANT_VALUE_BUTTON_MIC_MUTE):
             intent_ = IntentManagerEvent::MIC_MUTE_EVENT;
@@ -560,9 +599,8 @@ void VoiceUIMessageService::HandleOtherAdkMessageSignal(adk::msg::AdkMessage &ms
           } else {
             syslog(LOG_ERR, "No Intent Observer Registered");
           }
-        }
-        else {
-        syslog(LOG_ERR, "Unknown Button Pressed Signal");
+        } else {
+          syslog(LOG_ERR, "Unknown Button Pressed Signal");
         }
         break;
       }
@@ -571,7 +609,7 @@ void VoiceUIMessageService::HandleOtherAdkMessageSignal(adk::msg::AdkMessage &ms
         syslog(LOG_DEBUG, "SIGNAL_BUTTON_TAP_AVS");
         intent_ = it->second;
         syslog(LOG_DEBUG, "SIGNAL_BUTTON_TAP_AVS - Intent_ = %s",
-               IntentManagerEventToString(intent_).c_str());
+            IntentManagerEventToString(intent_).c_str());
         if (intent_observer_) {
           intent_observer_->IntentReceived(intent_);
         } else {
@@ -581,7 +619,7 @@ void VoiceUIMessageService::HandleOtherAdkMessageSignal(adk::msg::AdkMessage &ms
       case AdkMessage::kVoiceuiTapQcasr:
         intent_ = it->second;
         syslog(LOG_DEBUG, "SIGNAL_BUTTON_TAP_QCASR - Intent_ = %s",
-               IntentManagerEventToString(intent_).c_str());
+            IntentManagerEventToString(intent_).c_str());
         if (intent_observer_) {
           intent_observer_->IntentReceived(intent_);
         } else {
@@ -592,20 +630,20 @@ void VoiceUIMessageService::HandleOtherAdkMessageSignal(adk::msg::AdkMessage &ms
 
       default:
         syslog(LOG_ERR,
-               "IPCReceiver::HandleOtherAdkMessageSignal: There is no Handle "
-               "for Message = %s",
-               ipc_msg.c_str());
+            "IPCReceiver::HandleOtherAdkMessageSignal: There is no Handle "
+            "for Message = %s",
+            ipc_msg.c_str());
         break;
     }
   } else {
     syslog(LOG_ERR,
-           "IPCReceiver::HandleOtherAdkMessageSignal: Payload is not a valid "
-           "event. Signal Received = %s",
-           ipc_msg.c_str());
+        "IPCReceiver::HandleOtherAdkMessageSignal: Payload is not a valid "
+        "event. Signal Received = %s",
+        ipc_msg.c_str());
   }
   syslog(LOG_ERR,
-         "IPCReceiver::HandleOtherAdkMessageSignal: DONE!!! Message = %s",
-         ipc_msg.c_str());
+      "IPCReceiver::HandleOtherAdkMessageSignal: DONE!!! Message = %s",
+      ipc_msg.c_str());
 }
 
 }  // namespace voiceUIIntentManager
