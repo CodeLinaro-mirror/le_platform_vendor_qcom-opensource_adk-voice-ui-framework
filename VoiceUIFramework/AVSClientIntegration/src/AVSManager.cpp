@@ -138,7 +138,7 @@ AVSManager::AVSManager(
     VoiceUIClientID client_id,
     bool wake_word_embedded,
     std::shared_ptr<voiceUIFramework::voiceUIClient::ClientObserver> client_observer)
-    : FullClientManager(client_id, wake_word_embedded, client_observer), onboard_requested_{false}, onboard_cancelled_{false} {
+    : FullClientManager(client_id, wake_word_embedded, client_observer), internet_up_{false}, onboard_requested_{false}, onboard_cancelled_{false} {
   syslog(LOG_INFO, "AVSManager::AVSManager() - Constructor called for: %s", ClientIDToString(client_id).c_str());
 
   //Read VoiceUI Database
@@ -272,10 +272,10 @@ bool AVSManager::Initialize() {
     return false;
   }
 
-  if(audioplayer_mediaplayer_) {
-      // create Intent Mapper function objects
-      audioplayer_mediaplayer_->SetNextCb(std::bind(std::mem_fn(&AVSManager::IntentNextTrack), this));
-      audioplayer_mediaplayer_->SetPreviousCb(std::bind(std::mem_fn(&AVSManager::IntentPreviousTrack), this));
+  if (audioplayer_mediaplayer_) {
+    // create Intent Mapper function objects
+    audioplayer_mediaplayer_->SetNextCb(std::bind(std::mem_fn(&AVSManager::IntentNextTrack), this));
+    audioplayer_mediaplayer_->SetPreviousCb(std::bind(std::mem_fn(&AVSManager::IntentPreviousTrack), this));
   }
 
   return true;
@@ -302,12 +302,51 @@ bool AVSManager::ValidateCredentials() {
       }
     }
   }
+  // No files are present, reset the database
+  {
+    IntentManagerEvent intent;
+    //Reset the database (device might have got off-boarded from the cloud)
+    // Update Database
+    auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
+    if (voice_ui_config) {
+      //write conboarding result
+      if (voice_ui_config->Write<bool>(false, voiceUIUtils::Keys::k_avs_onboarded_)) {
+        // Send database Updated
+        intent = IntentManagerEvent::DB_FILE_UPDATED;
+        IntentManagerEventExtended intent_ext;
+        intent_ext.str_1 = voiceUIUtils::Keys::k_avs_onboarded_;
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent, intent_ext);
 
+      } else {
+        //TODO:
+        ConsolePrinter::prettyPrint("Fatal Error, Unable to write to DB, Inconsistent");
+      }
+    } else {
+      //TODO:
+      ConsolePrinter::prettyPrint("Fatal Error, Unable to access Database");
+    }
+  }
   syslog(LOG_INFO, "AVSManager::ValidateCredentials(): Waiting for AVS credential onboarding");
 
+  /// play Prompt for Onboard
+  IntentManagerEvent intent = IntentManagerEvent::AVS_ONBOARDING_PROMPT;
+  if (client_observer_) {
+    client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+  }
+
+  int Onboard_prompt_count = 0;
   do {
+    Onboard_prompt_count++;
     std::this_thread::sleep_for(std::chrono::milliseconds(2000));
     syslog(LOG_INFO, "AVSManager::ValidateCredentials() Waiting for Onboarding");
+    if (Onboard_prompt_count == 7) {
+      /// play Prompt for Onboard after every 14 seconds
+      IntentManagerEvent intent = IntentManagerEvent::AVS_ONBOARDING_PROMPT;
+      if (client_observer_) {
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+      }
+      Onboard_prompt_count = 0;
+    }
   } while ((!onboard_requested_) && (!onboard_cancelled_));
 
   //Client was stopped even before the credentials from AVS were validated
@@ -401,21 +440,11 @@ void AVSManager::IntentReceived(IntentManagerEvent intent) {
       mute_ = !mute_;
       interaction_manager_->setMute(SpeakerInterface::Type::AVS_SYNCED, mute_);
       interaction_manager_->setMute(SpeakerInterface::Type::LOCAL, mute_);
-      // interaction_manager_->setMute(SpeakerInterface::Type::SYNC_AVS_CLOUD, mute_);
-    } else if (intent == IntentManagerEvent::ONBOARDING_REQUESTED) {  //TODO: check if this can be removed - there is no onboarding once it is active. Initialize() only goes through if onboard is done.
-      onboard_requested_ = true;
-      onboard_cancelled_ = false;
     } else {
-      syslog(LOG_INFO, "AVSManager::IntentReceived - unknown intent");
+      syslog(LOG_INFO, "AVSManager::IntentReceived - unknown intent/unhandled %s", IntentManagerEventToString(intent).c_str());
     }
   } else {
-    if (intent == IntentManagerEvent::ONBOARDING_REQUESTED) {
-      onboard_requested_ = true;
-      onboard_cancelled_ = false;
-      syslog(LOG_INFO, "AVSManager::IntentReceived - AVS Onboarding has started");
-    } else {
-      syslog(LOG_ERR, "AVSManager::IntentReceived - AVS Client is not Active");
-    }
+    syslog(LOG_ERR, "AVSManager::IntentReceived - AVS Client is not Active, Not Handling the intent %s", IntentManagerEventToString(intent).c_str());
   }
 }
 
@@ -423,8 +452,7 @@ void AVSManager::IntentReceived(IntentManagerEvent intent, IntentManagerEventExt
   syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - intent Received: %s", IntentManagerEventToString(intent).c_str());
   if (IsActive()) {
     if (intent == IntentManagerEvent::VOL_UPDATED_EVENT) {
-      // int8_t avs_volume = static_cast<int8_t>(100 * intent_ext.volume);
-      syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - VOL_UPDATED_EVENT - intent_ext.volume= %f", intent_ext.volume);
+      syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - VOL_UPDATED_EVENT - intent_ext.volume= %f", intent_ext.value_double_1);
 
       auto toAVSVolume =
           Normalizer::create(GST_SET_VOLUME_MIN, GST_SET_VOLUME_MAX, AVS_SET_VOLUME_MIN, AVS_SET_VOLUME_MAX);
@@ -435,59 +463,79 @@ void AVSManager::IntentReceived(IntentManagerEvent intent, IntentManagerEventExt
 
       double Volume;
 
-      if (!toAVSVolume->normalize(intent_ext.volume, &Volume)) {
+      if (!toAVSVolume->normalize(intent_ext.value_double_1, &Volume)) {
         syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - intent ReceivedFailed reason : normalizeVolumeFailed");
         return;
       }
       int8_t avs_volume = static_cast<int8_t>(std::round(Volume));
 
       syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - VOL_UPDATED_EVENT - volume %d", avs_volume);
-      interaction_manager_->setVolume(SpeakerInterface::Type::AVS_SYNCED, avs_volume);
-      interaction_manager_->setVolume(SpeakerInterface::Type::LOCAL, avs_volume);
-      //interaction_manager_->setVolume(SpeakerInterface::Type::SYNC_AVS_CLOUD, avs_volume);
+      interaction_manager_->setVolume(SpeakerInterface::Type::AVS_SYNCED, avs_volume, false);
+      interaction_manager_->setVolume(SpeakerInterface::Type::LOCAL, avs_volume, false);
       syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - VOL_UPDATED_EVENT - DONE");
     }
 
     else if (intent == IntentManagerEvent::MUTE_UPDATED_EVENT) {
-      syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - MUTE_UPDATED_EVENT - mute %d", intent_ext.mute_state);
-      interaction_manager_->setMute(SpeakerInterface::Type::AVS_SYNCED, intent_ext.mute_state);
-      interaction_manager_->setMute(SpeakerInterface::Type::LOCAL, intent_ext.mute_state);
-      //interaction_manager_->setMute(SpeakerInterface::Type::SYNC_AVS_CLOUD, intent_ext.mute_state);
+      syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - MUTE_UPDATED_EVENT - mute %d", intent_ext.bool_state);
+      interaction_manager_->setMute(SpeakerInterface::Type::AVS_SYNCED, intent_ext.bool_state);
+      interaction_manager_->setMute(SpeakerInterface::Type::LOCAL, intent_ext.bool_state);
       syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - MUTE_UPDATED_EVENT - DONE");
-    } else if (intent == IntentManagerEvent::ONBOARDING_REQUESTED) {  //TODO: check if this can be removed - there is no onboarding once it is active. Initialize() only goes through if onboard is done.
-      onboard_requested_ = true;
-      onboard_cancelled_ = false;
     } else if (intent == IntentManagerEvent::SET_AVS_LOCALE) {
-      syslog(LOG_INFO, "AVSManager::IntentReceived - AVS_LOCALE: default_client_->changeSetting() to = %s", intent_ext.source.c_str());
-      default_client_->changeSetting("locale", intent_ext.source);
+      syslog(LOG_INFO, "AVSManager::IntentReceived - AVS_LOCALE: default_client_->changeSetting() to = %s", intent_ext.str_1.c_str());
+      default_client_->changeSetting("locale", intent_ext.str_1);
     } else {
-      syslog(LOG_INFO, "AVSManager::IntentReceived - unknown intent");
+      syslog(LOG_INFO, "AVSManager::IntentReceived - unknown/unhandled intent %s", IntentManagerEventToString(intent).c_str());
     }
 
   } else {
+    // Check if there is internet, otherwise report error
     if (intent == IntentManagerEvent::ONBOARDING_REQUESTED) {  //change to GENERIC EVENT
-      onboard_requested_ = true;
-      onboard_cancelled_ = false;
-      syslog(LOG_INFO, "AVSManager::IntentReceived - AVS Onboarding has started");
+
+      // Check for Internet and Proceed
+      if (internet_up_) {
+        onboard_requested_ = true;
+        onboard_cancelled_ = false;
+        syslog(LOG_INFO, "AVSManager::IntentReceived - AVS Onboarding has started");
+      } else {
+        IntentManagerEvent intent_iot;
+        intent_iot = IntentManagerEvent::ONBOARDING_ERROR;
+        IntentManagerEventExtended intent_iot_ext;
+        intent_iot_ext.str_1 = "AVS";
+        intent_iot_ext.str_2 = "No Internet";
+        intent_iot_ext.value_uint = 0;
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent_iot, intent_iot_ext);
+      }
     } else {
-      syslog(LOG_ERR, "AVSManager::IntentReceived - AVS Client is not Active");
+      syslog(LOG_ERR, "AVSManager::IntentReceived - AVS Client is not Active, Not Handling the intent %s", IntentManagerEventToString(intent).c_str());
     }
   }
 }
 
 void AVSManager::IntentNextTrack(void) {
   syslog(LOG_INFO, "AVSManager : OnNextTrack");
-  if(interaction_manager_) {
+  if (interaction_manager_) {
     interaction_manager_->playbackNext();
   }
 }
 void AVSManager::IntentPreviousTrack(void) {
   syslog(LOG_INFO, "AVSManager : OnPreviousTrack");
-  if(interaction_manager_) {
+  if (interaction_manager_) {
     interaction_manager_->playbackPrevious();
   }
 }
 
+void AVSManager::AppMessageReceived(AppMessage app_message) {
+  syslog(LOG_DEBUG, "AVSManager::AppMessageReceived() = %s", AppMessageToString(app_message).c_str());
+  //TODO Implement handling for INTERNET UP and DOWN
+  switch (app_message) {
+    case AppMessage::INTERNET_UP:
+      internet_up_ = true;
+      break;
+    case AppMessage::INTERNET_DOWN:
+      internet_up_ = false;
+      break;
+  }
+}
 
 bool AVSManager::setUpSDK() {
   syslog(LOG_INFO, "AVSManager::setUpSDK()");

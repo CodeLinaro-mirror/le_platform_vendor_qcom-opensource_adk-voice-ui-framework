@@ -434,7 +434,8 @@ class QTIMediaPlayer
   //////////////////////////////extra functions //////////////////////////
   void tryread_AttachementReader(size_t size_needed);
 
-  void tryread_IstreamReader(size_t size_needed, bool repeat);
+  void tryread_IstreamReader(size_t size_needed);
+  bool Istream_repeat;
 
   static std::string getCapsString(const avsCommon::utils::AudioFormat& audioFormat);
 
@@ -450,6 +451,9 @@ class QTIMediaPlayer
   void OnMetadataChanged(void);
 
   std::unique_ptr<const VectorOfTags> collectTags(std::map<adk::MediaPlayer::Tag, std::string>& metadata);
+
+  FILE* log_filename_;
+  size_t file_write_index_;
 };
 
 }  // namespace mediaPlayer

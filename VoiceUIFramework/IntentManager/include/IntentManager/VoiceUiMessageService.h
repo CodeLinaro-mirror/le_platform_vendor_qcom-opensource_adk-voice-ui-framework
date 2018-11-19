@@ -26,35 +26,47 @@ OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
 IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 /*************************************************************
- *  @file    IPCReceiver.h
+ *  @file    VoiceUiMessageService.h
  *  @brief   brief description
  *
  *  DESCRIPTION
  *    description
  ***************************************************************/
 
-#ifndef VOICEUIFRAMEWORK_INTENTMANAGER_INCLUDE_INTENTMANAGER_IPCRECEIVER_H_
-#define VOICEUIFRAMEWORK_INTENTMANAGER_INCLUDE_INTENTMANAGER_IPCRECEIVER_H_
+#ifndef VOICEUIFRAMEWORK_INTENTMANAGER_INCLUDE_INTENTMANAGER_VOICEUIMESSAGESERVICE_H_
+#define VOICEUIFRAMEWORK_INTENTMANAGER_INCLUDE_INTENTMANAGER_VOICEUIMESSAGESERVICE_H_
 
 #include <syslog.h>
 #include <iostream>
 #include <map>
 #include <memory>
 #include <string>
+#include <tuple>
 
+#include <IntentManager/IPCDefines.h>
 #include <IntentManager/IntentManagerEvent.h>
 #include <IntentManager/IntentObserver.h>
-#include "adk/ipc/servicelistener.h"
+#include <VoiceUIUtils/VoiceUIConfig.h>
+
+#include <adk/message-service/adk-message-service.h>
 
 namespace voiceUIFramework {
 namespace voiceUIIntentManager {
-class IPCReceiver : public adk::ipc::Listener {
- public:
-  IPCReceiver();
-  virtual ~IPCReceiver();
 
-  // Needed by resolve_service_on_bus()
-  typedef std::shared_ptr<IPCReceiver> Ptr;
+// Used to store events to send to the ADK IPC bus (dbus signals)
+//using AdkMessage = adk::ipc::Service::AdkMessageSignalPayload;
+
+class VoiceUIMessageService {
+ public:
+  VoiceUIMessageService();
+  virtual ~VoiceUIMessageService();
+
+  // Needed by adk::ipc::Emitter
+  typedef std::shared_ptr<VoiceUIMessageService> Ptr;
+
+  // Translate Intent to AdkEvent and send it using SendAdkEvent()
+  int SendIntent(IntentManagerEvent intent);
+  int SendIntent(IntentManagerEvent intent, IntentManagerEventExtended intent_ext);
 
   // Adds a IntentObserver to be notified about intents form ADK IPC BUS
   void AddObserver(std::shared_ptr<IntentObserver> intent_observer);
@@ -62,30 +74,33 @@ class IPCReceiver : public adk::ipc::Listener {
   static constexpr unsigned int IpcSignalHash(const char *s, int off = 0) {
     return !s[off] ? 5381 : (IpcSignalHash(s, off + 1) * 33) ^ s[off];
   }
-
+  bool Start();
  private:
-  /* Listener */
-  virtual bool StartSignalListeners();
+  // Send events to ADK IPC BUS
+  void SendAdkMessage(const adk::msg::AdkMessage msg);
+
+  std::map<IntentManagerEvent, adk::msg::AdkMessage::AdkMsgCase> intent_to_adk_message_map_;
+  adk::msg::AdkMessageService message_service_;
 
   // ADK IntentManager namespace for IPC message
   // const std::string voiceui_namespace_ = "voiceui-intent";
 
-  void HandleVoiceUIIntent(AdkMessageSignalPayload &msg);
-  void HandleOtherAdkMessageSignal(AdkMessageSignalPayload &msg);
+  void HandleVoiceUIIntent(adk::msg::AdkMessage &msg);
+  void HandleOtherAdkMessageSignal(adk::msg::AdkMessage &msg);
 
-  typedef void (voiceUIFramework::voiceUIIntentManager::IPCReceiver::*msgSignalHandler_)(AdkMessageSignalPayload &msg);
+  typedef void (voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::*msgSignalHandler_)(adk::msg::AdkMessage &msg);
 
-  std::map<std::string, msgSignalHandler_> voice_ui_messages_;
-  std::map<std::string, msgSignalHandler_> other_adk_messages_;
+  std::map<adk::msg::AdkMessage::AdkMsgCase, msgSignalHandler_> voice_ui_messages_;
+  std::map<adk::msg::AdkMessage::AdkMsgCase, msgSignalHandler_> other_adk_messages_;
 
   //Map from ADK signal name to IntentManager Event
-  std::map<std::string, IntentManagerEvent> ipc_signal_to_intent_map_;
+  std::map<adk::msg::AdkMessage::AdkMsgCase, IntentManagerEvent> adk_message_to_intent_map_;
 
   // Reference for VoiceUIManager to broadcast events received from ADK-IPC
   std::shared_ptr<IntentObserver> intent_observer_;
 
-  IntentManagerEvent intent_;
 };
 }  // namespace voiceUIIntentManager
 }  // namespace voiceUIFramework
-#endif /* VOICEUIFRAMEWORK_INTENTMANAGER_INCLUDE_INTENTMANAGER_IPCRECEIVER_H_ */
+
+#endif /* VOICEUIFRAMEWORK_INTENTMANAGER_INCLUDE_INTENTMANAGER_VOICEUIMESSAGESERVICE_H_ */

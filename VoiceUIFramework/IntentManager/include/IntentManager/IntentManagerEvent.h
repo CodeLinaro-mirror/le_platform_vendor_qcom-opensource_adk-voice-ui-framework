@@ -55,7 +55,7 @@ enum class IntentManagerEvent {
   MUTE_EVENT,
   MIC_MUTE_EVENT,
   TAP_BUTTON_COMMAND,
-  //For DEMO Integration
+  // For DEMO Integration
   TAP_BUTTON_COMMAND_AVS,
   TAP_BUTTON_COMMAND_QCASR,
   LED_PATTERN_IDLE,
@@ -81,18 +81,17 @@ enum class IntentManagerEvent {
   // Increase/ Decrease thermostat temperature by step (degrees)
   INCREASE_THERMOSTAT_TEMPERATURE,
   DECREASE_THERMOSTAT_TEMPERATURE,
-  //Handle Calls
+  // Handle Calls
   HANDLE_CALL,
   // Security Intents
-  // open,close
   SET_SECURITY_STATE,
-  //Playback Control
+  // Playback Control
   START_PLAYBACK,
   STOP_PLAYBACK,
   PAUSE_PLAYBACK,
   PLAY_NEXT_TRACK,
   PLAY_PREVIOUS_TRACK,
-  //Play-Pause One Shot Control
+  // Play-Pause One Shot Control
   TOGGLE_PLAY_PAUSE,
 
   PLAYBACK_STARTED_EVENT,
@@ -103,12 +102,26 @@ enum class IntentManagerEvent {
   SELECT_SOURCE,
   SOURCE_CHANGED_EVENT,
 
-  //DISPLAY MANAGER NOTIFICATION
+  // DISPLAY MANAGER NOTIFICATION
   DISPLAY_MANAGER_NOTIFICATION,
 
-  //AVS
+  // VoiceUI Database file updated
+  DB_FILE_UPDATED,
+
+  // Framework control
+  ONBOARDING_ERROR,
   ONBOARDING_REQUESTED,
+  ONBOARDING_SUCCESS,
+  VOICEUI_STATUS,
+  SET_DEFAULT_CLIENT,
+
+  // Modular CLient
+  SET_MODULAR_CLIENT_PROPS,
+
+  // AVS
   SET_AVS_LOCALE,
+  AVS_ONBOARDING_PROMPT,
+  AUTHENTICATE_AVS,
 
   UNKNOWN_INTENT
 };
@@ -131,17 +144,27 @@ struct display_notification {
   std::string priority;
 };
 
+struct modular_client_props {
+  std::string path;
+  std::string language;
+  std::string asr;
+  std::string nlu;
+  std::string tts;
+};
+
 // TODO(kshriniv):  Redefine Extension using type-safe union or alternative
 // std::variant is an option but, supported only in c++ 17
 
 struct IntentManagerEventExtended {
-  unsigned int value;
   target_state ts;
-  double step;
-  bool mute_state;
-  std::string source;
-  double volume;
   display_notification notification;
+  modular_client_props modular_properties;
+  unsigned int value_uint;
+  double value_double_1;
+  double value_double_2;
+  bool bool_state;
+  std::string str_1;
+  std::string str_2;
 };
 
 /* Method to convert Intent to String */
@@ -221,10 +244,24 @@ inline const std::string IntentManagerEventToString(IntentManagerEvent event) {
       return "SOURCE CHANGED EVENT";
     case IntentManagerEvent::DISPLAY_MANAGER_NOTIFICATION:
       return "DISPLAY MANAGER NOTIFICATION";
+    case IntentManagerEvent::DB_FILE_UPDATED:
+      return "DB_FILE_UPDATED";
     case IntentManagerEvent::ONBOARDING_REQUESTED:
       return "ONBOARDING REQUESTED";
+    case IntentManagerEvent::VOICEUI_STATUS:
+      return "VOICEUI_STATUS";
+    case IntentManagerEvent::SET_DEFAULT_CLIENT:
+      return "SET_DEFAULT_CLIENT";
+    case IntentManagerEvent::SET_MODULAR_CLIENT_PROPS:
+      return "SET_MODULAR_CLIENT_PROPS";
+    case IntentManagerEvent::ONBOARDING_ERROR:
+      return "ONBOARDING_ERROR";
+    case IntentManagerEvent::ONBOARDING_SUCCESS:
+      return "ONBOARDING_SUCCESS";
     case IntentManagerEvent::SET_AVS_LOCALE:
-      return "SET AVS LOCALE";
+      return "SET_AVS_LOCALE";
+    case IntentManagerEvent::AUTHENTICATE_AVS:
+      return "AUTHENTICATE_AVS";
     case IntentManagerEvent::UNKNOWN_INTENT:
       return "Unknown Intent";
   }

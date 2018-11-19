@@ -40,10 +40,29 @@ namespace voiceUIFramework {
 namespace voiceUIClient {
 
 enum class TTS_Intents {
-  VOLUME_INCREASE,
-  VOLUME_DECREASE,
-  KITCHEN_LIGHTS_ON,
-  KITCHEN_LIGHTS_OFF,
+  Bedroom_Lights_OFF,
+  Bedroom_Lights_ON,
+  Call_Ended,
+  Device_muted,
+  Device_unmuted,
+  Front_Door_Closed,
+  Front_Door_Opened,
+  Garage_Door_Closed,
+  Garage_Door_Opened,
+  Incoming_call_accepted,
+  Incoming_call_Rejected,
+  Kitchen_lights_OFF,
+  Kitchen_Lights_ON,
+  Lights_OFF,
+  Lights_ON,
+  Living_Room_Lights_OFF,
+  Living_Room_Lights_ON,
+  Thermostat_OFF,
+  Thermostat_ON,
+  Thermostat_temp_changed,
+  Volume_changed,
+  Volume_Decreased,
+  Volume_Increased,
   UNKNOWN
 };
 
@@ -55,7 +74,7 @@ class TTSInterface {
   virtual bool Initialize() = 0;
   //Speak
   virtual bool Speak() = 0;
-  virtual bool Speak(TTS_Intents &intent) = 0;
+  virtual bool Speak(TTS_Intents intent) = 0;
   //Stops Speaking immediately
   virtual bool StopSpeaking() = 0;
   //Verify if TTS is speaking

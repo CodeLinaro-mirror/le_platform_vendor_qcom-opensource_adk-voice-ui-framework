@@ -24,6 +24,7 @@
  */
 
 #include <AVSClientIntegration/SampleApp/UIManager.h>
+#include <VoiceUIUtils/VoiceUIConfig.h>
 
 namespace voiceUIFramework {
 namespace avsManager {
@@ -198,11 +199,11 @@ void UIManager::onSpeakerSettingsChanged(
 void UIManager::onRequestAuthorization(const std::string& url, const std::string& code) {
   executor_.submit([this, url, code]() {
     auth_check_counter_ = 0;
+    IntentManagerEvent intent;
 
     ConsolePrinter::prettyPrint("NOT YET AUTHORIZED");
 
     //Set LEDS to ONBOARDING PATTERN to indicate that onboarding procedure is needed.
-    IntentManagerEvent intent;
     intent = IntentManagerEvent::LED_PATTERN_ONBOARDING;
     client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
 
@@ -220,6 +221,16 @@ void UIManager::onRequestAuthorization(const std::string& url, const std::string
 
     if (client_observer_)
       client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent, intent_ext);
+
+    // Send code to IOT sys App
+    IntentManagerEvent intent_iot;
+    intent_iot = IntentManagerEvent::AUTHENTICATE_AVS;
+    IntentManagerEventExtended intent_iot_ext;
+    intent_iot_ext.str_1 = url;
+    intent_iot_ext.str_2 = code;
+
+    if (client_observer_)
+      client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent_iot, intent_iot_ext);
   });
 }
 
@@ -238,23 +249,67 @@ void UIManager::onAuthStateChange(AuthObserverInterface::State newState, AuthObs
       switch (auth_state_) {
         case AuthObserverInterface::State::UNINITIALIZED:
           break;
-        case AuthObserverInterface::State::REFRESHED:
+        case AuthObserverInterface::State::REFRESHED: {
           ConsolePrinter::prettyPrint("Authorized!");
 
           //Set LEDS to IDLE PATTERN to indicate that onboarding procedure is DONE.
-          IntentManagerEvent intent;
-          intent = IntentManagerEvent::LED_PATTERN_IDLE;
+
+          IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
           client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
 
-          break;
-        case AuthObserverInterface::State::EXPIRED:
+          // Send Onboarding succes to the IOT sys
+          IntentManagerEvent intent_iot;
+          intent_iot = IntentManagerEvent::ONBOARDING_SUCCESS;
+          IntentManagerEventExtended intent_iot_ext;
+          intent_iot_ext.str_1 = "AVS";
+          if (client_observer_) {
+            client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent_iot, intent_iot_ext);
+          }
+
+          // Update Database
+          auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
+          if (voice_ui_config) {
+            //write conboarding result
+            if (voice_ui_config->Write<bool>(true, voiceUIUtils::Keys::k_avs_onboarded_)) {
+              // Send database Updated
+              IntentManagerEventExtended intent_ext;
+              intent = IntentManagerEvent::DB_FILE_UPDATED;
+              intent_ext.str_1 = voiceUIUtils::Keys::k_avs_onboarded_;
+              client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent, intent_ext);
+            } else {
+              //TODO:
+              ConsolePrinter::prettyPrint("Fatal Error, Unable to write to DB, Inconsistent");
+            }
+          } else {
+            //TODO:
+            ConsolePrinter::prettyPrint("Fatal Error, Unable to access Database");
+          }
+
+        } break;
+        case AuthObserverInterface::State::EXPIRED: {
           ConsolePrinter::prettyPrint("AUTHORIZATION EXPIRED");
-          break;
-        case AuthObserverInterface::State::UNRECOVERABLE_ERROR:
+
+          IntentManagerEvent intent_iot;
+          intent_iot = IntentManagerEvent::ONBOARDING_ERROR;
+          IntentManagerEventExtended intent_iot_ext;
+          intent_iot_ext.str_1 = "AVS";
+          intent_iot_ext.str_2 = "Authorization Expired";
+          intent_iot_ext.value_uint = 1;
+          client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent_iot, intent_iot_ext);
+        } break;
+        case AuthObserverInterface::State::UNRECOVERABLE_ERROR: {
           std::ostringstream oss;
           oss << "UNRECOVERABLE AUTHORIZATION ERROR: " << newError;
           ConsolePrinter::prettyPrint({oss.str(), ENTER_LIMITED});
-          break;
+
+          IntentManagerEvent intent_iot;
+          intent_iot = IntentManagerEvent::ONBOARDING_ERROR;
+          IntentManagerEventExtended intent_iot_ext;
+          intent_iot_ext.str_1 = "AVS";
+          intent_iot_ext.str_2 = "Unrecoverable Error";
+          intent_iot_ext.value_uint = 1;
+          client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent_iot, intent_iot_ext);
+        } break;
       }
     }
   });

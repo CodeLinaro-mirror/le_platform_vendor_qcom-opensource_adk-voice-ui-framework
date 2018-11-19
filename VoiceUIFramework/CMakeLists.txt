@@ -26,7 +26,6 @@ add_subdirectory("VoiceUIClient")
 add_subdirectory("VoiceUIManager")
 
 
-if(NOT BUILD_HOST_SANITY_TESTS)
 if(BUILD_MODULAR_CLIENT)
 add_subdirectory("QTIASRIntegration")
 add_subdirectory("QTIDummyTTS")
@@ -34,4 +33,3 @@ endif(BUILD_MODULAR_CLIENT)
 if(BUILD_AVS)
 add_subdirectory("AVSClientIntegration")
 endif(BUILD_AVS)
-endif(BUILD_HOST_SANITY_TESTS)

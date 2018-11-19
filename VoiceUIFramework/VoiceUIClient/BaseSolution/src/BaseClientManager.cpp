@@ -44,7 +44,6 @@ BaseClientManager::BaseClientManager(
     std::shared_ptr<voiceUIFramework::voiceUIClient::ClientObserver> client_observer)
     : wake_word_embedded_{wake_word_embedded}, client_observer_{client_observer}, client_id_{client_id}, active_{false}, mute_{false} {
   syslog(LOG_INFO, "BaseClientManager Constructor called for %s", ClientIDToString(client_id).c_str());
-
 }
 
 BaseClientManager::~BaseClientManager() {
@@ -61,14 +60,21 @@ bool BaseClientManager::SetActive(bool state) {
   std::lock_guard<std::mutex> lock(mu);
   int result = 0;
 
+  if (active_ == state) {
+    syslog(LOG_DEBUG, "BaseClientManager::Prev state %d, New state %d, Nothing to be done", active_, state);
+    return true;
+  }
+
   if (!HasWakeWordEngine() && wake_word_) {
     if (state) {
       if (wake_word_) {
         result = wake_word_->StartRecognition();
+        //AddObserver Instead?
       }
     } else {
       if (wake_word_) {
         result = wake_word_->StopRecognition();
+        //RemoveObserver Instead?
       }
     }
 

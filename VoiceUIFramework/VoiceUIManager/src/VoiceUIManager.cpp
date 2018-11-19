@@ -135,6 +135,36 @@ void VoiceUIManager::MuteStatus(VoiceUIClientID client_id, bool state) {
 
 void VoiceUIManager::ActiveStatus(VoiceUIClientID client_id, bool state) {
   std::lock_guard<std::mutex> lock(mu);
+
+  auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
+  if (voice_ui_config) {
+    // update active state to the database
+    switch (client_id) {
+      case VoiceUIClientID::AVS_SOLUTION: {
+        if (voice_ui_config->Write<bool>(state, voiceUIUtils::Keys::k_avs_status_)) {
+          // Send database Updated
+          IntentManagerEvent intent;
+          IntentManagerEventExtended intent_ext;
+          intent = IntentManagerEvent::DB_FILE_UPDATED;
+          intent_ext.str_1 = voiceUIUtils::Keys::k_avs_status_;
+          voice_ui_intent_manager_->SendIntent(intent, intent_ext);
+        }
+      } break;
+      case VoiceUIClientID::MODULAR_SOLUTION_QC: {
+        if (voice_ui_config->Write<bool>(state, voiceUIUtils::Keys::k_modular_status_)) {
+          // Send database Updated
+          IntentManagerEvent intent;
+          IntentManagerEventExtended intent_ext;
+          intent = IntentManagerEvent::DB_FILE_UPDATED;
+          intent_ext.str_1 = voiceUIUtils::Keys::k_modular_status_;
+          voice_ui_intent_manager_->SendIntent(intent, intent_ext);
+        }
+      } break;
+      default:
+        syslog(LOG_INFO, "VoiceUIManager::ActiveStatus  - Client: %s Unsupported", ClientIDToString(client_id).c_str());
+        break;
+    }
+  }
   for (auto observer : notification_observer_list_) {
     std::string active_notification_ = " ActiveStatus";
     observer->NotificationReceived(client_id, active_notification_);
@@ -211,6 +241,22 @@ void VoiceUIManager::IntentReceived(IntentManagerEvent &intent) {
 void VoiceUIManager::IntentReceived(IntentManagerEvent &intent, IntentManagerEventExtended &intent_ext) {
   syslog(LOG_INFO, "VoiceUIManager::IntentReceivedExtended - Intent: %s", IntentManagerEventToString(intent).c_str());
 
+  //check for VoiceUI manager specific Intents
+  if (intent == IntentManagerEvent::VOICEUI_STATUS) {
+    syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - VOICEUI_STATUS");
+    auto clientid = StringToClientID(intent_ext.str_1);
+    auto enable = intent_ext.bool_state;
+    auto client = client_map_.find(ClientIDToIndex(clientid));
+    if (client != client_map_.end()) {
+      if (nullptr != client->second) {
+        syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - client %s Enable %d", ClientIDToString(clientid), enable);
+        client->second->SetActive(enable);
+      }
+    } else {
+      syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - Client Not Found");
+    }
+    return;
+  }
   syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - Sending intent for ALL Clients");
 
   // Get an iterator pointing to beginning of map

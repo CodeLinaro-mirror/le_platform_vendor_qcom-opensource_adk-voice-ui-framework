@@ -408,7 +408,7 @@ TEST_F(VoiceUIClientTest, TestClientManagerSendIntentExtended) {
 
   IntentManagerEvent intent = IntentManagerEvent::SET_VOLUME_ABSOLUTE;
   IntentManagerEventExtended intent_ext;
-  intent_ext.value = 55;
+  intent_ext.value_uint = 55;
 
   ASSERT_EQ(true, full_client_manager->SendIntent(intent, intent_ext));
 
@@ -422,7 +422,7 @@ TEST_F(VoiceUIClientTest, TestClientManagerSendIntentExtended) {
   ASSERT_EQ(true, modular_client_manager->Initialize());
 
   intent = IntentManagerEvent::SET_VOLUME_ABSOLUTE;
-  intent_ext.value = 55;
+  intent_ext.value_uint = 55;
 
   ASSERT_EQ(true, modular_client_manager->SendIntent(intent, intent_ext));
 
@@ -431,7 +431,6 @@ TEST_F(VoiceUIClientTest, TestClientManagerSendIntentExtended) {
 }
 
 //Only execute it on TARGET - dependencies to QC Local ASR+NLU
-#ifndef HOST_SANITY_TESTS_ENABLED
 TEST_F(VoiceUIClientTest, TestASRUseCaseFlow) {
   syslog(LOG_DEBUG, "***** VoiceUIClientTest::TestASRUseCaseFlow - START");
 
@@ -583,19 +582,19 @@ TEST_F(VoiceUIClientTest, TestQCASRVolumeUseCases) {
   client_manager->ASRCompleteResults("{\"intent\":\"VolumeIntent\",\"slots\":[{\"name\":\"Volume\",\"value\":\"8\"},{\"name\":\"VolumeState\",\"value\":\"absolute\"}]}");
   ASSERT_EQ(ModularSolutionIntentID::VOLUME, client_manager->GetPreviousIntentProcessed());
   ASSERT_EQ(IntentManagerEvent::SET_VOLUME_ABSOLUTE, client_observer_mock_->GetLastIntentSent());
-  ASSERT_EQ(0.8, client_observer_mock_->GetLastEventExtended().volume);
+  ASSERT_EQ(0.8, client_observer_mock_->GetLastEventExtended().value_double_1);
 
   //VOLUME Mute
   client_manager->ASRCompleteResults("{\"intent\":\"VolumeIntent\",\"slots\":[{\"name\":\"Volume\",\"value\":\"null\"},{\"name\":\"VolumeState\",\"value\":\"mute\"}]}");
   ASSERT_EQ(ModularSolutionIntentID::VOLUME, client_manager->GetPreviousIntentProcessed());
   ASSERT_EQ(IntentManagerEvent::SET_MUTE_STATE, client_observer_mock_->GetLastIntentSent());
-  ASSERT_EQ(true, client_observer_mock_->GetLastEventExtended().mute_state);
+  ASSERT_EQ(true, client_observer_mock_->GetLastEventExtended().bool_state);
 
   //VOLUME Unmute
   client_manager->ASRCompleteResults("{\"intent\":\"VolumeIntent\",\"slots\":[{\"name\":\"Volume\",\"value\":\"null\"},{\"name\":\"VolumeState\",\"value\":\"unmute\"}]}");
   ASSERT_EQ(ModularSolutionIntentID::VOLUME, client_manager->GetPreviousIntentProcessed());
   ASSERT_EQ(IntentManagerEvent::SET_MUTE_STATE, client_observer_mock_->GetLastIntentSent());
-  ASSERT_EQ(false, client_observer_mock_->GetLastEventExtended().mute_state);
+  ASSERT_EQ(false, client_observer_mock_->GetLastEventExtended().bool_state);
 
   //shutdown Client to join client Thread to main Thread
   client_manager->Shutdown();
@@ -717,7 +716,7 @@ TEST_F(VoiceUIClientTest, TestQCASRThermostatUseCases) {
   ASSERT_EQ(ModularSolutionIntentID::THERMOSTAT, client_manager->GetPreviousIntentProcessed());
 
   ASSERT_EQ(IntentManagerEvent::SET_THERMOSTAT_STATE_ABSOLUTE, client_observer_mock_->GetLastIntentSent());
-  ASSERT_EQ(30, client_observer_mock_->GetLastEventExtended().value);
+  ASSERT_EQ(30, client_observer_mock_->GetLastEventExtended().value_uint);
 
   //Thermostat Decrease Temperature
   client_manager->ASRCompleteResults("{\"intent\":\"TemperatureIntent\",\"slots\":[{\"name\":\"Difference\",\"value\":\"decrease\"},{\"name\":\"Temperature\",\"value\":\"null\"}]}");
@@ -773,7 +772,7 @@ TEST_F(VoiceUIClientTest, TestQCASRMusicUseCases) {
   client_manager->ASRCompleteResults("{\"intent\":\"MusicIntent\",\"slots\":[{\"name\":\"Action\",\"value\":\"play\"},{\"name\":\"MusicRoom\",\"value\":\"living_room\"}]}");
   ASSERT_EQ(ModularSolutionIntentID::MUSIC, client_manager->GetPreviousIntentProcessed());
   ASSERT_EQ(IntentManagerEvent::START_PLAYBACK, client_observer_mock_->GetLastIntentSent());
-  ASSERT_EQ("living_room", client_observer_mock_->GetLastEventExtended().source);
+  ASSERT_EQ("living_room", client_observer_mock_->GetLastEventExtended().str_1);
 
   //Set up party mode
   client_manager->ASRCompleteResults("{\"intent\":\"MusicIntent\",\"slots\":[{\"name\":\"Action\",\"value\":\"party\"},{\"name\":\"MusicRoom\",\"value\":\"default\"}]}");
@@ -803,19 +802,19 @@ TEST_F(VoiceUIClientTest, TestQCASRTelephoneUseCases) {
   client_manager->ASRCompleteResults("{\"intent\":\"PhoneIntent\",\"slots\":[{\"name\":\"PhoneAction\",\"value\":\"accept\"}]}");
   ASSERT_EQ(ModularSolutionIntentID::TELEPHONE, client_manager->GetPreviousIntentProcessed());
   ASSERT_EQ(IntentManagerEvent::HANDLE_CALL, client_observer_mock_->GetLastIntentSent());
-  ASSERT_EQ("accept", client_observer_mock_->GetLastEventExtended().source);
+  ASSERT_EQ("accept", client_observer_mock_->GetLastEventExtended().str_1);
 
   //Reject Call
   client_manager->ASRCompleteResults("{\"intent\":\"PhoneIntent\",\"slots\":[{\"name\":\"PhoneAction\",\"value\":\"reject\"}]}");
   ASSERT_EQ(ModularSolutionIntentID::TELEPHONE, client_manager->GetPreviousIntentProcessed());
   ASSERT_EQ(IntentManagerEvent::HANDLE_CALL, client_observer_mock_->GetLastIntentSent());
-  ASSERT_EQ("reject", client_observer_mock_->GetLastEventExtended().source);
+  ASSERT_EQ("reject", client_observer_mock_->GetLastEventExtended().str_1);
 
   //Hang Up Call
   client_manager->ASRCompleteResults("{\"intent\":\"PhoneIntent\",\"slots\":[{\"name\":\"PhoneAction\",\"value\":\"hang_up\"}]}");
   ASSERT_EQ(ModularSolutionIntentID::TELEPHONE, client_manager->GetPreviousIntentProcessed());
   ASSERT_EQ(IntentManagerEvent::HANDLE_CALL, client_observer_mock_->GetLastIntentSent());
-  ASSERT_EQ("hang_up", client_observer_mock_->GetLastEventExtended().source);
+  ASSERT_EQ("hang_up", client_observer_mock_->GetLastEventExtended().str_1);
 
   //shutdown Client to join client Thread to main Thread
   client_manager->Shutdown();
@@ -879,49 +878,49 @@ TEST_F(VoiceUIClientTest, TestQCASRConnectionUseCases) {
   client_manager->ASRCompleteResults("{\"intent\":\"ConnectionIntent\",\"slots\":[{\"name\":\"ConnectionTarget\",\"value\":\"hdmi\"}]}");
   ASSERT_EQ(ModularSolutionIntentID::CONNECTION, client_manager->GetPreviousIntentProcessed());
   ASSERT_EQ(IntentManagerEvent::SELECT_SOURCE, client_observer_mock_->GetLastIntentSent());
-  ASSERT_EQ("hdmi", client_observer_mock_->GetLastEventExtended().source);
+  ASSERT_EQ("hdmi", client_observer_mock_->GetLastEventExtended().str_1);
 
   //TV Input
   client_manager->ASRCompleteResults("{\"intent\":\"ConnectionIntent\",\"slots\":[{\"name\":\"ConnectionTarget\",\"value\":\"tv\"}]}");
   ASSERT_EQ(ModularSolutionIntentID::CONNECTION, client_manager->GetPreviousIntentProcessed());
   ASSERT_EQ(IntentManagerEvent::SELECT_SOURCE, client_observer_mock_->GetLastIntentSent());
-  ASSERT_EQ("tv", client_observer_mock_->GetLastEventExtended().source);
+  ASSERT_EQ("tv", client_observer_mock_->GetLastEventExtended().str_1);
 
   //Optical Input
   client_manager->ASRCompleteResults("{\"intent\":\"ConnectionIntent\",\"slots\":[{\"name\":\"ConnectionTarget\",\"value\":\"optical\"}]}");
   ASSERT_EQ(ModularSolutionIntentID::CONNECTION, client_manager->GetPreviousIntentProcessed());
   ASSERT_EQ(IntentManagerEvent::SELECT_SOURCE, client_observer_mock_->GetLastIntentSent());
-  ASSERT_EQ("optical", client_observer_mock_->GetLastEventExtended().source);
+  ASSERT_EQ("optical", client_observer_mock_->GetLastEventExtended().str_1);
 
   //Digital Input
   client_manager->ASRCompleteResults("{\"intent\":\"ConnectionIntent\",\"slots\":[{\"name\":\"ConnectionTarget\",\"value\":\"digital\"}]}");
   ASSERT_EQ(ModularSolutionIntentID::CONNECTION, client_manager->GetPreviousIntentProcessed());
   ASSERT_EQ(IntentManagerEvent::SELECT_SOURCE, client_observer_mock_->GetLastIntentSent());
-  ASSERT_EQ("digital", client_observer_mock_->GetLastEventExtended().source);
+  ASSERT_EQ("digital", client_observer_mock_->GetLastEventExtended().str_1);
 
   //Analog Input
   client_manager->ASRCompleteResults("{\"intent\":\"ConnectionIntent\",\"slots\":[{\"name\":\"ConnectionTarget\",\"value\":\"analog\"}]}");
   ASSERT_EQ(ModularSolutionIntentID::CONNECTION, client_manager->GetPreviousIntentProcessed());
   ASSERT_EQ(IntentManagerEvent::SELECT_SOURCE, client_observer_mock_->GetLastIntentSent());
-  ASSERT_EQ("analog", client_observer_mock_->GetLastEventExtended().source);
+  ASSERT_EQ("analog", client_observer_mock_->GetLastEventExtended().str_1);
 
   //USB Input
   client_manager->ASRCompleteResults("{\"intent\":\"ConnectionIntent\",\"slots\":[{\"name\":\"ConnectionTarget\",\"value\":\"usb\"}]}");
   ASSERT_EQ(ModularSolutionIntentID::CONNECTION, client_manager->GetPreviousIntentProcessed());
   ASSERT_EQ(IntentManagerEvent::SELECT_SOURCE, client_observer_mock_->GetLastIntentSent());
-  ASSERT_EQ("usb", client_observer_mock_->GetLastEventExtended().source);
+  ASSERT_EQ("usb", client_observer_mock_->GetLastEventExtended().str_1);
 
   //Bluetooth Input
   client_manager->ASRCompleteResults("{\"intent\":\"ConnectionIntent\",\"slots\":[{\"name\":\"ConnectionTarget\",\"value\":\"bluetooth\"}]}");
   ASSERT_EQ(ModularSolutionIntentID::CONNECTION, client_manager->GetPreviousIntentProcessed());
   ASSERT_EQ(IntentManagerEvent::SELECT_SOURCE, client_observer_mock_->GetLastIntentSent());
-  ASSERT_EQ("bluetooth", client_observer_mock_->GetLastEventExtended().source);
+  ASSERT_EQ("bluetooth", client_observer_mock_->GetLastEventExtended().str_1);
 
   //WiFi Input
   client_manager->ASRCompleteResults("{\"intent\":\"ConnectionIntent\",\"slots\":[{\"name\":\"ConnectionTarget\",\"value\":\"wifi\"}]}");
   ASSERT_EQ(ModularSolutionIntentID::CONNECTION, client_manager->GetPreviousIntentProcessed());
   ASSERT_EQ(IntentManagerEvent::SELECT_SOURCE, client_observer_mock_->GetLastIntentSent());
-  ASSERT_EQ("wifi", client_observer_mock_->GetLastEventExtended().source);
+  ASSERT_EQ("wifi", client_observer_mock_->GetLastEventExtended().str_1);
 
   //shutdown Client to join client Thread to main Thread
   client_manager->Shutdown();
@@ -929,8 +928,6 @@ TEST_F(VoiceUIClientTest, TestQCASRConnectionUseCases) {
 
 //client_manager->ASRCompleteResults("{\"intent\":\"ConnectionIntent\",\"slots\":[{\"name\":\"ConnectionTarget\",\"value\":\"optical\"}]}");
 //ASSERT_EQ(ModularSolutionIntentID::CONNECTION,client_manager->GetPreviousIntentProcessed());
-
-#endif
 
 }  // namespace
    // namespace

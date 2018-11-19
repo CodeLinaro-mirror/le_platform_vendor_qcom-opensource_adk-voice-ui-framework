@@ -467,6 +467,7 @@ void ModularClientManager::ProcessNLUVolumeIntent(const Json::Value& slots) {
   bool valid_command = true;
   VolumeIntentID volumeState = VolumeIntentID::UNKNOWN;
   int volume_level = 0;
+  TTS_Intents temp_intent = TTS_Intents::UNKNOWN;
 
   for (int i = 0; i < slots.size(); i++) {
     if (!VolumeIntentIDToString(VolumeIntentID::VOLUME).compare(slots[i]["name"].asString())) {
@@ -486,9 +487,9 @@ void ModularClientManager::ProcessNLUVolumeIntent(const Json::Value& slots) {
 
         if (client_observer_) {
           client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION_QC, intent);
-          syslog(LOG_INFO, "VOLUME_INCREASE intent is sent to Dummy TTS for playback");
-          TTS_Intents test_intent = TTS_Intents::VOLUME_INCREASE;
-          tts_client_->Speak(test_intent);
+          syslog(LOG_INFO, "ModularClientManager::ProcessNLUVolumeIntent Volume_Increased sent to TTS for playback");
+          temp_intent = TTS_Intents::Volume_Increased;
+          tts_client_->Speak(temp_intent);
         }
       } else if (!VolumeIntentIDToString(VolumeIntentID::DECREASE).compare(slots[i]["value"].asString())) {
         volumeState = VolumeIntentID::DECREASE;
@@ -497,25 +498,34 @@ void ModularClientManager::ProcessNLUVolumeIntent(const Json::Value& slots) {
 
         if (client_observer_) {
           client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION_QC, intent);
-          syslog(LOG_INFO, "VOLUME_DECREASE intent is sent to Dummy TTS for playback");
-          TTS_Intents test_intent = TTS_Intents::VOLUME_DECREASE;
-          tts_client_->Speak(test_intent);
+          syslog(LOG_INFO, "ModularClientManager::ProcessNLUVolumeIntent Volume_Decreased sent to TTS for playback");
+          temp_intent = TTS_Intents::Volume_Decreased;
+          tts_client_->Speak(temp_intent);
         }
       } else if (!VolumeIntentIDToString(VolumeIntentID::MUTE).compare(slots[i]["value"].asString())) {
         volumeState = VolumeIntentID::MUTE;
         IntentManagerEvent intent = IntentManagerEvent::SET_MUTE_STATE;
         IntentManagerEventExtended intent_ext;
-        intent_ext.mute_state = true;
-        if (client_observer_)
+        intent_ext.bool_state = true;
+        if (client_observer_) {
           client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION_QC, intent, intent_ext);
+          syslog(LOG_INFO, "ModularClientManager::ProcessNLUVolumeIntent Device_muted sent to TTS for playback");
+          temp_intent = TTS_Intents::Device_muted;
+          tts_client_->Speak(temp_intent);
+        }
+
       } else if (!VolumeIntentIDToString(VolumeIntentID::UNMUTE).compare(slots[i]["value"].asString())) {
         volumeState = VolumeIntentID::UNMUTE;
 
         IntentManagerEvent intent = IntentManagerEvent::SET_MUTE_STATE;
         IntentManagerEventExtended intent_ext;
-        intent_ext.mute_state = false;
-        if (client_observer_)
+        intent_ext.bool_state = false;
+        if (client_observer_) {
           client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION_QC, intent, intent_ext);
+          syslog(LOG_INFO, "ModularClientManager::ProcessNLUVolumeIntent Device_unmuted sent to TTS for playback");
+          temp_intent = TTS_Intents::Device_unmuted;
+          tts_client_->Speak(temp_intent);
+        }
       }
     } else {
       valid_command = false;
@@ -529,12 +539,15 @@ void ModularClientManager::ProcessNLUVolumeIntent(const Json::Value& slots) {
         if (volume_level > 0 && volume_level <= 10) {
           IntentManagerEvent intent = IntentManagerEvent::SET_VOLUME_ABSOLUTE;
           IntentManagerEventExtended intent_ext;
-          intent_ext.volume = (double)volume_level / 10.0;
+          intent_ext.value_double_1 = (double)volume_level / 10.0;
 
-          syslog(LOG_INFO, "ModularClientManager::ProcessNLUVolumeIntent - New volume level (double) = %f", intent_ext.volume);
+          syslog(LOG_INFO, "ModularClientManager::ProcessNLUVolumeIntent - New volume level (double) = %f", intent_ext.value_double_1);
 
-          if (client_observer_)
+          if (client_observer_) {
             client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION_QC, intent, intent_ext);
+            temp_intent = TTS_Intents::Volume_changed;
+            tts_client_->Speak(temp_intent);
+          }
         }
       }
     }
@@ -566,20 +579,45 @@ void ModularClientManager::ProcessNLULightIntent(const Json::Value& slots) {
     intent_ext.ts.target = room;
     intent_ext.ts.state = state;
 
+    TTS_Intents temp_intent = TTS_Intents::UNKNOWN;
+
     if (client_observer_) {
       client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION_QC, intent, intent_ext);
 
       if (room == "kitchen") {
-        TTS_Intents test_intent = TTS_Intents::UNKNOWN;
-
-        if (state == "on")
-          test_intent = TTS_Intents::KITCHEN_LIGHTS_ON;
-        else
-          test_intent = TTS_Intents::KITCHEN_LIGHTS_OFF;
-
-        syslog(LOG_INFO, "KITCHEN_LIGHTS ON/OFF intent is sent to Dummy TTS for playback");
-        tts_client_->Speak(test_intent);
+        if (state == "on") {
+          temp_intent = TTS_Intents::Kitchen_Lights_ON;
+          syslog(LOG_INFO, "ModularClientManager::ProcessNLULightIntent - Kitchen_Lights_ON sent to TTS for playback");
+        } else {
+          temp_intent = TTS_Intents::Kitchen_lights_OFF;
+          syslog(LOG_INFO, "ModularClientManager::ProcessNLULightIntent - Kitchen_lights_OFF sent to TTS for playback");
+        }
+      } else if (room == "bedroom") {
+        if (state == "on") {
+          temp_intent = TTS_Intents::Bedroom_Lights_ON;
+          syslog(LOG_INFO, "ModularClientManager::ProcessNLULightIntent - Bedroom_Lights_ON sent to TTS for playback");
+        } else {
+          temp_intent = TTS_Intents::Bedroom_Lights_OFF;
+          syslog(LOG_INFO, "ModularClientManager::ProcessNLULightIntent - Bedroom_Lights_OFF sent to TTS for playback");
+        }
+      } else if (room == "living_room") {
+        if (state == "on") {
+          temp_intent = TTS_Intents::Living_Room_Lights_ON;
+          syslog(LOG_INFO, "ModularClientManager::ProcessNLULightIntent - Living_Room_Lights_ON sent to TTS for playback");
+        } else {
+          temp_intent = TTS_Intents::Living_Room_Lights_OFF;
+          syslog(LOG_INFO, "ModularClientManager::ProcessNLULightIntent - Living_Room_Lights_OFF sent to TTS for playback");
+        }
+      } else if (room == "all") {
+        if (state == "on") {
+          temp_intent = TTS_Intents::Lights_ON;
+          syslog(LOG_INFO, "ModularClientManager::ProcessNLULightIntent - Lights_ON sent to TTS for playback");
+        } else {
+          temp_intent = TTS_Intents::Lights_OFF;
+          syslog(LOG_INFO, "ModularClientManager::ProcessNLULightIntent - Lights_OFF sent to TTS for playback");
+        }
       }
+      tts_client_->Speak(temp_intent);
     }
   }
 }
@@ -608,9 +646,22 @@ void ModularClientManager::ProcessNLUControlIntent(const Json::Value& slots) {
     IntentManagerEventExtended intent_ext;
     intent_ext.ts.target = target;
     intent_ext.ts.state = state;
+    TTS_Intents temp_intent = TTS_Intents::UNKNOWN;
 
-    if (client_observer_)
+    if (client_observer_) {
       client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION_QC, intent, intent_ext);
+
+      if (target == "thermostat") {
+        if (state == "on") {
+          temp_intent = TTS_Intents::Thermostat_ON;
+          syslog(LOG_INFO, "ModularClientManager::ProcessNLUControlIntent - Thermostat_ON sent to TTS for playback");
+        } else {
+          temp_intent = TTS_Intents::Thermostat_OFF;
+          syslog(LOG_INFO, "ModularClientManager::ProcessNLUControlIntent - Thermostat_OFF sent to TTS for playback");
+        }
+      }
+      tts_client_->Speak(temp_intent);
+    }
   }
 }
 
@@ -646,31 +697,49 @@ void ModularClientManager::ProcessNLUThermostatIntent(const Json::Value& slots) 
   IntentManagerEvent intent = IntentManagerEvent::UNKNOWN_INTENT;
   IntentManagerEventExtended intent_ext;
 
+  TTS_Intents temp_intent = TTS_Intents::UNKNOWN;
+
   if (valid_command) {
     switch (difference) {
       case ThermostatIntentID::ABSOLUTE:
         syslog(LOG_INFO, "ModularClientManager::ProcessNLThermostatIntent - Set Temperature %d", temperature);
         intent = IntentManagerEvent::SET_THERMOSTAT_STATE_ABSOLUTE;
-        intent_ext.value = temperature;
+        intent_ext.value_uint = temperature;
 
-        if (client_observer_)
+        if (client_observer_) {
           client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION_QC, intent, intent_ext);
+          temp_intent = TTS_Intents::Thermostat_temp_changed;
+          syslog(LOG_INFO, "ModularClientManager::ProcessNLThermostatIntent - Thermostat_temp_changed sent to TTS for playback");
+          tts_client_->Speak(temp_intent);
+        }
+
         break;
 
       case ThermostatIntentID::INCREASE:
         syslog(LOG_INFO, "ModularClientManager::ProcessNLThermostatIntent - INCREASE temperature in 10 degrees ");
         intent = IntentManagerEvent::INCREASE_THERMOSTAT_TEMPERATURE;
 
-        if (client_observer_)
+        if (client_observer_) {
           client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION_QC, intent);
+          // Todo: use TEMPERATURE_INCREASE .wav file WHEN IT IS available
+          temp_intent = TTS_Intents::Thermostat_temp_changed;
+          syslog(LOG_INFO, "ModularClientManager::ProcessNLThermostatIntent - Thermostat_temp_changed sent to TTS for playback");
+          tts_client_->Speak(temp_intent);
+        }
+
         break;
 
       case ThermostatIntentID::DECREASE:
         syslog(LOG_INFO, "ModularClientManager::ProcessNLThermostatIntent - DECREASE temperature in 10 degrees ");
         intent = IntentManagerEvent::DECREASE_THERMOSTAT_TEMPERATURE;
 
-        if (client_observer_)
+        if (client_observer_) {
           client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION_QC, intent);
+          // Todo: use TEMPERATURE_dECREASE .wav file WHEN IT IS available
+          temp_intent = TTS_Intents::Thermostat_temp_changed;
+          syslog(LOG_INFO, "ModularClientManager::ProcessNLThermostatIntent - Thermostat_temp_changed sent to TTS for playback");
+          tts_client_->Speak(temp_intent);
+        }
         break;
     }
   }
@@ -715,7 +784,7 @@ void ModularClientManager::ProcessNLUMusicIntent(const Json::Value& slots) {
     } else {
       //Send Music intent to IntentManager
       IntentManagerEventExtended intent_ext;
-      intent_ext.source = group_target;
+      intent_ext.str_1 = group_target;
 
       if (client_observer_)
         client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION_QC, intent, intent_ext);
@@ -743,10 +812,25 @@ void ModularClientManager::ProcessNLUTelephoneIntent(const Json::Value& slots) {
     //Send Telephone status to IntentManager
     IntentManagerEvent intent = IntentManagerEvent::HANDLE_CALL;
     IntentManagerEventExtended intent_ext;
-    intent_ext.source = command;
+    intent_ext.str_1 = command;
 
-    if (client_observer_)
+    TTS_Intents temp_intent = TTS_Intents::UNKNOWN;
+
+    if (client_observer_) {
       client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION_QC, intent, intent_ext);
+
+      if (command == "accept") {
+        temp_intent = TTS_Intents::Incoming_call_accepted;
+        syslog(LOG_INFO, "ModularClientManager::ProcessNLUTelephoneIntent - Incoming_call_accepted sent to TTS for playback");
+      } else if (command == "reject") {
+        temp_intent = TTS_Intents::Incoming_call_Rejected;
+        syslog(LOG_INFO, "ModularClientManager::ProcessNLUTelephoneIntent - Incoming_call_Rejected sent to TTS for playback");
+      } else if (command == "hang_up") {
+        temp_intent = TTS_Intents::Call_Ended;
+        syslog(LOG_INFO, "ModularClientManager::ProcessNLUTelephoneIntent - Call_Ended sent to TTS for playback");
+      }
+      tts_client_->Speak(temp_intent);
+    }
   }
 }
 
@@ -774,9 +858,30 @@ void ModularClientManager::ProcessNLUSecutiryIntent(const Json::Value& slots) {
     IntentManagerEventExtended intent_ext;
     intent_ext.ts.target = target;
     intent_ext.ts.state = state;
+    TTS_Intents temp_intent = TTS_Intents::UNKNOWN;
 
-    if (client_observer_)
+    if (client_observer_) {
       client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION_QC, intent, intent_ext);
+
+      if (target == "front") {
+        if (state == "open") {
+          temp_intent = TTS_Intents::Front_Door_Opened;
+          syslog(LOG_INFO, "ModularClientManager::ProcessNLUSecutiryIntent - Front_Door_Opened sent to TTS for playback");
+        } else {
+          temp_intent = TTS_Intents::Front_Door_Closed;
+          syslog(LOG_INFO, "ModularClientManager::ProcessNLUSecutiryIntent - Front_Door_Closed sent to TTS for playback");
+        }
+      } else if (target == "garage") {
+        if (state == "open") {
+          temp_intent = TTS_Intents::Garage_Door_Opened;
+          syslog(LOG_INFO, "ModularClientManager::ProcessNLUSecutiryIntent - Garage_Door_Opened sent to TTS for playback");
+        } else {
+          temp_intent = TTS_Intents::Garage_Door_Closed;
+          syslog(LOG_INFO, "ModularClientManager::ProcessNLUSecutiryIntent - Garage_Door_Closed sent to TTS for playback");
+        }
+      }
+      tts_client_->Speak(temp_intent);
+    }
   }
 }
 
@@ -800,10 +905,14 @@ void ModularClientManager::ProcessNLUConnectionIntent(const Json::Value& slots) 
     //Send Connection status to IntentManager
     IntentManagerEvent intent = IntentManagerEvent::SELECT_SOURCE;
     IntentManagerEventExtended intent_ext;
-    intent_ext.source = target;
+    intent_ext.str_1 = target;
 
-    if (client_observer_)
+    TTS_Intents temp_intent = TTS_Intents::UNKNOWN;
+
+    if (client_observer_) {
       client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION_QC, intent, intent_ext);
+      // TODO: handle voice promts when the connection related .wav files are available
+    }
   }
 }
 

@@ -38,8 +38,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 namespace voiceUIFramework {
 namespace voiceUIIntentManager {
 
-VoiceUIIntentManagerIPC::VoiceUIIntentManagerIPC()
-    : ipc_sender_(nullptr), ipc_receiver_(nullptr) {
+VoiceUIIntentManagerIPC::VoiceUIIntentManagerIPC() {
   syslog(LOG_INFO, "VoiceUIIntentManagerIPC::VoiceUIIntentManagerIPC - Built!");
 }
 
@@ -49,50 +48,32 @@ VoiceUIIntentManagerIPC::~VoiceUIIntentManagerIPC() {
 
 int VoiceUIIntentManagerIPC::SendIntent(IntentManagerEvent intent) {
   syslog(LOG_INFO, "VoiceUIIntentManager::SendIntent - Intent to be Sent: %s ", IntentManagerEventToString(intent).c_str());
-  if (nullptr != ipc_sender_) {
-    ipc_sender_->SendIntent(intent);
-  }
+  voiceui_message_service_.SendIntent(intent);
 
   return 0;
 }
 
 int VoiceUIIntentManagerIPC::SendIntent(IntentManagerEvent intent, IntentManagerEventExtended intent_ext) {
   syslog(LOG_INFO, "VoiceUIIntentManager::SendIntent(Extended) - Intent to be Sent: %s ", IntentManagerEventToString(intent).c_str());
-  if (nullptr != ipc_sender_) {
-    ipc_sender_->SendIntent(intent, intent_ext);
-  }
+  voiceui_message_service_.SendIntent(intent, intent_ext);
 
   return 0;
 }
 
 int VoiceUIIntentManagerIPC::Configure() {
-  // Instantiate a IntentIPCManager. Passing a bus pointer (wrapper to access DBus functionality for internal purposes).
-  ipc_receiver_ = adk::ipc::resolve_service_on_bus<adk::ipc::Service, IPCReceiver>();
-  // Instantiate a IntentManagerService (dbus-cpp service to access D-Bus IPC).
-  ipc_sender_ = adk::ipc::announce_service_on_bus<adk::ipc::Service, IPCSender>();
-  // Launch a ADK connection for this service
-  ipc_sender_->LaunchConnection();
-
-  // Launch a ADK connection for this service
-  //thread_ipc_ = std::thread{[ipc_receiver_]() {
-  thread_ipc_ = std::move(std::thread{[this]() {
-    ipc_receiver_->LaunchConnection();
-  }});
+  if (!voiceui_message_service_.Start()) {
+    // Return 1 on failure ?
+    return 1;
+  }
   return 0;
 }
 
 void VoiceUIIntentManagerIPC::Shutdown() {
   syslog(LOG_INFO, "VoiceUIIntentManagerIPC::Shutdown() - Join ADK Connection Thread");
-
-  if (thread_ipc_.joinable()) {
-    thread_ipc_.join();
-  }
 }
 
 void VoiceUIIntentManagerIPC::AddObserver(std::shared_ptr<IntentObserver> intent_observer) {
-  if (ipc_receiver_ != nullptr) {
-    ipc_receiver_->AddObserver(intent_observer);
-  }
+  voiceui_message_service_.AddObserver(intent_observer);
 }
 
 }  // namespace voiceUIIntentManager

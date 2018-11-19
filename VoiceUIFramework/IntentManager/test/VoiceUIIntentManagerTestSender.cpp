@@ -180,7 +180,7 @@ TEST_F(VoiceUIIntentManagerTest, MethodTestSend) {
   //Test Sending of Absolute Volume Intent
   intent = IntentManagerEvent::SET_VOLUME_ABSOLUTE;
   IntentManagerEventExtended intent_ext;
-  intent_ext.volume = .45;
+  intent_ext.value_double_1 = .45;
 
   intent_mgr_->SendIntent(intent, intent_ext);
 
@@ -214,7 +214,7 @@ TEST_F(VoiceUIIntentManagerTest, MethodTestSend) {
 
   //Relative Volume Increase with Step Specified by client
   intent = IntentManagerEvent::INCREASE_VOLUME;
-  intent_ext.step = 0.2;
+  intent_ext.value_double_1 = 0.2;
 
   intent_mgr_->SendIntent(intent, intent_ext);
 
@@ -290,7 +290,7 @@ TEST_F(VoiceUIIntentManagerTest, MethodTestSend) {
   //Test Sending of Thermostat Intent - set temperature
 
   intent = IntentManagerEvent::SET_THERMOSTAT_STATE_ABSOLUTE;
-  intent_ext.value = 35;
+  intent_ext.value_uint = 35;
 
   intent_mgr_->SendIntent(intent, intent_ext);
 
@@ -310,7 +310,7 @@ TEST_F(VoiceUIIntentManagerTest, MethodTestSend) {
   //Test Sending of Thermostat Intent - increase temparature
 
   intent = IntentManagerEvent::INCREASE_THERMOSTAT_TEMPERATURE;
-  intent_ext.value = 5;
+  intent_ext.value_uint = 5;
 
   intent_mgr_->SendIntent(intent, intent_ext);
 
@@ -330,7 +330,7 @@ TEST_F(VoiceUIIntentManagerTest, MethodTestSend) {
   //Test Sending of Thermostat Intent - increase temparature
 
   intent = IntentManagerEvent::DECREASE_THERMOSTAT_TEMPERATURE;
-  intent_ext.value = 5;
+  intent_ext.value_uint = 5;
 
   intent_mgr_->SendIntent(intent, intent_ext);
 
@@ -379,7 +379,7 @@ TEST_F(VoiceUIIntentManagerTest, MethodTestSend) {
 
   // Test Toggle Set Mute State
   intent = IntentManagerEvent::SET_MUTE_STATE;
-  intent_ext.mute_state = true;
+  intent_ext.bool_state = true;
   intent_mgr_->SendIntent(intent, intent_ext);
   mockReceiver->GtestMockReceiverWaitForDbus();
   ASSERT_STREQ(NAMESPACE_AUDIO_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
@@ -388,7 +388,7 @@ TEST_F(VoiceUIIntentManagerTest, MethodTestSend) {
   ASSERT_NE(name_value_map.find(VARIANT_NAME_MUTE), name_value_map.end());
   ASSERT_EQ(true, name_value_map.at(VARIANT_NAME_MUTE).as<bool>());
 
-  intent_ext.mute_state = false;
+  intent_ext.bool_state = false;
   intent_mgr_->SendIntent(intent, intent_ext);
   mockReceiver->GtestMockReceiverWaitForDbus();
   ASSERT_STREQ(NAMESPACE_AUDIO_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
@@ -398,7 +398,7 @@ TEST_F(VoiceUIIntentManagerTest, MethodTestSend) {
   ASSERT_EQ(false, name_value_map.at(VARIANT_NAME_MUTE).as<bool>());
 
   intent = IntentManagerEvent::START_PLAYBACK;
-  intent_ext.source = "living_room";
+  intent_ext.str_1 = "living_room";
   intent_mgr_->SendIntent(intent, intent_ext);
   mockReceiver->GtestMockReceiverWaitForDbus();
   ASSERT_STREQ(NAMESPACE_AUDIO_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
@@ -438,7 +438,7 @@ TEST_F(VoiceUIIntentManagerTest, MethodTestSend) {
   ASSERT_STREQ(SIGNAL_AUDIO_TRACK_PLAY_PAUSE_TOGGLE, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
 
   intent = IntentManagerEvent::SELECT_SOURCE;
-  intent_ext.source = "hdmi";
+  intent_ext.str_1 = "hdmi";
   intent_mgr_->SendIntent(intent, intent_ext);
   mockReceiver->GtestMockReceiverWaitForDbus();
   ASSERT_STREQ(NAMESPACE_AUDIO_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
@@ -448,7 +448,7 @@ TEST_F(VoiceUIIntentManagerTest, MethodTestSend) {
   ASSERT_STREQ("hdmi", name_value_map.at(VARIANT_NAME_SOURCE_NAME).as<std::string>().c_str());
 
   intent = IntentManagerEvent::SELECT_SOURCE;
-  intent_ext.source = "tv";
+  intent_ext.str_1 = "tv";
   intent_mgr_->SendIntent(intent, intent_ext);
   mockReceiver->GtestMockReceiverWaitForDbus();
   ASSERT_STREQ(NAMESPACE_AUDIO_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());

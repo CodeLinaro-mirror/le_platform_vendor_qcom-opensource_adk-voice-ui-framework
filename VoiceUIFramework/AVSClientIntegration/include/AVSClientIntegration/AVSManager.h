@@ -51,12 +51,12 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <unistd.h>
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <sstream>
 #include <vector>
-#include <cmath>
 
 #include <AVSCommon/AVS/Initialization/AlexaClientSDKInit.h>
 #include <AVSCommon/Utils/Configuration/ConfigurationNode.h>
@@ -184,6 +184,8 @@ class AVSManager : public FullClientManager {
   //Receive Intents from Voice UI IntentManager
   virtual void IntentReceived(IntentManagerEvent intent);
   virtual void IntentReceived(IntentManagerEvent intent, IntentManagerEventExtended intent_ext);
+  // Receive messages from main application
+  virtual void AppMessageReceived(AppMessage app_message);
 
  private:
   //Setup AVS SDK
@@ -245,6 +247,9 @@ class AVSManager : public FullClientManager {
 
   //AVS onboarding cancel
   bool onboard_cancelled_;
+
+  //Internet status
+  bool internet_up_;
 };
 
 }  // namespace avsManager

@@ -54,7 +54,7 @@ enum class VoiceUIClientID {
   MOCK_MODULAR_SOLUTION
 };
 
-/* Method to convert Intent to String */
+/* Method to convert Client ID to String */
 inline const std::string ClientIDToString(VoiceUIClientID client) {
   switch (client) {
     case VoiceUIClientID::UNKNOWN_CLIENT:
@@ -100,6 +100,18 @@ inline int ClientIDToIndex(VoiceUIClientID client) {
   return -1;
 }
 
+inline VoiceUIClientID StringToClientID(std::string client) {
+  if (client.compare("AVS") == 0)
+    return VoiceUIClientID::AVS_SOLUTION;
+  if (client.compare("CORTANA") == 0)
+    return VoiceUIClientID::CORTANA_SOLUTION;
+  if (client.compare("GVA") == 0)
+    return VoiceUIClientID::GVA_SOLUTION;
+  if (client.compare("MODULAR_QC") == 0)
+    return VoiceUIClientID::MODULAR_SOLUTION_QC;
+
+  return VoiceUIClientID::UNKNOWN_CLIENT;
+}
 //Check if a string is a valid number
 inline bool IsNumber(const std::string &str) {
   return std::regex_match(str, std::regex("(\\+|-)?[0-9]*(\\.?([0-9]+))$"));

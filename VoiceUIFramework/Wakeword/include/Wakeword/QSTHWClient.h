@@ -171,7 +171,7 @@ class QSTHWClient : public WakeWordInterface {
  private:
   QSTHWClient();
 
-  //singleton reference for QSTHWClient
+  // singleton reference for QSTHWClient
   static std::weak_ptr<QSTHWClient> qsthwClient_ptr_;
 
   // std::future to manage sequential access to pa_qti_sound_trigger
