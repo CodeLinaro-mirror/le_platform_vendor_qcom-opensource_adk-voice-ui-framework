@@ -586,7 +586,12 @@ bool QTIMediaPlayer::seek() {
 void QTIMediaPlayer::onError() {
   syslog(LOG_INFO, "QTIMediaPlayer : onError");
   std::cout << "onError() : streamingError " << std::endl;
-  sendPlaybackError(ErrorType::MEDIA_ERROR_INTERNAL_DEVICE_ERROR, "streamingError");
+
+  std::thread t([&] {
+    std::cout<<"QTIMediaPlayer : onError :: thread called with detach"<<std::endl;
+    sendPlaybackError(ErrorType::MEDIA_ERROR_INTERNAL_DEVICE_ERROR, "streamingError");
+  });
+  t.detach();
 }
 
 void QTIMediaPlayer::doShutdown() {
@@ -614,7 +619,11 @@ void QTIMediaPlayer::tryread_AttachementReader(size_t size_needed) {
   syslog(LOG_DEBUG, "QTIMediaPlayer : tryread_AR size_needed=%lu", size_needed);
 
   if (Attachment_Reader == nullptr) {
-    syslog(LOG_ERR, "QTIMediaPlayer : tryread_AR failed reason AR Is NullPtr ");
+    syslog(LOG_ERR, "QTIMediaPlayer : tryread_AR failed reason AR Is NullPtr, calling PushEndOfStream ");
+    auto res2 = player->PushEndOfStream();
+    if (!res2) {
+      syslog(LOG_INFO, "QTIMediaPlayer : tryread_AR - PushEndOfStream failed ");
+    }
     return;
   }
   std::vector<uint8_t> bufferAttachementReader(size_needed);
@@ -688,7 +697,11 @@ void QTIMediaPlayer::tryread_AttachementReader(size_t size_needed) {
 
 void QTIMediaPlayer::tryread_IstreamReader(size_t size_needed) {
   if (Istream_Reader == nullptr) {
-    syslog(LOG_ERR, "QTIMediaPlayer ::  tryread_IR handleReadDataFailed reason : IR Is NullPtr ");
+    syslog(LOG_ERR, "QTIMediaPlayer ::  tryread_IR handleReadDataFailed reason : IR Is NullPtr, Calling PushEndOfStream ");
+    auto res2 = player->PushEndOfStream();
+    if (!res2) {
+      syslog(LOG_INFO, "QTIMediaPlayer : tryread_IR  - PushEndOfStream fail ");
+    }
     return;
   }
 

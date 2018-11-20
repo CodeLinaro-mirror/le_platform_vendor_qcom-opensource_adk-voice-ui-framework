@@ -1219,7 +1219,7 @@ bool QSTHWClient::AddObserver(
           SessionDataPtr(new pa_qst_session_data_t(client_id, observer));
 
       // Returns std::future, TODO: Add code to handle futures
-      auto future_func = std::async(std::launch::async, [&]() {
+      auto future_func = std::async(std::launch::async, [&,index]() {
         if (!pa_process_add_observer(client_data_map_.at(index))) {
           syslog(LOG_ERR,
               "QSTHWClient::AddObserver - Unable to load Sound model");
@@ -1303,7 +1303,7 @@ int QSTHWClient::StartRecognition(VoiceUIClientID client_id) {
   }
 
   // Returns std::future, TODO: Add code to handle futures
-  auto future_func = std::async(std::launch::async, [&, this]() {
+  auto future_func = std::async(std::launch::async, [&, index]() {
     if (!pa_process_start_recognition(client_data_map_.at(index))) {
       syslog(LOG_INFO,
           "QSTHWClient::AddObserver - Unable to Start Recognition");
@@ -1329,16 +1329,17 @@ int QSTHWClient::StartRecognition() {
       std::this_thread::get_id());
 
   for (auto &iter : client_data_map_) {
-    std::async(std::launch::async, [&]() {
-      if (!pa_process_start_recognition(client_data_map_.at(iter.first))) {
-        client_data_map_.at(iter.first)->started = false;
+     auto index=iter.first;
+    std::async(std::launch::async, [&,index]() {
+      if (!pa_process_start_recognition(client_data_map_.at(index))) {
+        client_data_map_.at(index)->started = false;
         // TODO: Add Negative call backs to observer client
         // Fore.g. STHAL Failure
         return;
       }
-      client_data_map_.at(iter.first)->started = true;
+      client_data_map_.at(index)->started = true;
       // Signal Start of recognition to the client
-      client_data_map_.at(iter.first)
+      client_data_map_.at(index)
           ->observer_client->StartRecognitionComplete();
     });
   }
@@ -1379,7 +1380,7 @@ int QSTHWClient::GetDOADirection(VoiceUIClientID client_id) {
   }
 
   // Returns std::future, TODO: Add code to handle futures
-  auto future_func = std::async(std::launch::async, [&]() {
+  auto future_func = std::async(std::launch::async, [&,index]() {
     if (!pa_process_get_data(SoundTriggerData::DOA,
             client_data_map_.at(index))) {
       syslog(LOG_INFO, "QSTHWClient::GetDOADirection - Unable to Get DOA");
@@ -1416,7 +1417,7 @@ int QSTHWClient::GetChannelIndex(VoiceUIClientID client_id) {
   }
 
   // Returns std::future, TODO: Add code to handle futures
-  auto future_func = std::async(std::launch::async, [&]() {
+  auto future_func = std::async(std::launch::async, [&,index]() {
     if (!pa_process_get_data(SoundTriggerData::CHANNEL_INDEX,
             client_data_map_.at(index))) {
       syslog(LOG_INFO,
@@ -1484,7 +1485,7 @@ int QSTHWClient::StopRecognition(VoiceUIClientID client_id) {
   }
 
   // Returns std::future, TODO: Add code to handle futures
-  auto future_func = std::async(std::launch::async, [&]() {
+  auto future_func = std::async(std::launch::async, [&,index]() {
     if (!pa_process_stop_recognition(client_data_map_.at(index))) {
       syslog(LOG_INFO,
           "QSTHWClient::StopRecognition - Unable to Stop Recognition");
@@ -1519,8 +1520,9 @@ int QSTHWClient::StopRecognition() {
         client_data_map_.at(iter.first)->pa_event_cb_thread_.join();
       }
     }
-    std::async(std::launch::async, [&]() {
-      if (!pa_process_stop_recognition(client_data_map_.at(iter.first))) {
+    auto index=iter.first;
+    std::async(std::launch::async, [&,index]() {
+      if (!pa_process_stop_recognition(client_data_map_.at(index))) {
         syslog(LOG_INFO,
             "QSTHWClient::StopRecognition - Unable to Stop Recognition");
         client_data_map_.at(iter.first)->started = true;
@@ -1528,7 +1530,7 @@ int QSTHWClient::StopRecognition() {
         // Fore.g. STHAL Failure
         return;
       }
-      client_data_map_.at(iter.first)->started = false;
+      client_data_map_.at(index)->started = false;
     });
   }
   syslog(LOG_DEBUG, "--QSTHWClient::StopRecognition() for all clients");
@@ -1573,7 +1575,7 @@ void QSTHWClient::StopAudioCapture(VoiceUIClientID client_id) {
     return;
   }
   // Signal Capture thread to exit
-  std::async(std::launch::async, [&]() {
+  std::thread t([&,index] {
     client_data_map_.at(index)->stopcapture = true;
     // Wait for Capture thread
     if (client_data_map_.at(index)->pa_event_cb_thread_.joinable()) {
@@ -1584,6 +1586,7 @@ void QSTHWClient::StopAudioCapture(VoiceUIClientID client_id) {
           ClientIDToString(client_id).c_str());
     }
   });
+  t.detach();
   return;
 }
 
@@ -1605,7 +1608,7 @@ bool QSTHWClient::RemoveObserver(VoiceUIClientID client_id) {
   }
 
   // Returns std::future, TODO: Add code to handle futures
-  auto future_func = std::async(std::launch::async, [&]() {
+  auto future_func = std::async(std::launch::async, [&,index]() {
     if (!pa_process_remove_observer(client_data_map_.at(index))) {
       syslog(LOG_INFO,
           "QSTHWClient::RemoveObserver - Unable to unload Sound model");
