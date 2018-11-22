@@ -191,6 +191,7 @@ class ModularClientManager : public BaseClientManager,
   void ProcessNLUMusicIntent(const Json::Value& slots);
   void ProcessNLUSecutiryIntent(const Json::Value& slots);
   void ProcessNLUConnectionIntent(const Json::Value& slots);
+  void ProcessNLUBluetoothIntent(const Json::Value& slots);
 
   //Current and previous Client State
   ModularClientState state_;

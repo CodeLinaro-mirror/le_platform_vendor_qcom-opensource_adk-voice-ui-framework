@@ -54,20 +54,19 @@ class Keys {
   /** @brief Sets the threshold for SVA while voice call*/
   static constexpr const char* k_ffv_sva_call_threshold_ = "voiceui.ffv.sva.callthreshould";
   /** @brief Sets the default voice interface client for platform*/
-  static constexpr const char* k_framework_default_client_ = "voiceui.framework.default.client";
+  static constexpr const char* k_framework_default_client_ = "voiceui.ffv.default.client";
   /** @brief Define is Voice UI framework is enable or disable*/
-  static constexpr const char* k_framework_status_ = "voiceui.framework.status.enabled";
+  static constexpr const char* k_framework_status_ = "voiceui.ffv.status.enabled";
   /** @brief Define number of full client solutions available on platform*/
   static constexpr const char* k_framework_status_num_of_fs_ = "voiceui.framework.num.of.fullclients";
   /** @brief List containing information about all voice UI clients*/
   static constexpr const char* k_framework_fs_info_ = "voiceui.framework.fullclients.info";
   /** @brief Define if voice command logging(pcm dump) is enable or disable*/
-  static constexpr const char* k_framework_voice_dump_status_ = "voiceui.framework.voice.dump.enabled";
+  static constexpr const char* k_framework_voice_dump_status_ = "voiceui.ffv.voice.dump.enabled";
   /** @brief Define path for voice dump files*/
-  static constexpr const char* k_framework_voice_dump_path_ = "voiceui.framework.voice.dump.path";
+  static constexpr const char* k_framework_voice_dump_path_ = "voiceui.ffv.voice.dump.path";
   /** @brief Multiple wakeword engine, client concurrency*/
   static constexpr const char* k_framework_client_concurrency_ = "voiceui.framework.clientconcurrency";
-
 
   /** @brief Define if AVS is enable or disable*/
   static constexpr const char* k_avs_status_ = "voiceui.avs.enabled";

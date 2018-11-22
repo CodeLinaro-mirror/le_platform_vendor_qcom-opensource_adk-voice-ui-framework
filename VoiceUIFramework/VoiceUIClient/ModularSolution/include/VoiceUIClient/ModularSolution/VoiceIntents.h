@@ -51,6 +51,7 @@ enum class ModularSolutionIntentID {
   TELEPHONE,
   SECURITY,
   CONNECTION,
+  BLUETOOTH,
   UNKNOWN
 };
 /* Method to convert Intent to String */
@@ -72,6 +73,8 @@ inline const std::string IntentIDToString(ModularSolutionIntentID intent) {
       return "SecurityIntent";
     case ModularSolutionIntentID::CONNECTION:
       return "ConnectionIntent";
+    case ModularSolutionIntentID::BLUETOOTH:
+      return "BluetoothIntent";
     case ModularSolutionIntentID::UNKNOWN:
       return "UnknownIntent";
   }
@@ -300,6 +303,22 @@ inline const std::string ConnectionIntentIDToString(ConnectionIntentID reference
       return "unknown";
   }
   return "Unknown Connection Parameter";
+}
+
+/* An enum class for Bluetooth commands*/
+enum class BluetoothIntentID {
+  BLUETOOTHACTION,
+  UNKNOWN
+};
+/* Method to convert Bluetooth Commands to String */
+inline const std::string BLuetoothIntentIDToString(BluetoothIntentID command) {
+  switch (command) {
+    case BluetoothIntentID::BLUETOOTHACTION:
+      return "BluetoothAction";
+    case BluetoothIntentID::UNKNOWN:
+      return "unknown";
+  }
+  return "Unknown Bluetooth Command ";
 }
 
 }  // namespace voiceUIClient
