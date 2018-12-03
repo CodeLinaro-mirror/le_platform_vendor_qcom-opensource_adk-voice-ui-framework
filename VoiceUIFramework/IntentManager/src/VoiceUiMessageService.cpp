@@ -80,17 +80,17 @@ VoiceUIMessageService::VoiceUIMessageService()
 
   // Zigbee Intents
   intent_to_adk_message_map_[IntentManagerEvent::SET_LIGHT_STATE] =
-      AdkMessage::kVoiceuiSetZigbeeLightState;
+      AdkMessage::kConnectivityZigbeeSetGroupOnOffState;
   intent_to_adk_message_map_[IntentManagerEvent::SET_CONTROL_DEVICE_STATE] =
-      AdkMessage::kVoiceuiSetZigbeeDevice;
+      AdkMessage::kConnectivityZigbeeSetDeviceOnOffState;
   intent_to_adk_message_map_[IntentManagerEvent::SET_THERMOSTAT_STATE_ABSOLUTE] =
-      AdkMessage::kVoiceuiSetZigbeeThermostat;
+      AdkMessage::kConnectivityZigbeeSetDeviceTemperature;
   intent_to_adk_message_map_
       [IntentManagerEvent::INCREASE_THERMOSTAT_TEMPERATURE] =
-          AdkMessage::kVoiceuiIncZigbeeThermostatTemp;
+          AdkMessage::kConnectivityZigbeeIncreaseTemperature;
   intent_to_adk_message_map_
       [IntentManagerEvent::DECREASE_THERMOSTAT_TEMPERATURE] =
-          AdkMessage::kVoiceuiDecZigbeeThermostatTemp;
+          AdkMessage::kConnectivityZigbeeDecreaseTemperature;
   intent_to_adk_message_map_[IntentManagerEvent::SET_SECURITY_STATE] =
       AdkMessage::kVoiceuiSetZigbeeSecurity;
 
@@ -188,6 +188,16 @@ int VoiceUIMessageService::SendIntent(IntentManagerEvent intent) {
         message_case->set_step(VARIANT_VALUE_STEP_VOLUME);
         break;
       }
+      case IntentManagerEvent::INCREASE_THERMOSTAT_TEMPERATURE: {
+        auto message_case = message.mutable_connectivity_zigbee_increase_temperature();
+        message_case->set_name("thermostat");
+        break;
+      }
+      case IntentManagerEvent::DECREASE_THERMOSTAT_TEMPERATURE: {
+        auto message_case = message.mutable_connectivity_zigbee_decrease_temperature();
+        message_case->set_name("thermostat");
+        break;
+      }
       case IntentManagerEvent::TOGGLE_MUTE_STATE:
         message.mutable_audio_mute_toggle();
         break;
@@ -266,30 +276,22 @@ int VoiceUIMessageService::SendIntent(IntentManagerEvent intent,
         break;
       }
       case IntentManagerEvent::SET_LIGHT_STATE: {
-        auto message_case = message.mutable_voiceui_set_zigbee_light_state();
-        message_case->set_target(intent_ext.ts.target);
-        message_case->set_state(intent_ext.ts.state);
+        auto message_case = message.mutable_connectivity_zigbee_set_group_on_off_state();
+        message_case->set_group(intent_ext.ts.target);
+        message_case->set_state((intent_ext.ts.state=="on")?true:false);
         break;
       }
       case IntentManagerEvent::SET_CONTROL_DEVICE_STATE: {
-        auto message_case = message.mutable_voiceui_set_zigbee_device();
-        message_case->set_target(intent_ext.ts.target);
-        message_case->set_state(intent_ext.ts.state);
+        auto message_case = message.mutable_connectivity_zigbee_set_device_on_off_state();
+        message_case->set_name(intent_ext.ts.target);
+        message_case->set_state((intent_ext.ts.state=="on")?true:false);
         break;
       }
       case IntentManagerEvent::SET_THERMOSTAT_STATE_ABSOLUTE: {
-        auto message_case = message.mutable_voiceui_set_zigbee_thermostat();
-        message_case->set_temperature(intent_ext.value_uint);
-        break;
-      }
-      case IntentManagerEvent::INCREASE_THERMOSTAT_TEMPERATURE: {
-        auto message_case = message.mutable_voiceui_inc_zigbee_thermostat_temp();
-        message_case->set_step(intent_ext.value_uint);
-        break;
-      }
-      case IntentManagerEvent::DECREASE_THERMOSTAT_TEMPERATURE: {
-        auto message_case = message.mutable_voiceui_dec_zigbee_thermostat_temp();
-        message_case->set_step(intent_ext.value_uint);
+        auto message_case = message.mutable_connectivity_zigbee_set_device_temperature();
+        message_case->set_name("thermostat");
+        // The change in temperature in 0.01C. This value will be concatenated to an int16
+        message_case->set_temperature(intent_ext.value_uint*100);
         break;
       }
       case IntentManagerEvent::SET_SECURITY_STATE: {

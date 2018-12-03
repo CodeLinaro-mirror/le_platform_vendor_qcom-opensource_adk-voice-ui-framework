@@ -70,9 +70,9 @@ class WakeWordInterface {
   virtual bool AddObserver(VoiceUIClientID client, std::shared_ptr<WakeWordCallBackInterface> observer) = 0;
   //Removes the client as wakeword observer
   virtual bool RemoveObserver(VoiceUIClientID client) = 0;
-  // Get DOA
+  // Get DOA, Blocking call returns doa on success else -1
   virtual int GetDOADirection(VoiceUIClientID client_id) = 0;
-  // Get Channel Index
+  // Get Channel index, Blocking call returns channel index on success else -1
   virtual int GetChannelIndex(VoiceUIClientID client_id) = 0;
 };
 }  // namespace wakeword

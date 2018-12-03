@@ -200,8 +200,11 @@ class UIManager
   std::shared_ptr<voiceUIFramework::audioRecorder::AudioRecorderInterface> audio_recorder_;
   std::shared_ptr<voiceUIFramework::voiceUIClient::ClientObserver> client_observer_;
 
-  //Hack for Direction of arrival Angule
+  //Hack for Direction of arrival Angle
   int angle;
+
+  //Speech has finished
+  bool speech_done_;
 };
 
 }  // namespace avsManager

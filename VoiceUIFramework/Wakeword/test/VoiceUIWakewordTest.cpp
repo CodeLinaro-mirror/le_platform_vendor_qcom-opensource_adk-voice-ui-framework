@@ -630,6 +630,96 @@ TEST_F(VoiceUIWakewordTest, MethodTestMultiWakewordTestManual) {
 
   syslog(LOG_INFO, "***** VoiceUIWakewordTest::MethodTestMultiWakewordTestManual - END");
 }
+// Not automated : Needs Manual Input
+TEST_F(VoiceUIWakewordTest, MethodTestMultiWakewordDOAManual) {
+  syslog(LOG_INFO, "***** VoiceUIWakewordTest::MethodTestMultiWakewordDOA - START");
+  ASSERT_NE(nullptr, wake_word_);
+  auto wake_word_observer_avs_ = std::make_shared<MockWakeWordObserver>();
+  auto wake_word_observer_qc_ = std::make_shared<MockWakeWordObserver>();
+
+  ASSERT_EQ(true, wake_word_->AddObserver(VoiceUIClientID::AVS_SOLUTION, wake_word_observer_avs_));
+  ASSERT_EQ(true, wake_word_->AddObserver(VoiceUIClientID::MODULAR_SOLUTION, wake_word_observer_qc_));
+
+  std::this_thread::sleep_for(std::chrono::milliseconds(500));
+  ASSERT_EQ(true, wake_word_observer_avs_->ObserverAddedCalled);
+  ASSERT_EQ(true, wake_word_observer_qc_->ObserverAddedCalled);
+
+  ASSERT_EQ(0, wake_word_->StartRecognition(VoiceUIClientID::MODULAR_SOLUTION));
+  ASSERT_EQ(0, wake_word_->StartRecognition(VoiceUIClientID::AVS_SOLUTION));
+  std::this_thread::sleep_for(std::chrono::milliseconds(500));
+  ASSERT_EQ(true, wake_word_observer_avs_->StartRecognitionCompleteCalled);
+  ASSERT_EQ(true, wake_word_observer_qc_->StartRecognitionCompleteCalled);
+
+  cout << "Start Speaking... Both Alexa and SnapDragon are listening.... ";
+
+  char c;
+  bool loop = true;
+  bool innerLoopForKwd = true;
+  while (loop) {
+    while (innerLoopForKwd) {
+      //check for Keyword Detection every 500ms
+      cout << "ALEXA  KEYWORD DOA BEFORE KWD %d\n" << wake_word_->GetDOADirection(VoiceUIClientID::AVS_SOLUTION);
+      cout << "SNAPDRAGON  KEYWORD DOA BEFORE KWD %d\n" << wake_word_->GetDOADirection(VoiceUIClientID::MODULAR_SOLUTION);
+
+      std::this_thread::sleep_for(std::chrono::milliseconds(500));
+      if (wake_word_observer_avs_->OnKeywordDetectedCalled) {
+        cout << "ALEXA Keyword Detected!!!";
+        cout << "ALEXA  KEYWORD DOA At KWD or LAB CAPTURE %d\n" << wake_word_->GetDOADirection(VoiceUIClientID::AVS_SOLUTION);
+        break;
+      }
+      if (wake_word_observer_qc_->OnKeywordDetectedCalled) {
+        cout << "SNAPDRAGON Keyword Detected!!!";
+        cout << "SNAPDRAGON  KEYWORD DOA AT KWD or LAB CAPTURE %d\n" << wake_word_->GetDOADirection(VoiceUIClientID::MODULAR_SOLUTION);
+        break;
+      }
+    }
+
+    cout << "LAB Capture for 5 sec";
+    cout << "ALEXA  KEYWORD DOA LAB CAPTURE %d\n" << wake_word_->GetDOADirection(VoiceUIClientID::AVS_SOLUTION);
+    cout << "SNAPDRAGON  KEYWORD DOA LAB CAPTURE %d\n" << wake_word_->GetDOADirection(VoiceUIClientID::MODULAR_SOLUTION);
+    std::this_thread::sleep_for(std::chrono::milliseconds(2000));
+    cout << "ALEXA  KEYWORD DOA LAB CAPTURE %d\n" << wake_word_->GetDOADirection(VoiceUIClientID::AVS_SOLUTION);
+    cout << "SNAPDRAGON  KEYWORD DOA LAB CAPTURE %d\n" << wake_word_->GetDOADirection(VoiceUIClientID::MODULAR_SOLUTION);
+    std::this_thread::sleep_for(std::chrono::milliseconds(2000));
+
+    //Stop Audio Capture
+    if (wake_word_observer_qc_->OnKeywordDetectedCalled) {
+      wake_word_observer_qc_->OnKeywordDetectedCalled = false;
+      wake_word_->StopAudioCapture(VoiceUIClientID::MODULAR_SOLUTION);
+      cout << "ALEXA  KEYWORD DOA AFTER LAB CAPTURE %d" << wake_word_->GetDOADirection(VoiceUIClientID::MODULAR_SOLUTION);
+
+    } else {
+      wake_word_observer_avs_->OnKeywordDetectedCalled = false;
+      wake_word_->StopAudioCapture(VoiceUIClientID::AVS_SOLUTION);
+      cout << "ALEXA  KEYWORD DOA AFTER LAB CAPTURE %d" << wake_word_->GetDOADirection(VoiceUIClientID::AVS_SOLUTION);
+    }
+
+    cout << "Playing back LAB DATA  Every 10 sec\n";
+    //TODO:
+    system("paplay --raw --rate 16000 --channels 1 --format s16le -v /data/voice-ui-framework/SVA/lab_capture_file_01");
+
+    cout << "Press y to continue or n to exit";
+    cin >> c;
+    if (c == 'y')
+      continue;
+    else
+      break;
+  }
+
+  ASSERT_EQ(0, wake_word_->StopRecognition(VoiceUIClientID::MODULAR_SOLUTION));
+  ASSERT_EQ(0, wake_word_->StopRecognition(VoiceUIClientID::AVS_SOLUTION));
+  std::this_thread::sleep_for(std::chrono::milliseconds(500));
+  ASSERT_EQ(true, wake_word_observer_avs_->StopRecognitionCompleteCalled);
+  ASSERT_EQ(true, wake_word_observer_qc_->StopRecognitionCompleteCalled);
+
+  ASSERT_EQ(true, wake_word_->RemoveObserver(VoiceUIClientID::MODULAR_SOLUTION));
+  ASSERT_EQ(true, wake_word_->RemoveObserver(VoiceUIClientID::AVS_SOLUTION));
+  std::this_thread::sleep_for(std::chrono::milliseconds(500));
+  ASSERT_EQ(true, wake_word_observer_avs_->ObserverRemovedCalled);
+  ASSERT_EQ(true, wake_word_observer_qc_->ObserverRemovedCalled);
+
+  syslog(LOG_INFO, "***** VoiceUIWakewordTest::MethodTestMultiWakewordDOAManual - END");
+}
 
 /*
 TEST_F(VoiceUIWakewordTest, MethodTestWakewordAddObserver) {

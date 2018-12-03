@@ -51,7 +51,7 @@ static const std::string RESET_WARNING =
     "visit https://www.amazon.com/gp/help/customer/display.html?nodeId=201357520";
 
 UIManager::UIManager()
-    : dialog_state_{DialogUXState::IDLE}, capabilities_state_{CapabilitiesObserverInterface::State::UNINITIALIZED}, capabilities_error_{CapabilitiesObserverInterface::Error::UNINITIALIZED}, auth_state_{AuthObserverInterface::State::UNINITIALIZED}, auth_check_counter_{0}, connection_status_{avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::Status::DISCONNECTED} {
+    : dialog_state_{DialogUXState::IDLE}, capabilities_state_{CapabilitiesObserverInterface::State::UNINITIALIZED}, capabilities_error_{CapabilitiesObserverInterface::Error::UNINITIALIZED}, auth_state_{AuthObserverInterface::State::UNINITIALIZED}, auth_check_counter_{0}, connection_status_{avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::Status::DISCONNECTED}, speech_done_{false} {
 }
 
 void UIManager::onDialogUXStateChanged(DialogUXState state) {
@@ -81,19 +81,32 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       if (client_observer_)
         client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::IDLE);
 
-      //Send message for IDLE LED state
-      IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
-      if (client_observer_)
-        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+      if (speech_done_) {
+        //Send message for SPEECH DONE state
+        IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_SPEECH_DONE;
+        if (client_observer_)
+          client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+
+        //reset speech_done boolean
+        speech_done_ = false;
+      } else {
+        //Send message for IDLE LED state
+        IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
+        if (client_observer_)
+          client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+      }
     }
 
     if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::LISTENING == state) {
+      int doaAngle = 0;
+
       std::cout << "InteractionManager::onDialogUXStateChanged to LISTENING " << std::endl;
       syslog(LOG_INFO, "InteractionManager::onDialogUXStateChanged to LISTENING ");
 
       //Get DOA information form ST HAL - Function not part of QSTHWInterface
-      // int doaIndex = m_stHal->getDOADirection();
-      //std::cout<< "LISTENING - DOA Index = "<< doaIndex <<std::endl;
+      if (!(doaAngle = wakeword_engine_->GetDOADirection(VoiceUIClientID::AVS_SOLUTION))) {
+        syslog(LOG_INFO, "InteractionManager::onDialogUXStateChanged Unable to get DOA, Default to 0");
+      }
 
       //Notify VoiceUI Manager new Solution Status
       if (client_observer_)
@@ -108,13 +121,9 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       IntentManagerEvent intent_2;
       intent_2 = IntentManagerEvent::DIRECTION_OF_ARRIVAL;
       IntentManagerEventExtended intent_ext;
-      intent_ext.value_uint = angle;
-      if (client_observer_)
+      intent_ext.value_uint = doaAngle;
+      if (client_observer_) {
         client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent_2, intent_ext);
-      //Move angle to next Sector and if necessary reset it.
-      angle = +40;
-      if (angle > 360) {
-        angle = 1;
       }
     }
 
@@ -130,20 +139,9 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_SPEAKING;
       if (client_observer_)
         client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
-    }
 
-    if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::FINISHED == state) {
-      std::cout << "InteractionManager::onDialogUXStateChanged to FINISHED " << std::endl;
-      syslog(LOG_INFO, " InteractionManager::onDialogUXStateChanged to FINISHED ");
-
-      //Notify VoiceUI Manager new Solution Status
-      if (client_observer_)
-        client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::IDLE);
-
-      //Send message for SPEECH DONE LED state
-      IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_SPEECH_DONE;
-      if (client_observer_)
-        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+      //set speech_done boolean
+      speech_done_ = true;
     }
 
     //Restart STHAL detection when in THINKING( AIP: IDLE or BUSY) state
@@ -504,6 +502,7 @@ void UIManager::printState() {
              * nothing for this state.
              */
       case DialogUXState::FINISHED:
+        ConsolePrinter::prettyPrint("Speaking Finished ...");
         return;
     }
   }
