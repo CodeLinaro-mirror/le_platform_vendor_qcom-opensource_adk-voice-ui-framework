@@ -42,7 +42,7 @@ ModularClientManager::ModularClientManager(
     VoiceUIClientID client_id,
     bool wake_word_embedded,
     std::shared_ptr<voiceUIFramework::voiceUIClient::ClientObserver> client_observer)
-    : BaseClientManager(client_id, wake_word_embedded, client_observer), state_(ModularClientState::IDLE), previous_state_(ModularClientState::IDLE), last_intent_processed_(ModularSolutionIntentID::UNKNOWN) {
+    : BaseClientManager(client_id, wake_word_embedded, client_observer), state_(ModularClientState::IDLE), previous_state_(ModularClientState::IDLE), last_intent_processed_(ModularSolutionIntentID::UNKNOWN), speech_done_{false} {
 }
 
 ModularClientManager::~ModularClientManager() {
@@ -320,34 +320,65 @@ void ModularClientManager::SetClientState(ModularClientState state) {
   if (state == ModularClientState::IDLE) {
     client_observer_->NewSolutionStatus(VoiceUIClientID::MODULAR_SOLUTION, VUISolutionStatus::IDLE);
 
-    //Send message for IDLE LED state
-    IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
-    if (client_observer_)
-      client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION, intent);
+    if (speech_done_) {
+      //Send message for SPEECH_DONE LED state
+      IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_SPEECH_DONE;
+      if (client_observer_)
+        client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION, intent);
+
+      //reset speech_done boolean
+      speech_done_ = false;
+    } else {
+      //Send message for IDLE LED state
+      IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
+      if (client_observer_)
+        client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION, intent);
+    }
 
   } else if (state == ModularClientState::SVA_DETECTED) {  //TODO: CHECK this
-    //TODO: kshriniv SVA DETECTED : LEDs Plus SoultionStatus
     // For now keep it to Listening
     client_observer_->NewSolutionStatus(VoiceUIClientID::MODULAR_SOLUTION, VUISolutionStatus::LISTENING);
 
-    //Send message for IDLE LED state
-    IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_LISTENING;
-    if (client_observer_)
-      client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION, intent);
+    //Do not send LISTENING STATUS, LED will process DOA STATUS
+    //    //Send message for IDLE LED state
+    //    IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_LISTENING;
+    //    if (client_observer_)
+    //      client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION, intent);
 
   } else if (state == ModularClientState::ASR_STARTED) {
     client_observer_->NewSolutionStatus(VoiceUIClientID::MODULAR_SOLUTION, VUISolutionStatus::LISTENING);
 
-    //Send message for LISTENING LED state
-    IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_LISTENING;
-    if (client_observer_)
-      client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION, intent);
+    // Get DOA
+    int doaAngle;
+
+    //Get DOA information form ST HAL - Function not part of QSTHWInterface
+    if ((doaAngle = wake_word_->GetDOADirection(VoiceUIClientID::MODULAR_SOLUTION)) == -1) {
+      syslog(LOG_INFO, "InteractionManager::onDialogUXStateChanged Unable to get DOA, Default to 0");
+      doaAngle = 0;
+    } else {
+      syslog(LOG_INFO, "InteractionManager::onDialogUXStateChanged DOA %d", doaAngle);
+    }
+
+    //Send Direction OF Arrival Message
+    IntentManagerEvent intent_2;
+    intent_2 = IntentManagerEvent::DIRECTION_OF_ARRIVAL;
+    IntentManagerEventExtended intent_ext;
+    intent_ext.value_uint = doaAngle;
+    if (client_observer_) {
+      client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION, intent_2, intent_ext);
+    }
+
+    //Do not send LISTENING STATUS, LED will process DOA STATUS
+    //    //Send message for IDLE LED state
+    //    IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_LISTENING;
+    //    if (client_observer_)
+    //      client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION, intent);
 
   } else if (state == ModularClientState::NLU_STARTED) {
     client_observer_->NewSolutionStatus(VoiceUIClientID::MODULAR_SOLUTION, VUISolutionStatus::BUSY);
 
     //Send message for THINKING/BUSY state
-    IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
+    IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_THINKING;
     if (client_observer_)
       client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION, intent);
 
@@ -358,6 +389,9 @@ void ModularClientManager::SetClientState(ModularClientState state) {
     IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_SPEAKING;
     if (client_observer_)
       client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION, intent);
+
+    //set speech_done boolean
+    speech_done_ = true;
   }
   state_ = state;
 
@@ -493,7 +527,8 @@ void ModularClientManager::ProcessNLUVolumeIntent(const Json::Value& slots) {
           client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION, intent);
           syslog(LOG_INFO, "ModularClientManager::ProcessNLUVolumeIntent Volume_Increased sent to TTS for playback");
           temp_intent = TTS_Intents::Volume_Increased;
-          tts_client_->Speak(temp_intent);
+          //removed to make behavior consistent to AVS
+          //tts_client_->Speak(temp_intent);
         }
       } else if (!VolumeIntentIDToString(VolumeIntentID::DECREASE).compare(slots[i]["value"].asString())) {
         volumeState = VolumeIntentID::DECREASE;
@@ -504,7 +539,8 @@ void ModularClientManager::ProcessNLUVolumeIntent(const Json::Value& slots) {
           client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION, intent);
           syslog(LOG_INFO, "ModularClientManager::ProcessNLUVolumeIntent Volume_Decreased sent to TTS for playback");
           temp_intent = TTS_Intents::Volume_Decreased;
-          tts_client_->Speak(temp_intent);
+          //removed to make behavior consistent to AVS
+          //tts_client_->Speak(temp_intent);
         }
       } else if (!VolumeIntentIDToString(VolumeIntentID::MUTE).compare(slots[i]["value"].asString())) {
         volumeState = VolumeIntentID::MUTE;
@@ -515,7 +551,8 @@ void ModularClientManager::ProcessNLUVolumeIntent(const Json::Value& slots) {
           client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION, intent, intent_ext);
           syslog(LOG_INFO, "ModularClientManager::ProcessNLUVolumeIntent Device_muted sent to TTS for playback");
           temp_intent = TTS_Intents::Device_muted;
-          tts_client_->Speak(temp_intent);
+          //removed to make behavior consistent to AVS
+          //tts_client_->Speak(temp_intent);
         }
 
       } else if (!VolumeIntentIDToString(VolumeIntentID::UNMUTE).compare(slots[i]["value"].asString())) {
@@ -528,7 +565,8 @@ void ModularClientManager::ProcessNLUVolumeIntent(const Json::Value& slots) {
           client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION, intent, intent_ext);
           syslog(LOG_INFO, "ModularClientManager::ProcessNLUVolumeIntent Device_unmuted sent to TTS for playback");
           temp_intent = TTS_Intents::Device_unmuted;
-          tts_client_->Speak(temp_intent);
+          //removed to make behavior consistent to AVS
+          //tts_client_->Speak(temp_intent);
         }
       }
     } else {
@@ -550,7 +588,8 @@ void ModularClientManager::ProcessNLUVolumeIntent(const Json::Value& slots) {
           if (client_observer_) {
             client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION, intent, intent_ext);
             temp_intent = TTS_Intents::Volume_changed;
-            tts_client_->Speak(temp_intent);
+            //removed to make behavior consistent to AVS
+            //tts_client_->Speak(temp_intent);
           }
         }
       }

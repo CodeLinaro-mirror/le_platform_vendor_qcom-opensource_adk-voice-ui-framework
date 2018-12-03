@@ -72,7 +72,7 @@ typedef union {
 // Paratmeterized Constructors for the client/session data
 pa_qst_session_data::pa_qst_session_data(
     VoiceUIClientID client, std::shared_ptr<WakeWordCallBackInterface> observer)
-    : observer_client(observer), clientid(client), num_kws(1), ses_handle(0), loaded(false), started(false), stopcapture(false), pa_qst_event(NULL), rc_config(NULL), target_channel_idx(0), target_doa_idx(0) {
+    : observer_client(observer), clientid(client), num_kws(1), ses_handle(0), loaded(false), started(false), stopcapture(false), pa_qst_event(NULL), rc_config(NULL), target_channel_idx(-1), target_doa_idx(-1) {
   syslog(LOG_DEBUG,
       "Thread %x    +++++++pa_qst_session_data Constructor called ",
       std::this_thread::get_id());
@@ -953,7 +953,7 @@ bool QSTHWClient::pa_process_get_data(SoundTriggerData type,
             __func__, st_params.interf_angle_L16[0],
             st_params.interf_angle_L16[1]);
 
-        session_data->target_doa_idx = st_params.target_angle_L16[0] / 40;
+        session_data->target_doa_idx = st_params.target_angle_L16[0];
       } break;
       case SoundTriggerData::CHANNEL_INDEX: {
         syslog(LOG_DEBUG, "%s: processing channel index params\n", __func__);
@@ -1363,7 +1363,6 @@ int QSTHWClient::GetDOADirection(VoiceUIClientID client_id) {
   std::lock_guard<std::mutex> lock(wakeword_mutex_);
 
   syslog(LOG_DEBUG, "++QSTHWClient::GetDOADirection()");
-  int err = 0;
   auto index = ClientIDToIndex(client_id);
 
   syslog(LOG_INFO, "QSTHWClient::GetDOADirection - Client: %s",
@@ -1375,24 +1374,18 @@ int QSTHWClient::GetDOADirection(VoiceUIClientID client_id) {
         "QSTHWClient::GetDOADirection - %s Client not added(sound model is "
         "not loaded)",
         ClientIDToString(client_id).c_str());
-    err = 1;
-    return err;
+    return -1;
   }
 
-  // Returns std::future, TODO: Add code to handle futures
-  auto future_func = std::async(std::launch::async, [&,index]() {
-    if (!pa_process_get_data(SoundTriggerData::DOA,
-            client_data_map_.at(index))) {
-      syslog(LOG_INFO, "QSTHWClient::GetDOADirection - Unable to Get DOA");
-      // TODO:
-      // failure case
-      return;
-    }
-    client_data_map_.at(index)->observer_client->SoundTriggerDataReceived(
-        SoundTriggerData::DOA, client_data_map_.at(index)->target_doa_idx);
-  });
+  //Get the target DOA
+  if (!pa_process_get_data(SoundTriggerData::DOA, client_data_map_.at(index))) {
+    syslog(LOG_INFO, "QSTHWClient::GetDOADirection - Unable to Get DOA");
+  }
+  // client_data_map_.at(index)->observer_client->SoundTriggerDataReceived(
+  // SoundTriggerData::DOA, client_data_map_.at(index)->target_doa_idx);
   syslog(LOG_DEBUG, "--QSTHWClient::GetDOADirection()");
-  return err;
+
+  return client_data_map_.at(index)->target_doa_idx;
 }
 
 // This could be  synchronous call

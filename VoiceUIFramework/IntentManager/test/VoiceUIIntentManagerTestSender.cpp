@@ -310,9 +310,8 @@ TEST_F(VoiceUIIntentManagerTest, MethodTestSend) {
   //Test Sending of Thermostat Intent - increase temparature
 
   intent = IntentManagerEvent::INCREASE_THERMOSTAT_TEMPERATURE;
-  intent_ext.value_uint = 5;
 
-  intent_mgr_->SendIntent(intent, intent_ext);
+  intent_mgr_->SendIntent(intent);
 
   //Waifor message to be received by the Rx Thread of the test
   mockReceiver->GtestMockReceiverWaitForDbus();
@@ -330,9 +329,8 @@ TEST_F(VoiceUIIntentManagerTest, MethodTestSend) {
   //Test Sending of Thermostat Intent - increase temparature
 
   intent = IntentManagerEvent::DECREASE_THERMOSTAT_TEMPERATURE;
-  intent_ext.value_uint = 5;
 
-  intent_mgr_->SendIntent(intent, intent_ext);
+  intent_mgr_->SendIntent(intent);
 
   //Waifor message to be received by the Rx Thread of the test
   mockReceiver->GtestMockReceiverWaitForDbus();

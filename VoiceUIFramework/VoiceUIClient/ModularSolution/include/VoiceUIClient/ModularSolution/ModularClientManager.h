@@ -66,7 +66,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <VoiceUIClient/ModularSolution/TTS/TTSInterface.h>
 #include <VoiceUIClient/ModularSolution/VoiceIntents.h>
 #include <VoiceUIUtils/VoiceUIConfig.h>
-	
+
 namespace voiceUIFramework {
 namespace voiceUIClient {
 
@@ -223,7 +223,9 @@ class ModularClientManager : public BaseClientManager,
   std::string selected_asr_;
   std::string selected_nlu_;
   std::string selected_tts_;
-  
+
+  //Speech has finished
+  bool speech_done_;
 };
 
 }  // namespace voiceUIClient
