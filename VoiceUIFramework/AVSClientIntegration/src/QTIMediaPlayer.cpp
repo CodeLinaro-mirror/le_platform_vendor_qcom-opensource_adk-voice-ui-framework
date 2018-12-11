@@ -439,7 +439,7 @@ QTIMediaPlayer::QTIMediaPlayer(
     bool enableEqualizer,
     SpeakerInterface::Type type,
     std::string name)
-    : RequiresShutdown{name}, m_contentFetcherFactory{contentFetcherFactory}, m_equalizerEnabled{enableEqualizer}, m_speakerType{type}, m_playbackStartedSent{false}, m_playbackFinishedSent{false}, m_isPaused{false}, m_isBufferUnderrun{false}, m_playerObserver{nullptr}, m_currentId{ERROR}, m_playPending{false}, m_pausePending{false}, m_resumePending{false}, m_pauseImmediately{false}, player{nullptr}, m_oldstateisplay{false}, m_stopcalled{false}, m_sourceRetryCount{0}, Istream_repeat{false} {
+    : RequiresShutdown{name}, m_contentFetcherFactory{contentFetcherFactory}, m_equalizerEnabled{enableEqualizer}, m_speakerType{type}, m_playbackStartedSent{false}, m_playbackFinishedSent{false}, m_isPaused{false}, m_isBufferUnderrun{false}, m_playerObserver{nullptr}, m_currentId{ERROR}, m_playPending{false}, m_pausePending{false}, m_resumePending{false}, m_pauseImmediately{false}, player{nullptr}, m_oldstateisplay{false}, m_stop_to_stop{false}, m_sourceRetryCount{0}, Istream_repeat{false} {
 }
 
 void QTIMediaPlayer::tearDownTransientPipelineElements(bool notifyStop) {
@@ -461,7 +461,6 @@ void QTIMediaPlayer::tearDownTransientPipelineElements(bool notifyStop) {
   m_isPaused = false;
   m_isBufferUnderrun = false;
   m_oldstateisplay = false;
-  m_stopcalled = false;
   Istream_repeat = false;
   //IsoffsetGreaterThanZero = false;
 }
@@ -1039,8 +1038,8 @@ void QTIMediaPlayer::handleStop(QTIMediaPlayer::SourceId id, std::promise<bool>*
     	        return;
     }
 #endif
+    m_stop_to_stop = false;
     syslog(LOG_DEBUG, "QTIMediaPlayer : handleStop : ADK-MP - stopCalled");
-    m_stopcalled = true;
     auto res = player->Stop();
 
     if (res == adk::MediaPlayer::Failure) {
@@ -1316,8 +1315,6 @@ void QTIMediaPlayer::sendPlaybackError(const ErrorType& type, const std::string&
   m_pauseImmediately = false;
 
   m_oldstateisplay = false;
-  m_stopcalled = false;
-  //IsoffsetGreaterThanZero = false;
 
   uint64_t temp_id = m_currentId;
 
@@ -1359,6 +1356,7 @@ void QTIMediaPlayer::cleanUpSource() {
   syslog(LOG_DEBUG, "QTIMediaPlayer : cleanUpSource() ");
 
   if (player) {
+    m_stop_to_stop = true;
     syslog(LOG_ERR, "QTIMediaPlayer : cleanUpSource() : ADK-MP - stop called");
     auto res = player->Stop();
     if (res == adk::MediaPlayer::Failure) {
@@ -1427,6 +1425,8 @@ void QTIMediaPlayer::OnEndOfStream(void) {
   if (Istream_repeat) {
     Istream_Reader->clear();
     Istream_Reader->seekg(0);
+
+    m_stop_to_stop = true;
     syslog(LOG_DEBUG, "QTIMediaPlayer : ADK-MP::Has additional_data stop called");
     auto res = player->Stop();
     if (res == adk::MediaPlayer::Failure) {
@@ -1533,14 +1533,12 @@ void QTIMediaPlayer::OnStateChanged(adk::MediaPlayer::State new_state) {
     m_oldstateisplay = false;
 
   } else if (current_state == adk::MediaPlayer::State::Stopped) {
-    syslog(LOG_DEBUG, "QTIMediaPlayer :ADK-MP::OnStateChanged : State::Stopped");
-    if (m_stopcalled) {
-      syslog(LOG_INFO, "QTIMediaPlayer :ADK-MP::OnStateChanged : State::Stopped stop operation is called");
-      m_oldstateisplay = false;
-      sendPlaybackStopped();
-      m_stopcalled = false;
+    if (m_stop_to_stop) {
+      syslog(LOG_DEBUG, "QTIMediaPlayer : OnStateChanged() : State=Stopped : (GST_STATE_CHANGE_NULL_TO_NULL), so do not sendPlaybackStopped()");
+      m_stop_to_stop = false;
     } else {
-      syslog(LOG_DEBUG, "QTIMediaPlayer :ADK-MP::OnStateChanged : State::Stopped stopcallback is from pushEOS - so do nothing");
+      syslog(LOG_DEBUG, "QTIMediaPlayer : OnStateChanged() : State=Stopped : (GST_STATE_CHANGE_READY_TO_NULL), so send sendPlaybackStopped()");
+      sendPlaybackStopped();
     }
   }
 }
