@@ -229,8 +229,17 @@ QTIDummyTTS::~QTIDummyTTS() {
 
 void QTIDummyTTS::OnEndOfStream(void) {
   syslog(LOG_INFO, "QTIDummyTTS::OnEndOfStream");
-  //Notify ModularManager that TTS has ended
-  tts_callback_->TTSSpeakDone();
+  syslog(LOG_DEBUG, "QTIDummyTTS : OnEndOfStream() : stop Called");
+
+  auto res = player->Stop();
+
+  if (res == adk::MediaPlayer::Failure) {
+    syslog(LOG_ERR, "QTIDummyTTS : OnEndOfStream() : stop failed reason:adk-MediaPlayer Failure");
+
+  } else {
+    syslog(LOG_DEBUG, "QTIDummyTTS : OnEndOfStream() : stop success");
+  }
+
 }
 
 void QTIDummyTTS::OnError(adk::MediaPlayer::ErrorType error_type,
@@ -256,6 +265,10 @@ void QTIDummyTTS::OnStateChanged(adk::MediaPlayer::State new_state) {
 
     //Notify ModularManager that TTS has started
     tts_callback_->TTSSpeakBegin();
+  } else if (new_state == adk::MediaPlayer::State::Stopped) {
+    syslog(LOG_DEBUG, "QTIDummyTTS :ADK-MP::OnStateChanged : State::Stopped");
+    //Notify ModularManager that TTS has ended
+    tts_callback_->TTSSpeakDone();
   }
 }
 
