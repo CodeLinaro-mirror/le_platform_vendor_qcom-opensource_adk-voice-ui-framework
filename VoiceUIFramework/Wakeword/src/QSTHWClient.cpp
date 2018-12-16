@@ -72,7 +72,7 @@ typedef union {
 // Paratmeterized Constructors for the client/session data
 pa_qst_session_data::pa_qst_session_data(
     VoiceUIClientID client, std::shared_ptr<WakeWordCallBackInterface> observer)
-    : observer_client(observer), clientid(client), num_kws(1), ses_handle(0), loaded(false), started(false), stopcapture(false), pa_qst_event(NULL), rc_config(NULL), target_channel_idx(-1), target_doa_idx(-1) {
+    : observer_client(observer), counter(0),clientid(client), num_kws(1), ses_handle(0), loaded(false), started(false), stopcapture(false), pa_qst_event(NULL), rc_config(NULL), target_channel_idx(-1), target_doa_idx(-1) {
   syslog(LOG_DEBUG,
       "Thread %x    +++++++pa_qst_session_data Constructor called ",
       std::this_thread::get_id());
@@ -444,6 +444,10 @@ bool QSTHWClient::pa_process_add_observer(SessionDataPtr &session_data) {
   syslog(LOG_DEBUG, "--QSTHWClient::pa_process_add_observer()");
   session_data->log_session_data();
 
+  if (fp)
+    fclose(fp);
+  if (sound_model)
+    free(sound_model);
   return ret_code;
 }
 void QSTHWClient::pa_process_detection_event(SessionDataPtr &session_data,
@@ -495,7 +499,7 @@ void QSTHWClient::pa_process_detection_event(SessionDataPtr &session_data,
   kwd_result.detection_count_ = ++session_data->counter;
 
   syslog(LOG_INFO,
-      "QSTHWClient::pa_process_detection_event():: detection count %d ",
+      "QSTHWClient::pa_process_detection_event():: %s detection count %d ",ClientIDToString(session_data->clientid).c_str(),
       kwd_result.detection_count_);
 
   phrase_event = event->phrase_event;
@@ -625,6 +629,10 @@ void QSTHWClient::pa_process_detection_event(SessionDataPtr &session_data,
       }
     }
   }
+  if(payload) {
+    free(payload);
+  }
+  
   syslog(LOG_DEBUG, "--QSTHWClient::pa_process_detection_event()");
 }
 // Capture Lab data
@@ -913,7 +921,6 @@ bool QSTHWClient::pa_process_start_recognition(SessionDataPtr &session_data) {
     syslog(LOG_ERR, "pa_qst_start_recognition start_recognition failed\n");
     return false;
   }
-  session_data->counter = 0;
 
   syslog(LOG_DEBUG, "--QSTHWClient::pa_process_start_recognition()");
   return true;
