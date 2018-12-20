@@ -436,7 +436,7 @@ class QTIMediaPlayer
   bool m_oldstateisplay;
 
   /// Flag to indicate whether a stop operation called( to suprress call stop() on endofstream from Adk-Mediaplyer-lib)
-  bool m_stopcalled;
+  bool m_stop_to_stop;
 
   /// Number of times reading data has been attempted since data was last successfully read.
   unsigned int m_sourceRetryCount;
