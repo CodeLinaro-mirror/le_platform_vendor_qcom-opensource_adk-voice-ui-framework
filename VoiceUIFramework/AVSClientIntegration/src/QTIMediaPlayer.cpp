@@ -431,7 +431,7 @@ QTIMediaPlayer::QTIMediaPlayer(
     std::shared_ptr<avsCommon::sdkInterfaces::HTTPContentFetcherInterfaceFactoryInterface> contentFetcherFactory,
     SpeakerInterface::Type type,
     std::string name)
-    : RequiresShutdown{name}, m_contentFetcherFactory{contentFetcherFactory}, m_speakerType{type}, m_playbackStartedSent{false}, m_playbackFinishedSent{false}, m_isPaused{false}, m_isBufferUnderrun{false}, m_playerObserver{nullptr}, m_currentId{ERROR}, m_playPending{false}, m_pausePending{false}, m_resumePending{false}, m_pauseImmediately{false}, player{nullptr}, m_oldstateisplay{false}, m_stopcalled{false}, m_sourceRetryCount{0}, Istream_repeat{false} {
+    : RequiresShutdown{name}, m_contentFetcherFactory{contentFetcherFactory}, m_speakerType{type}, m_playbackStartedSent{false}, m_playbackFinishedSent{false}, m_isPaused{false}, m_isBufferUnderrun{false}, m_playerObserver{nullptr}, m_currentId{ERROR}, m_playPending{false}, m_pausePending{false}, m_resumePending{false}, m_pauseImmediately{false}, player{nullptr}, m_oldstateisplay{false}, m_stopcalled{false}, m_sourceRetryCount{0}, Istream_Reader{nullptr}, Attachment_Reader{nullptr} {
 }
 
 void QTIMediaPlayer::tearDownTransientPipelineElements() {
@@ -449,12 +449,14 @@ void QTIMediaPlayer::tearDownTransientPipelineElements() {
   m_resumePending = false;
   m_pauseImmediately = false;
   m_playbackStartedSent = false;
-  //m_playbackFinishedSent = false;
+  m_playbackFinishedSent = false;
   m_isPaused = false;
   m_isBufferUnderrun = false;
   m_oldstateisplay = false;
   m_stopcalled = false;
-  Istream_repeat = false;
+  Istream_Reader = nullptr;
+  Attachment_Reader = nullptr;
+  //IsoffsetGreaterThanZero = false;
 }
 
 void QTIMediaPlayer::saveOffsetBeforeTeardown() {
@@ -596,7 +598,7 @@ void QTIMediaPlayer::doShutdown() {
   syslog(LOG_DEBUG, "QTIMediaPlayer : doShutdown");
 
   if (player) {
-    syslog(LOG_ERR, "QTIMediaPlayer : doShutdown() : ADK-MP - stop called");
+    m_stopcalled = true;
     auto res = player->Stop();
 
     if (res == adk::MediaPlayer::Failure) {
@@ -617,7 +619,11 @@ void QTIMediaPlayer::tryread_AttachementReader(size_t size_needed) {
   syslog(LOG_DEBUG, "QTIMediaPlayer : tryread_AR size_needed=%lu", size_needed);
 
   if (Attachment_Reader == nullptr) {
-    syslog(LOG_ERR, "QTIMediaPlayer : tryread_AR failed reason AR Is NullPtr");
+    syslog(LOG_ERR, "QTIMediaPlayer : tryread_AR failed reason AR Is NullPtr, calling PushEndOfStream ");
+    auto res2 = player->PushEndOfStream();
+    if (!res2) {
+      syslog(LOG_INFO, "QTIMediaPlayer : tryread_AR - PushEndOfStream failed ");
+    }
     return;
   }
   std::vector<uint8_t> bufferAttachementReader(size_needed);
@@ -691,7 +697,11 @@ void QTIMediaPlayer::tryread_AttachementReader(size_t size_needed) {
 
 void QTIMediaPlayer::tryread_IstreamReader(size_t size_needed) {
   if (Istream_Reader == nullptr) {
-    syslog(LOG_ERR, "QTIMediaPlayer ::  tryread_IR handleReadDataFailed reason : IR Is NullPtr");
+    syslog(LOG_ERR, "QTIMediaPlayer ::  tryread_IR handleReadDataFailed reason : IR Is NullPtr, Calling PushEndOfStream ");
+    auto res2 = player->PushEndOfStream();
+    if (!res2) {
+      syslog(LOG_INFO, "QTIMediaPlayer : tryread_IR  - PushEndOfStream fail ");
+    }
     return;
   }
 
@@ -1247,23 +1257,19 @@ void QTIMediaPlayer::sendPlaybackFinished() {
   // cleanUpSource();
   m_isPaused = false;
   m_playbackStartedSent = false;
-
-  uint64_t temp_id = m_currentId;
-
+  if (!m_playbackFinishedSent) {
+    m_playbackFinishedSent = true;
+    syslog(LOG_INFO, "QTIMediaPlayer::callingOnPlaybackFinished : currentId=%lu", m_currentId);
+    if (m_playerObserver) {
+      m_playerObserver->onPlaybackFinished(m_currentId);
+    }
+  }
   m_currentId = ERROR_SOURCE_ID;
   tearDownTransientPipelineElements();
   if (m_urlConverter) {
     m_urlConverter->shutdown();
   }
   m_urlConverter.reset();
-  if (!m_playbackFinishedSent) {
-    m_playbackFinishedSent = true;
-    if (m_playerObserver) {
-      syslog(LOG_INFO, "QTIMediaPlayer::callingOnPlaybackFinished : currentId=%lu", temp_id);
-      m_playerObserver->onPlaybackFinished(temp_id);
-    }
-  }
-  m_playbackFinishedSent = false;
 }
 
 void QTIMediaPlayer::sendPlaybackPaused() {
@@ -1289,19 +1295,15 @@ void QTIMediaPlayer::sendPlaybackStopped() {
     return;
   }
   syslog(LOG_INFO, "QTIMediaPlayer::callingOnPlaybackStopped : currentId=%lu", m_currentId);
-  uint64_t temp_id = m_currentId;
-
+  if (m_playerObserver && ERROR_SOURCE_ID != m_currentId) {
+    m_playerObserver->onPlaybackStopped(m_currentId);
+  }
   m_currentId = ERROR_SOURCE_ID;
   tearDownTransientPipelineElements();
   if (m_urlConverter) {
     m_urlConverter->shutdown();
   }
   m_urlConverter.reset();
-
-  if (m_playerObserver) {
-    syslog(LOG_INFO, "QTIMediaPlayer::callingOnPlaybackStopped : currentId=%lu", temp_id);
-    m_playerObserver->onPlaybackStopped(temp_id);
-  }
 }
 
 void QTIMediaPlayer::sendPlaybackError(const ErrorType& type, const std::string& error) {
@@ -1318,19 +1320,15 @@ void QTIMediaPlayer::sendPlaybackError(const ErrorType& type, const std::string&
   m_stopcalled = false;
   //IsoffsetGreaterThanZero = false;
 
-  uint64_t temp_id = m_currentId;
-
+  if (m_playerObserver) {
+    m_playerObserver->onPlaybackError(m_currentId, type, error);
+  }
   m_currentId = ERROR_SOURCE_ID;
   tearDownTransientPipelineElements();
   if (m_urlConverter) {
     m_urlConverter->shutdown();
   }
   m_urlConverter.reset();
-
-  if (m_playerObserver) {
-    syslog(LOG_INFO, "QTIMediaPlayer::callingOnPlaybackError : currentId=%lu", temp_id);
-    m_playerObserver->onPlaybackError(temp_id, type, error);
-  }
 }
 
 void QTIMediaPlayer::sendBufferUnderrun() {
@@ -1360,7 +1358,7 @@ void QTIMediaPlayer::cleanUpSource() {
   syslog(LOG_DEBUG, "QTIMediaPlayer : cleanUpSource() ");
 
   if (player) {
-    syslog(LOG_ERR, "QTIMediaPlayer : cleanUpSource() : ADK-MP - stop called");
+    m_stopcalled = true;
     auto res = player->Stop();
     if (res == adk::MediaPlayer::Failure) {
       syslog(LOG_ERR, "QTIMediaPlayer : cleanUpSource() : ADK-MP - stopFail");
@@ -1425,7 +1423,7 @@ void QTIMediaPlayer::OnEndOfStream(void) {
   }
 #endif
   // Continue playback if there is additional data.
-  if (Istream_repeat) {
+  if (Istream_Reader != nullptr && Istream_repeat) {
     Istream_Reader->clear();
     Istream_Reader->seekg(0);
     syslog(LOG_DEBUG, "QTIMediaPlayer : ADK-MP::Has additional_data stop called");
