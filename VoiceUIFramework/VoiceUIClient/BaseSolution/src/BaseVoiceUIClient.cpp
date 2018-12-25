@@ -44,7 +44,7 @@ BaseVoiceUIClient::BaseVoiceUIClient(
 }
 
 BaseVoiceUIClient::~BaseVoiceUIClient() {
-  // TODO Auto-generated destructor stub
+  syslog(LOG_INFO, "---BaseVoiceUIClient::~BaseVoiceUIClient");
 }
 
 bool BaseVoiceUIClient::Start() {

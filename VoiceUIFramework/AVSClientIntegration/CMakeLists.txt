@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.0 FATAL_ERROR)
 project(AVSClientIntegration)
 
-#add_definitions(-DGSTREAMER_MEDIA_PLAYER)
+add_definitions(-DENABLE_REVOKE_AUTH)
 
 include(../../build/BuildDefaults.cmake)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g -Wl,--no-as-needed -lpthread")
@@ -25,6 +25,8 @@ add_library(AVSClientIntegration SHARED
     src/SampleApp/InteractionManager.cpp
     src/SampleApp/UIManager.cpp
     src/SampleApp/GuiRenderer.cpp
+    src/SampleApp/RevokeAuthorizationObserver.cpp
+    src/SampleApp/SampleEqualizerModeController.cpp
     src/QTIMediaPlayer.cpp
     )
 
@@ -45,5 +47,5 @@ target_include_directories(AVSClientIntegration PUBLIC
     "${ESP_SOURCE_DIR}/include")
   
 
-target_link_libraries(AVSClientIntegration ${CURL_LIBRARIES} ${CMAKE_THREAD_LIBS_INIT} AudioResources DefaultClient CapabilitiesDelegate CBLAuthDelegate MediaPlayer SQLiteStorage ESP pthread VoiceUIClient VoiceUIIntentManager VoiceUIAudioRecorder Wakeword VoiceUIUtils jsoncpp adk-mediaplayer )
+target_link_libraries(AVSClientIntegration ${CURL_LIBRARIES} ${CMAKE_THREAD_LIBS_INIT} AudioResources DefaultClient CapabilitiesDelegate CBLAuthDelegate MediaPlayer SQLiteStorage ESP ContextManager pthread VoiceUIClient VoiceUIIntentManager VoiceUIAudioRecorder Wakeword VoiceUIUtils jsoncpp adk-mediaplayer )
 INSTALL(TARGETS AVSClientIntegration DESTINATION ${CMAKE_INSTALL_LIBDIR})

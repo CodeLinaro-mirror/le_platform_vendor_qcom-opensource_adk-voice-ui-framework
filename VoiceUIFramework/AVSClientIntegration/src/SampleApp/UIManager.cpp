@@ -31,14 +31,24 @@ namespace avsManager {
 
 using namespace alexaClientSDK;
 using namespace alexaClientSDK::avsCommon::sdkInterfaces;
-
-static const std::string AUTH_FAILED_STR =
-    "| Status : Unrecoverable authorization failure.                              |\n";
-
-static const std::string CAPABILITIES_API_FAILED_STR =
-    "| Status : Unrecoverable Capabilities API call failure.                      |\n";
+using namespace alexaClientSDK::capabilityAgents::alerts;
 
 static const std::string ENTER_LIMITED = "Entering limited interaction mode.";
+
+static const std::string REAUTHORIZE_CONFIRMATION =
+    "+----------------------------------------------------------------------------+\n"
+    "|                 Device Re-authorization Confirmation:                      |\n"
+    "|                                                                            |\n"
+    "| This operation will remove all your personal information, device settings, |\n"
+    "| and downloaded content. Are you sure you want to reauthorize your device?  |\n"
+    "|                                                                            |\n"
+    "| Press 'Y' followed by Enter to reset the device.                           |\n"
+    "| Press 'N' followed by Enter to cancel re-authorization.                    |\n"
+    "+----------------------------------------------------------------------------+\n";
+
+static const std::string RESET_WARNING =
+    "Device was reset! Please don't forget to deregister it. For more details "
+    "visit https://www.amazon.com/gp/help/customer/display.html?nodeId=201357520";
 
 UIManager::UIManager()
     : dialog_state_{DialogUXState::IDLE}, capabilities_state_{CapabilitiesObserverInterface::State::UNINITIALIZED}, capabilities_error_{CapabilitiesObserverInterface::Error::UNINITIALIZED}, auth_state_{AuthObserverInterface::State::UNINITIALIZED}, auth_check_counter_{0}, connection_status_{avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::Status::DISCONNECTED} {
@@ -71,7 +81,7 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       if (client_observer_)
         client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::IDLE);
 
-      //Turn OFF ALL LEDs
+      //Send message for IDLE LED state
       IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
       if (client_observer_)
         client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
@@ -89,10 +99,23 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       if (client_observer_)
         client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::LISTENING);
 
-      //Turn ON ALL LEDs - GREEN
+      //Send message for LISTENING LED state
       IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_LISTENING;
       if (client_observer_)
         client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+
+      //Send Direction OF Arrival Message
+      IntentManagerEvent intent_2;
+      intent_2 = IntentManagerEvent::DIRECTION_OF_ARRIVAL;
+      IntentManagerEventExtended intent_ext;
+      intent_ext.value_uint = angle;
+      if (client_observer_)
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent_2, intent_ext);
+      //Move angle to next Sector and if necessary reset it.
+      angle = +40;
+      if (angle > 360) {
+        angle = 1;
+      }
     }
 
     if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::SPEAKING == state) {
@@ -103,7 +126,7 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       if (client_observer_)
         client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::SPEAKING);
 
-      //Turn ON ALL LEDs - RED
+      //Send message for SPEAKING state
       IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_SPEAKING;
       if (client_observer_)
         client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
@@ -117,8 +140,8 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       if (client_observer_)
         client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::IDLE);
 
-      //Turn OFF ALL LEDs
-      IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
+      //Send message for SPEECH DONE LED state
+      IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_SPEECH_DONE;
       if (client_observer_)
         client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
     }
@@ -138,16 +161,16 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       if (client_observer_)
         client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::BUSY);
 
-      //Turn OFF ALL LEDs
-      IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
+      //Send message for THINKING/BUSY state
+      IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_THINKING;
       if (client_observer_)
         client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
     }
 
     //Start Recording on Audio Hal when in EXPECTING_SPEECH state
-    if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::EXPECTING_SPEECH == state) {
-      std::cout << "InteractionManager::onDialogUXStateChanged to EXPECTING_SPEECH " << std::endl;
-      syslog(LOG_INFO, " InteractionManager::onDialogUXStateChanged to EXPECTING_SPEECH ");
+    if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::EXPECTING == state) {
+      std::cout << "InteractionManager::onDialogUXStateChanged to EXPECTING " << std::endl;
+      syslog(LOG_INFO, " InteractionManager::onDialogUXStateChanged to EXPECTING ");
       //Stop ST Hal recognition
       if (wakeword_engine_)
         wakeword_engine_->StopRecognition();
@@ -159,7 +182,7 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       if (client_observer_)
         client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::EXPECTING_SPEECH);
 
-      //Turn ON ALL LEDs - GREEN
+      //Send message for LISTENING LED state
       IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_LISTENING;
       if (client_observer_)
         client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
@@ -211,6 +234,7 @@ void UIManager::onRequestAuthorization(const std::string& url, const std::string
     oss << "To authorize, browse to: '" << url << "' and enter the code: " << code;
     ConsolePrinter::prettyPrint(oss.str());
 
+    //TODO: CHECK if we still need it.
     //Send Autorization code to DisplayManager
     intent = IntentManagerEvent::DISPLAY_MANAGER_NOTIFICATION;
     IntentManagerEventExtended intent_ext;
@@ -297,10 +321,7 @@ void UIManager::onAuthStateChange(AuthObserverInterface::State newState, AuthObs
           intent_iot_ext.value_uint = 1;
           client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent_iot, intent_iot_ext);
         } break;
-        case AuthObserverInterface::State::UNRECOVERABLE_ERROR: {
-          std::ostringstream oss;
-          oss << "UNRECOVERABLE AUTHORIZATION ERROR: " << newError;
-          ConsolePrinter::prettyPrint({oss.str(), ENTER_LIMITED});
+        case AuthObserverInterface::State::UNRECOVERABLE_ERROR:
 
           IntentManagerEvent intent_iot;
           intent_iot = IntentManagerEvent::ONBOARDING_ERROR;
@@ -309,7 +330,34 @@ void UIManager::onAuthStateChange(AuthObserverInterface::State newState, AuthObs
           intent_iot_ext.str_2 = "Unrecoverable Error";
           intent_iot_ext.value_uint = 1;
           client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent_iot, intent_iot_ext);
-        } break;
+
+          switch (newError) {
+            case AuthObserverInterface::Error::SUCCESS:
+            case AuthObserverInterface::Error::UNKNOWN_ERROR:
+            case AuthObserverInterface::Error::AUTHORIZATION_FAILED:
+            case AuthObserverInterface::Error::UNAUTHORIZED_CLIENT:
+            case AuthObserverInterface::Error::SERVER_ERROR:
+            case AuthObserverInterface::Error::INVALID_REQUEST:
+            case AuthObserverInterface::Error::INVALID_VALUE:
+            case AuthObserverInterface::Error::UNSUPPORTED_GRANT_TYPE:
+            case AuthObserverInterface::Error::AUTHORIZATION_PENDING:
+            case AuthObserverInterface::Error::SLOW_DOWN:
+            case AuthObserverInterface::Error::INTERNAL_ERROR:
+            case AuthObserverInterface::Error::INVALID_CBL_CLIENT_ID: {
+              std::ostringstream oss;
+              oss << "UNRECOVERABLE AUTHORIZATION ERROR: " << newError;
+              ConsolePrinter::prettyPrint({oss.str(), ENTER_LIMITED});
+              break;
+            }
+            case AuthObserverInterface::Error::AUTHORIZATION_EXPIRED:
+              ConsolePrinter::prettyPrint(
+                  {"AUTHORIZATION FAILED", "RE-AUTHORIZATION REQUIRED", ENTER_LIMITED});
+              break;
+            case AuthObserverInterface::Error::INVALID_CODE_PAIR:
+              ConsolePrinter::prettyPrint(
+                  {"AUTHORIZATION CODE EXPIRED", "(RE)-AUTHORIZATION REQUIRED", ENTER_LIMITED});
+              break;
+          }
       }
     }
   });
@@ -339,6 +387,68 @@ void UIManager::onSetIndicator(avsCommon::avs::IndicatorState state) {
   });
 }
 
+void UIManager::onAlertStateChange(
+    const std::string& alertToken,
+    AlertObserverInterface::State state,
+    const std::string& reason) {
+  ACSDK_DEBUG9(LX("onAlertStateChange").d("alertToken", alertToken).d("state", state).d("reason", reason));
+
+  IntentManagerEvent intent;
+
+  switch (state) {
+    case AlertObserverInterface::State::READY:
+      syslog(LOG_INFO, "UIManager::onAlertStateChange() - READY ");
+      break;
+
+    case AlertObserverInterface::State::STARTED:
+      syslog(LOG_INFO, "UIManager::onAlertStateChange() - STARTED ");
+
+      //Send message for ALARM/REMINDER STARTED
+      intent = IntentManagerEvent::LED_PATTERN_ALERT;
+      if (client_observer_)
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+      break;
+
+    case AlertObserverInterface::State::SNOOZED:
+      syslog(LOG_INFO, "UIManager::onAlertStateChange() - SNOOZED ");
+
+      //Send message for IDLE LED state
+      intent = IntentManagerEvent::LED_PATTERN_IDLE;
+      if (client_observer_)
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+      break;
+
+    case AlertObserverInterface::State::STOPPED:
+      syslog(LOG_INFO, "UIManager::onAlertStateChange() - STOPPED ");
+
+      //Send message for IDLE LED state
+      intent = IntentManagerEvent::LED_PATTERN_IDLE;
+      if (client_observer_)
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+      break;
+
+    case AlertObserverInterface::State::COMPLETED:
+      syslog(LOG_INFO, "UIManager::onAlertStateChange() - COMPLETED ");
+      break;
+
+    case AlertObserverInterface::State::ERROR:
+      syslog(LOG_INFO, "UIManager::onAlertStateChange() - ERROR");
+      break;
+
+    case AlertObserverInterface::State::PAST_DUE:
+      syslog(LOG_INFO, "UIManager::onAlertStateChange() - PAST_DUE ");
+      break;
+
+    case AlertObserverInterface::State::FOCUS_ENTERED_FOREGROUND:
+      syslog(LOG_INFO, "UIManager::onAlertStateChange() - FOCUS_ENTERED_FOREGROUND");
+      break;
+
+    case AlertObserverInterface::State::FOCUS_ENTERED_BACKGROUND:
+      syslog(LOG_INFO, "UIManager::onAlertStateChange() - FOCUS_ENTERED_BACKGROUND");
+      break;
+  }
+}
+
 void UIManager::setMicrophoneOn() {
   if (wakeword_engine_)
     wakeword_engine_->StartRecognition();
@@ -358,6 +468,14 @@ void UIManager::microphoneOn() {
   executor_.submit([this]() { printState(); });
 }
 
+void UIManager::printResetWarning() {
+  executor_.submit([]() { ConsolePrinter::prettyPrint(RESET_WARNING); });
+}
+
+void UIManager::printReauthorizeConfirmation() {
+  executor_.submit([]() { ConsolePrinter::simplePrint(REAUTHORIZE_CONFIRMATION); });
+}
+
 void UIManager::printState() {
   if (connection_status_ == avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::Status::DISCONNECTED) {
     ConsolePrinter::prettyPrint("Client not connected!");
@@ -371,8 +489,8 @@ void UIManager::printState() {
       case DialogUXState::LISTENING:
         ConsolePrinter::prettyPrint("Listening...");
         return;
-      case DialogUXState::EXPECTING_SPEECH:
-        ConsolePrinter::prettyPrint("Expected Speech...");
+      case DialogUXState::EXPECTING:
+        ConsolePrinter::prettyPrint("Expecting Speech...");
         return;
       case DialogUXState::THINKING:
         ConsolePrinter::prettyPrint("Thinking...");
@@ -415,8 +533,18 @@ void UIManager::restartSVA() {
 }
 
 void UIManager::shutdown() {
-  if (wakeword_engine_)
+  syslog(LOG_INFO, "UIManager::shutdown() - Remove AVS session from Wakeword Engine ");
+  if (wakeword_engine_) {
     wakeword_engine_->StopRecognition();
+    wakeword_engine_->RemoveObserver(VoiceUIClientID::AVS_SOLUTION);
+  }
+}
+
+void UIManager::onLogout() {
+  syslog(LOG_INFO, " UIManager::onLogout() - AVS LOGOUT was DONE. Restart AVS Services ");
+
+  //Restart Client
+  client_observer_->RequestRestartClient(VoiceUIClientID::AVS_SOLUTION);
 }
 
 }  // namespace avsManager

@@ -27,7 +27,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 /*************************************************************
  *  @file    QTIMediaPlayer.h
- *  @brief   
+ *  @brief
  *
  *  DESCRIPTION
  *
@@ -45,6 +45,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <string>
 #include <thread>
 
+#include <AVSCommon/SDKInterfaces/Audio/EqualizerInterface.h>
 #include <AVSCommon/SDKInterfaces/HTTPContentFetcherInterfaceFactoryInterface.h>
 #include <AVSCommon/SDKInterfaces/SpeakerInterface.h>
 #include <AVSCommon/Utils/MediaPlayer/MediaPlayerInterface.h>
@@ -67,6 +68,7 @@ class QTIMediaPlayer
     : public avsCommon::utils::RequiresShutdown,
       public avsCommon::utils::mediaPlayer::MediaPlayerInterface,
       public avsCommon::sdkInterfaces::SpeakerInterface,
+      public avsCommon::sdkInterfaces::audio::EqualizerInterface,
       public playlistParser::UrlContentToAttachmentConverter::ErrorObserverInterface,
       public std::enable_shared_from_this<QTIMediaPlayer> {
  public:
@@ -80,8 +82,9 @@ class QTIMediaPlayer
   static std::shared_ptr<QTIMediaPlayer> create(
       std::shared_ptr<avsCommon::sdkInterfaces::HTTPContentFetcherInterfaceFactoryInterface> contentFetcherFactory =
           nullptr,
+      bool enableEqualizer = false,
       avsCommon::sdkInterfaces::SpeakerInterface::Type type =
-          avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SYNCED,
+          avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SPEAKER_VOLUME,
       std::string name = "");
 
   //Adk-QTIMediaPlayer instance
@@ -91,6 +94,13 @@ class QTIMediaPlayer
 
   //Destructor
   ~QTIMediaPlayer();
+
+  /// @name Overridden EqualizerInterface methods.
+  /// @{
+  void setEqualizerBandLevels(avsCommon::sdkInterfaces::audio::EqualizerBandLevelMap bandLevelMap) override;
+  int getMinimumBandLevel() override;
+  int getMaximumBandLevel() override;
+  /// }@
 
   /// @name Overridden MediaPlayerInterface#endif methods.
   /// @{
@@ -134,7 +144,6 @@ class QTIMediaPlayer
 
   void SetPreviousCb(std::function<void(void)> onPreviousCb);
 
-
  private:
   /**
      * Constructor.
@@ -144,6 +153,7 @@ class QTIMediaPlayer
      */
   QTIMediaPlayer(
       std::shared_ptr<avsCommon::sdkInterfaces::HTTPContentFetcherInterfaceFactoryInterface> contentFetcherFactory,
+      bool enableEqualizer,
       avsCommon::sdkInterfaces::SpeakerInterface::Type type,
       std::string name);
 
@@ -158,7 +168,7 @@ class QTIMediaPlayer
      * Stops the currently playing audio and removes the transient elements.  The transient elements
      * are appsrc and decoder.
      */
-  void tearDownTransientPipelineElements();
+  void tearDownTransientPipelineElements(bool notifyStop);
 
   /**
      * Send tags that are found in the stream to the observer.
@@ -380,6 +390,9 @@ class QTIMediaPlayer
 
   /// Used to create objects that can fetch remote HTTP content.
   std::shared_ptr<avsCommon::sdkInterfaces::HTTPContentFetcherInterfaceFactoryInterface> m_contentFetcherFactory;
+
+  /// Flag indicating if equalizer is enabled for this Media Player
+  bool m_equalizerEnabled;
 
   /// The Speaker type.
   avsCommon::sdkInterfaces::SpeakerInterface::Type m_speakerType;

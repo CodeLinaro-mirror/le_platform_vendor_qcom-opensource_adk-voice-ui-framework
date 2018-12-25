@@ -56,12 +56,12 @@ bool ModularVoiceUIClient::Configure() {
   //Check if Modular Solution is enabled
   auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
   if (voice_ui_config) {
-    bool is_enable = voice_ui_config->ReadWithDefault<int>(true, voiceUIUtils::Keys::k_modular_status_);
-    //TODO ENABLE OR DISABLE CLIENT base_client_manager_->SetActive(is_enable);
+    bool is_enable = voice_ui_config->ReadWithDefault<bool>(true, voiceUIUtils::Keys::k_modular_status_);
     if (!is_enable) {
-      syslog(LOG_ERR, "ModularVoiceUIClient::Configure() - Modular Solution DISABLED");
+      syslog(LOG_ERR, "ModularVoiceUIClient::Configure() - Modular Solution DISABLED (Check VoiceUI Database)");
       return false;
     }
+    //base_client_manager_->SetActive(is_enable);
   } else {
     syslog(LOG_ERR, "ModularVoiceUIClient::Configure() - VoiceUIConfig not Initialized");
     //TODO ENABLE OR DISABLE CLIENT base_client_manager_->SetActive(is_enable);

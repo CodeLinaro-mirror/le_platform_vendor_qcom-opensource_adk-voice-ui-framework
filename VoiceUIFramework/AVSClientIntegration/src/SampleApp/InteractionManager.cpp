@@ -27,17 +27,19 @@ namespace voiceUIFramework {
 namespace avsManager {
 
 using namespace alexaClientSDK;
+using namespace alexaClientSDK::avsCommon::avs;
 
 InteractionManager::InteractionManager(
     std::shared_ptr<defaultClient::DefaultClient> client,
     std::shared_ptr<avsManager::UIManager> userInterface,
     capabilityAgents::aip::AudioProvider holdToTalkAudioProvider,
     capabilityAgents::aip::AudioProvider tapToTalkAudioProvider,
+    std::shared_ptr<avsManager::GuiRenderer> guiRenderer,
     capabilityAgents::aip::AudioProvider wakeWordAudioProvider,
     std::shared_ptr<alexaClientSDK::esp::ESPDataProviderInterface> espProvider,
     std::shared_ptr<esp::ESPDataModifierInterface> espModifier,
     std::shared_ptr<avsCommon::sdkInterfaces::CallManagerInterface> callManager)
-    : RequiresShutdown{"InteractionManager"}, avs_client_{client}, userinterface_manager_{userInterface}, hold_to_talk_audio_provider_{holdToTalkAudioProvider}, tap_to_talk_audio_provider_{tapToTalkAudioProvider}, wakeword_audio_provider_{wakeWordAudioProvider}, is_hold_occurring_{false}, is_tap_occurring_{false}, is_mic_on_{false} {
+    : RequiresShutdown{"InteractionManager"}, avs_client_{client}, userinterface_manager_{userInterface}, m_guiRenderer{guiRenderer}, hold_to_talk_audio_provider_{holdToTalkAudioProvider}, tap_to_talk_audio_provider_{tapToTalkAudioProvider}, wakeword_audio_provider_{wakeWordAudioProvider}, is_hold_occurring_{false}, is_tap_occurring_{false}, is_mic_on_{false} {
   if (wakeword_audio_provider_) {
     is_mic_on_ = true;
   }
@@ -65,19 +67,56 @@ void InteractionManager::stopForegroundActivity() {
 }
 
 void InteractionManager::playbackPlay() {
-  executor_.submit([this]() {auto tempM_client = avs_client_.lock(); tempM_client->getPlaybackRouter()->playButtonPressed(); });
+  executor_.submit([this]() { auto tempM_client = avs_client_.lock(); tempM_client->getPlaybackRouter()->buttonPressed(PlaybackButton::PLAY); });
 }
 
 void InteractionManager::playbackPause() {
-  executor_.submit([this]() {auto tempM_client = avs_client_.lock(); tempM_client->getPlaybackRouter()->pauseButtonPressed(); });
+  executor_.submit([this]() { auto tempM_client = avs_client_.lock(); tempM_client->getPlaybackRouter()->buttonPressed(PlaybackButton::PAUSE); });
 }
 
 void InteractionManager::playbackNext() {
-  executor_.submit([this]() {auto tempM_client = avs_client_.lock(); tempM_client->getPlaybackRouter()->nextButtonPressed(); });
+  executor_.submit([this]() { auto tempM_client = avs_client_.lock(); tempM_client->getPlaybackRouter()->buttonPressed(PlaybackButton::NEXT); });
 }
 
 void InteractionManager::playbackPrevious() {
-  executor_.submit([this]() {auto tempM_client = avs_client_.lock(); tempM_client->getPlaybackRouter()->previousButtonPressed(); });
+  executor_.submit([this]() { auto tempM_client = avs_client_.lock(); tempM_client->getPlaybackRouter()->buttonPressed(PlaybackButton::PREVIOUS); });
+}
+
+void InteractionManager::playbackSkipForward() {
+  executor_.submit([this]() { auto tempM_client = avs_client_.lock(); tempM_client->getPlaybackRouter()->buttonPressed(PlaybackButton::SKIP_FORWARD); });
+}
+
+void InteractionManager::playbackSkipBackward() {
+  executor_.submit([this]() { auto tempM_client = avs_client_.lock(); tempM_client->getPlaybackRouter()->buttonPressed(PlaybackButton::SKIP_BACKWARD); });
+}
+
+void InteractionManager::playbackShuffle() {
+  sendGuiToggleEvent(GuiRenderer::TOGGLE_NAME_SHUFFLE, PlaybackToggle::SHUFFLE);
+}
+
+void InteractionManager::playbackLoop() {
+  sendGuiToggleEvent(GuiRenderer::TOGGLE_NAME_LOOP, PlaybackToggle::LOOP);
+}
+
+void InteractionManager::playbackRepeat() {
+  sendGuiToggleEvent(GuiRenderer::TOGGLE_NAME_REPEAT, PlaybackToggle::REPEAT);
+}
+
+void InteractionManager::playbackThumbsUp() {
+  sendGuiToggleEvent(GuiRenderer::TOGGLE_NAME_THUMBSUP, PlaybackToggle::THUMBS_UP);
+}
+
+void InteractionManager::playbackThumbsDown() {
+  sendGuiToggleEvent(GuiRenderer::TOGGLE_NAME_THUMBSDOWN, PlaybackToggle::THUMBS_DOWN);
+}
+
+void InteractionManager::sendGuiToggleEvent(const std::string& toggleName, PlaybackToggle toggleType) {
+  bool action = false;
+  if (m_guiRenderer) {
+    action = !m_guiRenderer->getGuiToggleState(toggleName);
+  }
+  executor_.submit(
+      [this, toggleType, action]() { auto tempM_client = avs_client_.lock(); tempM_client->getPlaybackRouter()->togglePressed(toggleType, action); });
 }
 
 void InteractionManager::adjustVolume(avsCommon::sdkInterfaces::SpeakerInterface::Type type, int8_t delta) {
@@ -137,6 +176,20 @@ void InteractionManager::setMute(avsCommon::sdkInterfaces::SpeakerInterface::Typ
     std::future<bool> future = tempM_client->getSpeakerManager()->setMute(type, mute);
     future.get();
   });
+}
+
+void InteractionManager::resetDevice() {
+  // This is a blocking operation. No interaction will be allowed during / after resetDevice
+  auto result = executor_.submit([this]() {
+    auto tempM_client = avs_client_.lock();
+    tempM_client->getRegistrationManager()->logout();
+    userinterface_manager_->printResetWarning();
+  });
+  result.wait();
+}
+
+void InteractionManager::confirmReauthorizeDevice() {
+  executor_.submit([this]() { userinterface_manager_->printReauthorizeConfirmation(); });
 }
 
 void InteractionManager::onDialogUXStateChanged(DialogUXState state) {

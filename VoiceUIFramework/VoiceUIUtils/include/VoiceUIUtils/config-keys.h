@@ -57,16 +57,12 @@ class Keys {
   static constexpr const char* k_framework_default_client_ = "voiceui.ffv.default.client";
   /** @brief Define is Voice UI framework is enable or disable*/
   static constexpr const char* k_framework_status_ = "voiceui.ffv.status.enabled";
-  /** @brief Define number of full client solutions available on platform*/
-  static constexpr const char* k_framework_status_num_of_fs_ = "voiceui.framework.num.of.fullclients";
-  /** @brief List containing information about all voice UI clients*/
-  static constexpr const char* k_framework_fs_info_ = "voiceui.framework.fullclients.info";
   /** @brief Define if voice command logging(pcm dump) is enable or disable*/
   static constexpr const char* k_framework_voice_dump_status_ = "voiceui.ffv.voice.dump.enabled";
   /** @brief Define path for voice dump files*/
   static constexpr const char* k_framework_voice_dump_path_ = "voiceui.ffv.voice.dump.path";
   /** @brief Multiple wakeword engine, client concurrency*/
-  static constexpr const char* k_framework_client_concurrency_ = "voiceui.framework.clientconcurrency";
+  static constexpr const char* k_framework_client_concurrency_ = "voiceui.ffv.clientconcurrency";
 
   /** @brief Define if AVS is enable or disable*/
   static constexpr const char* k_avs_status_ = "voiceui.avs.enabled";
@@ -116,12 +112,14 @@ class Keys {
   /** @brief Define TTS client selection*/
   static constexpr const char* k_modular_tts_selected_ = "voiceui.modular.ttsprovider.selected";
 
+  /** @brief Define QTi Local ASR sound model*/
+  static constexpr const char* k_modular_qtiasr_soundmodel_ = "voiceui.modular.qtiasr.soundmodel";
   /** @brief Define threshold for local ASR engine*/
-  const char* k_modular_qtiasr_threshold_ = "voiceui.modular.qtiasr.threshold";
+  static constexpr const char* k_modular_qtiasr_threshold_ = "voiceui.modular.qtiasr.threshold";
   /** @brief Define ending count for local ASR engine*/
-  const char* k_modular_qtiasr_endingcount_ = "voiceui.modular.qtiasr.endingcount";
+  static constexpr const char* k_modular_qtiasr_maxpause_ = "voiceui.modular.qtiasr.maxpause";
   /** @brief Define timeout for local ASR engine*/
-  const char* k_modular_qtiasr_timeout_ = "voiceui.modular.qtiasr.timeout";
+  static constexpr const char* k_modular_qtiasr_timeout_ = "voiceui.modular.qtiasr.timeout";
 };
 
 }  // namespace voiceUIUtils

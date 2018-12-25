@@ -34,7 +34,9 @@
 #include <AVSCommon/SDKInterfaces/SpeakerManagerObserverInterface.h>
 #include <AVSCommon/Utils/SDKVersion.h>
 #include <AVSCommon/Utils/Threading/Executor.h>
+#include <Alerts/AlertObserverInterface.h>
 #include <CBLAuthDelegate/CBLAuthRequesterInterface.h>
+#include <RegistrationManager/RegistrationObserverInterface.h>
 
 #include <AVSClientIntegration/SampleApp/ConsolePrinter.h>
 #include <AudioRecorder/AudioRecorderInterface.h>
@@ -49,6 +51,7 @@ namespace voiceUIFramework {
 namespace avsManager {
 
 using namespace alexaClientSDK;
+using namespace alexaClientSDK::capabilityAgents::alerts;
 
 /**
  * This class manages the states that the user will see when interacting with the Sample Application. For now, it simply
@@ -62,7 +65,9 @@ class UIManager
       public avsCommon::sdkInterfaces::SingleSettingObserverInterface,
       public avsCommon::sdkInterfaces::SpeakerManagerObserverInterface,
       public avsCommon::sdkInterfaces::NotificationsObserverInterface,
-      public authorization::cblAuthDelegate::CBLAuthRequesterInterface {
+      public authorization::cblAuthDelegate::CBLAuthRequesterInterface,
+      public registrationManager::RegistrationObserverInterface,
+      public AlertObserverInterface {
  public:
   /**
      * Constructor.
@@ -108,6 +113,16 @@ class UIManager
       avsCommon::sdkInterfaces::CapabilitiesObserverInterface::Error newError) override;
   /// }
 
+  /// @name RegistrationObserverInterface Functions
+  /// @{
+  void onLogout() override;
+  /// @}
+
+  /// @name AlertObserverInterface Methods
+  /// @{
+  void onAlertStateChange(const std::string& token, AlertObserverInterface::State state, const std::string& reason) override;
+  /// @}
+
   /**
      * Notifies the user that the microphone is off.
      */
@@ -117,6 +132,16 @@ class UIManager
      * Prints the state that Alexa is currenty in.
      */
   void microphoneOn();
+
+  /**
+   * Prints a warning that the customer still has to manually deregister the device.
+   */
+  void printResetWarning();
+
+  /**
+   * Prints a confirmation message prompting the user to confirm their intent to reauthorize the device.
+   */
+  void printReauthorizeConfirmation();
 
   //QTI Adding Qualcomm Audio interfaces (ST HAL and Audio HAL)
   void addQTIInterfaces(
@@ -174,6 +199,9 @@ class UIManager
   std::shared_ptr<voiceUIFramework::wakeword::WakeWordInterface> wakeword_engine_;
   std::shared_ptr<voiceUIFramework::audioRecorder::AudioRecorderInterface> audio_recorder_;
   std::shared_ptr<voiceUIFramework::voiceUIClient::ClientObserver> client_observer_;
+
+  //Hack for Direction of arrival Angule
+  int angle;
 };
 
 }  // namespace avsManager

@@ -94,6 +94,7 @@ namespace voiceUIIntentManager {
 #define SIGNAL_NOTIFICATION "notification"
 #define SIGNAL_DB_UPDATED "voiceui_db_updated"
 #define SIGNAL_AVS_AUTHENTICATE "authenticate_avs"
+#define SIGNAL_SET_AVS_LOCALE "set_avs_locale"
 #define SIGNAL_ONBOARDING_ERROR "onboarding_error"
 #define SIGNAL_ONBOARDING_SUCCESS "onboarding_success"
 
@@ -136,6 +137,7 @@ namespace voiceUIIntentManager {
 #define VARIANT_NAME_TEMPERATURE "temperature"
 #define VARIANT_NAME_STATE "state"
 #define VARIANT_NAME_STATUS "status"
+#define VARIANT_NAME_WAKEWORD_STATUS "wakewordstatus"
 #define VARIANT_NAME_PATTERN "pattern"
 #define VARIANT_NAME_GROUP "group"
 #define VARIANT_NAME_MUTE "mute"

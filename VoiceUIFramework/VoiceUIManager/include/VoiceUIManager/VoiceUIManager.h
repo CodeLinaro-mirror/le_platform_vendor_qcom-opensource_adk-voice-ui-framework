@@ -87,6 +87,9 @@ class VoiceUIManager : public voiceUIFramework::voiceUIClient::ClientObserver, p
   //Sends Intent from Voice UI Client
   virtual void SendIntent(VoiceUIClientID client_id, IntentManagerEvent intent);
   virtual void SendIntent(VoiceUIClientID client_id, IntentManagerEvent intent, IntentManagerEventExtended intent_ext);
+  //Request Client Restart
+  virtual void RequestRestartClient(VoiceUIClientID client_id);
+
   /* IntentObserver Interface */
   // Receives intents received by Voice UI IntentManager
   virtual void IntentReceived(IntentManagerEvent &intent);

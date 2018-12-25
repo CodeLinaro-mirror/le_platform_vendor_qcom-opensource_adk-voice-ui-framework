@@ -47,18 +47,20 @@ BaseClientManager::BaseClientManager(
 }
 
 BaseClientManager::~BaseClientManager() {
-  // TODO Auto-generated destructor stub
+  syslog(LOG_INFO, "---BaseClientManager::~BaseClientManager");
 }
 
 bool BaseClientManager::IsActive() {
   std::lock_guard<std::mutex> lock(mu);
-  syslog(LOG_DEBUG, "BaseClientManager::IsActive() = %d", active_);
+  syslog(LOG_DEBUG, "BaseClientManager::IsActive() = %d - ClientID = %s", active_, ClientIDToString(client_id_).c_str());
   return active_;
 }
 
 bool BaseClientManager::SetActive(bool state) {
   std::lock_guard<std::mutex> lock(mu);
   int result = 0;
+
+  syslog(LOG_DEBUG, "BaseClientManager::ClientID = %s - New State = %d", ClientIDToString(client_id_).c_str(), state);
 
   if (active_ == state) {
     syslog(LOG_DEBUG, "BaseClientManager::Prev state %d, New state %d, Nothing to be done", active_, state);

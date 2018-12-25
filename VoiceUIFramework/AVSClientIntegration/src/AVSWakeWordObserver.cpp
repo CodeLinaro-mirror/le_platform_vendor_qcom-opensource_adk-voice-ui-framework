@@ -110,7 +110,7 @@ void AVSWakeWordObserver::StartRecognitionComplete() {
 
 void AVSWakeWordObserver::OnNewVoiceBufferReceived(void* buf, size_t size) {
   //TODO: Platform Independent size_t conversion to uint - loss less
-  syslog(LOG_DEBUG, "AVSWakeWordObserver::OnNewVoiceBuffer - Received buffer size =%d\n", size);
+  syslog(LOG_DEBUG, "AVSWakeWordObserver::OnNewVoiceBuffer - Received buffer size =%d\n", (int)size);
 
   // write to AVS inputStream
   audioBufferWriter_->write(buf, size / 2);
@@ -145,8 +145,8 @@ void AVSWakeWordObserver::OnKeywordDetected(voiceUIFramework::wakeword::KwdDetec
   if (temp_client) {
     // Report to AVS in samples not Bytes
     //
-    alexaClientSDK::avsCommon::avs::AudioInputStream::Index aipBegin = std::round(res.keyword_start_index_/WORD_SIZE);
-    alexaClientSDK::avsCommon::avs::AudioInputStream::Index aipEnd = std::round(res.keyword_end_index_/WORD_SIZE);
+    alexaClientSDK::avsCommon::avs::AudioInputStream::Index aipBegin = std::round(res.keyword_start_index_ / WORD_SIZE);
+    alexaClientSDK::avsCommon::avs::AudioInputStream::Index aipEnd = std::round(res.keyword_end_index_ / WORD_SIZE);
 
     auto startRecognition = false;
 
@@ -158,7 +158,9 @@ void AVSWakeWordObserver::OnKeywordDetected(voiceUIFramework::wakeword::KwdDetec
     alexaClientSDK::capabilityAgents::aip::AudioProvider wakeWordAudioProvider(stream_, compatible_audio_format_,
         alexaClientSDK::capabilityAgents::aip::ASRProfile::NEAR_FIELD, wakeAlwaysReadable, wakeCanOverride, wakeCanBeOverridden);
 
-    startRecognition = (temp_client->notifyOfWakeWord(wakeWordAudioProvider, aipBegin, aipEnd, "ALEXA")).get();
+    // TODO(ACSDK-1976): We need to take into consideration the keyword duration.
+    auto startOfSpeechTimestamp = std::chrono::steady_clock::now();
+    startRecognition = (temp_client->notifyOfWakeWord(wakeWordAudioProvider, aipBegin, aipEnd, "ALEXA", startOfSpeechTimestamp)).get();
     std::cout << "#@@@@@@@@@@@@@# ############# Indices - Start= " << aipBegin << " - END= " << aipEnd << std::endl;
 
     //Restart ST Hal Keyword Recognition and bring Audio input processor to IDLE state if it fails to send Recognize Event.

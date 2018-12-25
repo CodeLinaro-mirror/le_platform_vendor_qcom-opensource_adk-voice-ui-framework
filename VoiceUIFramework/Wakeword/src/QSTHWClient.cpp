@@ -1110,7 +1110,7 @@ std::string pa_qst_session_data::get_soundmodel_path() {
         QSTHWClient::global_wakeword_params.find(voiceUIUtils::Keys::k_avs_sound_model_);
     return it->second;
   }
-  if (clientid == VoiceUIClientID::MODULAR_SOLUTION_QC) {
+  if (clientid == VoiceUIClientID::MODULAR_SOLUTION) {
     auto it =
         QSTHWClient::global_wakeword_params.find(voiceUIUtils::Keys::k_modular_sound_model_);
     return it->second;
@@ -1127,7 +1127,7 @@ int pa_qst_session_data::get_kw_buffer_duration_in_ms() {
   if (clientid == VoiceUIClientID::AVS_SOLUTION) {
     return 2000;
   }
-  if (clientid == VoiceUIClientID::MODULAR_SOLUTION_QC) {
+  if (clientid == VoiceUIClientID::MODULAR_SOLUTION) {
     return 0;
   }
   syslog(LOG_INFO, "--pa_qst_session_data::get_kw_buffer_duration_in_ms");
@@ -1144,7 +1144,7 @@ int pa_qst_session_data::get_first_stage_confidence_level() {
         voiceUIUtils::Keys::k_avs_stage1_confidence_);
     if (it != QSTHWClient::global_wakeword_params.end())
       return std::stoi(it->second);
-  }else if (clientid == VoiceUIClientID::MODULAR_SOLUTION_QC) {
+  }else if (clientid == VoiceUIClientID::MODULAR_SOLUTION) {
     auto it = QSTHWClient::global_wakeword_params.find(
         voiceUIUtils::Keys::k_modular_stage1_confidence_);
     if (it != QSTHWClient::global_wakeword_params.end())
@@ -1200,7 +1200,7 @@ bool QSTHWClient::AddObserver(
   }
 
   switch (client_id) {
-    case VoiceUIClientID::MODULAR_SOLUTION_QC:
+    case VoiceUIClientID::MODULAR_SOLUTION:
     case VoiceUIClientID::AVS_SOLUTION: {
       // If the client data map is empty, pst is to be intilised
       if (client_data_map_.empty()) {

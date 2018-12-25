@@ -135,6 +135,8 @@ class ClientObserver {
   //Send Intent from Voice UI Client
   virtual void SendIntent(VoiceUIClientID client_id, IntentManagerEvent intent) = 0;
   virtual void SendIntent(VoiceUIClientID client_id, IntentManagerEvent intent, IntentManagerEventExtended intent_ext) = 0;
+  //Request Client Restart
+  virtual void RequestRestartClient(VoiceUIClientID client_id) = 0;
 };
 
 }  // namespace voiceUIClient

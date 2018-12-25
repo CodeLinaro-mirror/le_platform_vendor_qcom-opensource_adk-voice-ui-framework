@@ -150,7 +150,7 @@ void VoiceUIManager::ActiveStatus(VoiceUIClientID client_id, bool state) {
           voice_ui_intent_manager_->SendIntent(intent, intent_ext);
         }
       } break;
-      case VoiceUIClientID::MODULAR_SOLUTION_QC: {
+      case VoiceUIClientID::MODULAR_SOLUTION: {
         if (voice_ui_config->Write<bool>(state, voiceUIUtils::Keys::k_modular_status_)) {
           // Send database Updated
           IntentManagerEvent intent;
@@ -199,6 +199,38 @@ void VoiceUIManager::SendIntent(VoiceUIClientID client_id, IntentManagerEvent in
   }
 }
 
+void VoiceUIManager::RequestRestartClient(VoiceUIClientID client_id) {
+  syslog(LOG_INFO, "VoiceUIManager::RequestClientRestart - client_id: %s", ClientIDToString(client_id).c_str());
+
+  //TODO restart on the FLY
+
+  //  //Stop client
+  //  if (!StopClient(client_id)) {
+  //    syslog(LOG_ERR, "VoiceUIManager::RequestClientRestart - Fail to STOP/Delete client:", ClientIDToString(client_id).c_str());
+  //  }
+  //Sleep for 8 seconds
+  //  std::this_thread::sleep_for(std::chrono::milliseconds(8000));
+  //  syslog(LOG_INFO, "VoiceUIManager::RequestClientRestart - Restarting Client:", ClientIDToString(client_id).c_str());
+
+  //  bool ret = false;
+  //  switch (client_id) {
+  //    case VoiceUIClientID::AVS_SOLUTION:
+  //      //Re create and restart AVS client - Wakeword embeeded = FALSE
+  //      ret = CreateClient(client_id, false);
+  //      break;
+  //    case VoiceUIClientID::MODULAR_SOLUTION:
+  //      //Re create and restart Modular Client client - Wakeword embeeded = FALSE
+  //      ret = CreateClient(client_id, false);
+  //      break;
+  //    default:
+  //      syslog(LOG_ERR, "VoiceUIManager::RequestClientRestart  - CreateClient: %s Unsupported", ClientIDToString(client_id).c_str());
+  //      break;
+  //  }
+  //  if (!ret) {
+  //    syslog(LOG_ERR, "VoiceUIManager::RequestClientRestart - Fail to Create Client:", ClientIDToString(client_id).c_str());
+  //  }
+}
+
 void VoiceUIManager::IntentReceived(IntentManagerEvent &intent) {
   syslog(LOG_INFO, "VoiceUIManager::IntentReceived - Intent: %s", IntentManagerEventToString(intent).c_str());
 
@@ -245,27 +277,33 @@ void VoiceUIManager::IntentReceived(IntentManagerEvent &intent, IntentManagerEve
   if (intent == IntentManagerEvent::VOICEUI_STATUS) {
     syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - VOICEUI_STATUS");
     auto clientid = StringToClientID(intent_ext.str_1);
-    auto enable = intent_ext.bool_state;
+    auto status = intent_ext.bool_state_1;
+    auto wakeword_status = intent_ext.bool_state_2;
     auto client = client_map_.find(ClientIDToIndex(clientid));
     if (client != client_map_.end()) {
       if (nullptr != client->second) {
-        syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - client %s Enable %d", ClientIDToString(clientid), enable);
-        client->second->SetActive(enable);
+        syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - client %s Enable %d", ClientIDToString(clientid).c_str(), status);
+        client->second->SetActive(status);
       }
     } else {
       syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - Client Not Found");
     }
-    return;
+  } else if (intent == IntentManagerEvent::SET_DEFAULT_CLIENT) {
+    auto clientid = StringToClientID(intent_ext.str_1);
+    syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - SET_DEFAULT_CLIENT %s", ClientIDToString(clientid).c_str());
+    default_client_id_ = clientid;
   }
-  syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - Sending intent for ALL Clients");
-
-  // Get an iterator pointing to beginning of map
-  std::unordered_map<int, std::shared_ptr<BaseVoiceUIClient>>::iterator it = client_map_.begin();
-  // Iterate over all items on map to broadcast event/command to all Voice UI Clients
-  while (it != client_map_.end()) {
-    if (nullptr != it->second) {
-      it->second->IntentReceived(intent, intent_ext);
-      it++;
+  //Events for all clients
+  else {
+    syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - Sending intent for ALL Clients");
+    // Get an iterator pointing to beginning of map
+    std::unordered_map<int, std::shared_ptr<BaseVoiceUIClient>>::iterator it = client_map_.begin();
+    // Iterate over all items on map to broadcast event/command to all Voice UI Clients
+    while (it != client_map_.end()) {
+      if (nullptr != it->second) {
+        it->second->IntentReceived(intent, intent_ext);
+        it++;
+      }
     }
   }
 }
@@ -302,7 +340,7 @@ bool VoiceUIManager::CreateClient(VoiceUIClientID client_id, bool wake_word_embe
 
   switch (client_id) {
 #ifdef MODULAR_CLIENT_ENABLED
-    case VoiceUIClientID::MODULAR_SOLUTION_QC: {
+    case VoiceUIClientID::MODULAR_SOLUTION: {
       client = std::make_shared<ModularVoiceUIClient>(shared_from_this(), client_id, wake_word_embedded);
     } break;
 #endif
@@ -351,14 +389,15 @@ bool VoiceUIManager::StartClient(VoiceUIClientID client_id) {
   return false;
 }
 
-//TODO: VERIFY HOW TO STOP CLIENT WHEN ENABLE STATUS IS CHANGED
 bool VoiceUIManager::StopClient(VoiceUIClientID client_id) {
   auto client = client_map_.find(ClientIDToIndex(client_id));
-
   if (client != client_map_.end()) {
     syslog(LOG_INFO, "VoiceUIManager::StopClient - Client: %s", ClientIDToString(client_id).c_str());
     if (nullptr != client->second) {
       client->second->Stop();
+      client->second->Shutdown();
+      //Delete client from client List
+      client_map_.erase(client);
     }
     return true;
   } else {

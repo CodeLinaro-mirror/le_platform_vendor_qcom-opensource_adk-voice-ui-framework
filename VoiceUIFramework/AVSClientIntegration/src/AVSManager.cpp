@@ -62,6 +62,9 @@ static const size_t BUFFER_SIZE_IN_SAMPLES = (SAMPLE_RATE_HZ)*AMOUNT_OF_AUDIO_DA
 /// Key for the root node value containing configuration values for SampleApp.
 static const std::string SAMPLE_APP_CONFIG_KEY("sampleApp");
 
+/// Key for the root node value containing configuration values for Equalizer.
+static const std::string EQUALIZER_CONFIG_KEY("equalizer");
+
 /// Key for the @c firmwareVersion value under the @c SAMPLE_APP_CONFIG_KEY configuration node.
 static const std::string FIRMWARE_VERSION_KEY("firmwareVersion");
 
@@ -91,24 +94,6 @@ static const std::string TAG("SampleApplication");
  * @param The event string for this @c LogEntry.
  */
 #define LX(event) alexaClientSDK::avsCommon::utils::logger::LogEntry(TAG, event)
-
-/// A set of all log levels.
-static const std::set<alexaClientSDK::avsCommon::utils::logger::Level> allLevels = {
-    alexaClientSDK::avsCommon::utils::logger::Level::DEBUG9,
-    alexaClientSDK::avsCommon::utils::logger::Level::DEBUG8,
-    alexaClientSDK::avsCommon::utils::logger::Level::DEBUG7,
-    alexaClientSDK::avsCommon::utils::logger::Level::DEBUG6,
-    alexaClientSDK::avsCommon::utils::logger::Level::DEBUG5,
-    alexaClientSDK::avsCommon::utils::logger::Level::DEBUG4,
-    alexaClientSDK::avsCommon::utils::logger::Level::DEBUG3,
-    alexaClientSDK::avsCommon::utils::logger::Level::DEBUG2,
-    alexaClientSDK::avsCommon::utils::logger::Level::DEBUG1,
-    alexaClientSDK::avsCommon::utils::logger::Level::DEBUG0,
-    alexaClientSDK::avsCommon::utils::logger::Level::INFO,
-    alexaClientSDK::avsCommon::utils::logger::Level::WARN,
-    alexaClientSDK::avsCommon::utils::logger::Level::ERROR,
-    alexaClientSDK::avsCommon::utils::logger::Level::CRITICAL,
-    alexaClientSDK::avsCommon::utils::logger::Level::NONE};
 
 std::string config_path_json_;          //= "/data/AlexaClientSDKConfig.json";
 std::string avs_client_id_;             // = "amzn1.application-oa2-client.1a726446b84c43c191ee3ec166f0d338";
@@ -180,6 +165,10 @@ AVSManager::~AVSManager() {
     interaction_manager_->shutdown();
   }
 
+  if (userinterface_manager_) {
+    userinterface_manager_->shutdown();
+  }
+
   // Now it's safe to shut down the MediaPlayers.
   for (auto& mediaPlayer : adapter_mediaplayers_) {
     mediaPlayer->shutdown();
@@ -202,6 +191,14 @@ AVSManager::~AVSManager() {
   if (ringtone_mediaplayer_) {
     ringtone_mediaplayer_->shutdown();
   }
+
+  avsCommon::avs::initialization::AlexaClientSDKInit::uninitialize();
+
+  //AudioRecorder
+  if (audio_recorder_)
+    audio_recorder_->Shutdown();
+
+  //wakeword->removeObserver is done at UIManager::shutdown()
 
   syslog(LOG_INFO, "AVSManager::~AVSManager() - DONE");
 }
@@ -229,15 +226,20 @@ AVSManager::MediaPlayerRegistration::MediaPlayerRegistration(
 }
 
 bool AVSManager::createMediaPlayersForAdapters(
-    std::shared_ptr<avsCommon::utils::libcurlUtils::HTTPContentFetcherFactory> httpContentFetcherFactory,
+    std::shared_ptr<avsCommon::utils::libcurlUtils::HTTPContentFetcherFactory> http_content_fetcher_factory,
+    std::shared_ptr<defaultClient::EqualizerRuntimeSetup> equalizerRuntimeSetup,
     std::vector<std::shared_ptr<avsCommon::sdkInterfaces::SpeakerInterface>>& additionalSpeakers) {
   for (auto& entry : player_to_media_player_map_) {
-    auto mediaPlayer = entry.second.second(httpContentFetcherFactory, entry.second.first, entry.first + "QTIMediaPlayer");
+    auto mediaPlayer =
+        entry.second.second(http_content_fetcher_factory, true, entry.second.first, entry.first + "QTIMediaPlayer");
     if (mediaPlayer) {
       external_music_provider_mediaplayers_map_[entry.first] = mediaPlayer;
       external_music_provider_speakers_map_[entry.first] = mediaPlayer;
       additionalSpeakers.push_back(std::static_pointer_cast<alexaClientSDK::avsCommon::sdkInterfaces::SpeakerInterface>(mediaPlayer));
       adapter_mediaplayers_.push_back(mediaPlayer);
+      if (nullptr != equalizerRuntimeSetup) {
+        equalizerRuntimeSetup->addEqualizer(mediaPlayer);
+      }
     } else {
       std::string errorStr = "ERROR:Failed to create mediaPlayer for playerId " + entry.first;
       voiceUIFramework::avsManager::ConsolePrinter::simplePrint(errorStr);
@@ -266,7 +268,7 @@ bool AVSManager::Initialize() {
   audio_recorder_ = std::make_shared<QAHWManager>(wake_word_, false, client_id_);
 
   //setup AVS SDK
-  //TODO: EXIT APP if SDK SetUp FAils
+  //TODO: EXIT APP if SDK SetUp Fails
   if (!setUpSDK()) {
     syslog(LOG_ERR, "############ ERROR During SDK Initialization - Exiting Application #########");
     return false;
@@ -334,18 +336,18 @@ bool AVSManager::ValidateCredentials() {
     client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
   }
 
-  int Onboard_prompt_count = 0;
+  int Onboard_prompt_count = 60;
   do {
-    Onboard_prompt_count++;
+    Onboard_prompt_count--;
     std::this_thread::sleep_for(std::chrono::milliseconds(2000));
     syslog(LOG_INFO, "AVSManager::ValidateCredentials() Waiting for Onboarding");
-    if (Onboard_prompt_count == 7) {
-      /// play Prompt for Onboard after every 14 seconds
+    if (Onboard_prompt_count == 0) {
+      /// play Prompt for Onboard after every 2 minutes (60*2 = 120 seconds)
       IntentManagerEvent intent = IntentManagerEvent::AVS_ONBOARDING_PROMPT;
       if (client_observer_) {
         client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
       }
-      Onboard_prompt_count = 0;
+      Onboard_prompt_count = 60;
     }
   } while ((!onboard_requested_) && (!onboard_cancelled_));
 
@@ -382,7 +384,7 @@ bool AVSManager::ValidateCredentials() {
     printf("\nAVSManager::ValidateCredentials(): Valid JSON file exists, proceed with AVS SDK setup");
   }
 
-  syslog(LOG_INFO, "AVSManager::ValidateCredentials - new JSON = %s"), json_content.c_str();
+  syslog(LOG_INFO, "AVSManager::ValidateCredentials - new JSON = %s", json_content.c_str());
 
   //wait to make sure that file was created
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
@@ -399,19 +401,12 @@ bool AVSManager::StartClient() {
       "QTIAVSApp:: run() - Running Alexa APP with log level: "
       + alexaClientSDK::avsCommon::utils::logger::convertLevelToName(alexaClientSDK::avsCommon::utils::logger::Level::DEBUG9));
 
-  //Configure and Start Keyword Detection
-  //m_stHal->startRecognition();
-  // ?? Not Needed SetActive(true) starts recognition
-
   return ret;
 }
 
 bool AVSManager::StopClient() {
   bool ret = true;
-
   onboard_cancelled_ = true;
-  //ShutDown AVS
-  //m_userInterfaceManager->shutdown();
 
   syslog(LOG_INFO, "AVSManager::StopClient()");
 
@@ -425,21 +420,25 @@ void AVSManager::IntentReceived(IntentManagerEvent intent) {
     if (intent == IntentManagerEvent::TAP_BUTTON_COMMAND || intent == IntentManagerEvent::TAP_BUTTON_COMMAND_AVS) {
       interaction_manager_->tap();
     } else if (intent == IntentManagerEvent::VOL_UP_EVENT) {
-      interaction_manager_->adjustVolume(SpeakerInterface::Type::AVS_SYNCED, INCREASE_VOLUME);
-      interaction_manager_->adjustVolume(SpeakerInterface::Type::LOCAL, INCREASE_VOLUME);
+      interaction_manager_->adjustVolume(SpeakerInterface::Type::AVS_SPEAKER_VOLUME, INCREASE_VOLUME);
+      interaction_manager_->adjustVolume(SpeakerInterface::Type::AVS_ALERTS_VOLUME, INCREASE_VOLUME);
       if (mute_) {
         mute_ = false;
       }
     } else if (intent == IntentManagerEvent::VOL_DOWN_EVENT) {
-      interaction_manager_->adjustVolume(SpeakerInterface::Type::AVS_SYNCED, DECREASE_VOLUME);
-      interaction_manager_->adjustVolume(SpeakerInterface::Type::LOCAL, DECREASE_VOLUME);
+      interaction_manager_->adjustVolume(SpeakerInterface::Type::AVS_SPEAKER_VOLUME, DECREASE_VOLUME);
+      interaction_manager_->adjustVolume(SpeakerInterface::Type::AVS_ALERTS_VOLUME, DECREASE_VOLUME);
       if (mute_) {
         mute_ = false;
       }
     } else if (intent == IntentManagerEvent::MUTE_EVENT) {
       mute_ = !mute_;
-      interaction_manager_->setMute(SpeakerInterface::Type::AVS_SYNCED, mute_);
-      interaction_manager_->setMute(SpeakerInterface::Type::LOCAL, mute_);
+      interaction_manager_->setMute(SpeakerInterface::Type::AVS_SPEAKER_VOLUME, mute_);
+      interaction_manager_->setMute(SpeakerInterface::Type::AVS_ALERTS_VOLUME, mute_);
+    } else if (intent == IntentManagerEvent::RESET_AVS_AUTHENTICATION) {
+      syslog(LOG_INFO, "****** AVSManager::IntentReceived() - RESET_AVS_AUTHENTICATION");
+      //Reset AVS Authentication
+      interaction_manager_->resetDevice();
     } else {
       syslog(LOG_INFO, "AVSManager::IntentReceived - unknown intent/unhandled %s", IntentManagerEventToString(intent).c_str());
     }
@@ -470,15 +469,15 @@ void AVSManager::IntentReceived(IntentManagerEvent intent, IntentManagerEventExt
       int8_t avs_volume = static_cast<int8_t>(std::round(Volume));
 
       syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - VOL_UPDATED_EVENT - volume %d", avs_volume);
-      interaction_manager_->setVolume(SpeakerInterface::Type::AVS_SYNCED, avs_volume, false);
-      interaction_manager_->setVolume(SpeakerInterface::Type::LOCAL, avs_volume, false);
+      interaction_manager_->setVolume(SpeakerInterface::Type::AVS_SPEAKER_VOLUME, avs_volume, false);
+      interaction_manager_->setVolume(SpeakerInterface::Type::AVS_ALERTS_VOLUME, avs_volume, false);
       syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - VOL_UPDATED_EVENT - DONE");
     }
 
     else if (intent == IntentManagerEvent::MUTE_UPDATED_EVENT) {
-      syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - MUTE_UPDATED_EVENT - mute %d", intent_ext.bool_state);
-      interaction_manager_->setMute(SpeakerInterface::Type::AVS_SYNCED, intent_ext.bool_state);
-      interaction_manager_->setMute(SpeakerInterface::Type::LOCAL, intent_ext.bool_state);
+      syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - MUTE_UPDATED_EVENT - mute %d", intent_ext.bool_state_1);
+      interaction_manager_->setMute(SpeakerInterface::Type::AVS_SPEAKER_VOLUME, intent_ext.bool_state_1);
+      interaction_manager_->setMute(SpeakerInterface::Type::AVS_ALERTS_VOLUME, intent_ext.bool_state_1);
       syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - MUTE_UPDATED_EVENT - DONE");
     } else if (intent == IntentManagerEvent::SET_AVS_LOCALE) {
       syslog(LOG_INFO, "AVSManager::IntentReceived - AVS_LOCALE: default_client_->changeSetting() to = %s", intent_ext.str_1.c_str());
@@ -547,15 +546,8 @@ bool AVSManager::setUpSDK() {
      */
   std::shared_ptr<alexaClientSDK::avsCommon::utils::logger::Logger> consolePrinter = std::make_shared<voiceUIFramework::avsManager::ConsolePrinter>();
 
-  auto logLevelValue = alexaClientSDK::avsCommon::utils::logger::Level::DEBUG9;
-  if (alexaClientSDK::avsCommon::utils::logger::Level::UNKNOWN == logLevelValue) {
-    voiceUIFramework::avsManager::ConsolePrinter::simplePrint("Unknown log level input!");
-    voiceUIFramework::avsManager::ConsolePrinter::simplePrint("Possible log level options are: ");
-    for (auto it = allLevels.begin(); it != allLevels.end(); ++it) {
-      voiceUIFramework::avsManager::ConsolePrinter::simplePrint(alexaClientSDK::avsCommon::utils::logger::convertLevelToName(*it));
-    }
-    return false;
-  }
+  //Define AVS LOG Level
+  avsCommon::utils::logger::Level logLevelValue = avsCommon::utils::logger::Level::DEBUG9;
   voiceUIFramework::avsManager::ConsolePrinter::simplePrint(
       "Running app with log level: " + alexaClientSDK::avsCommon::utils::logger::convertLevelToName(logLevelValue));
   consolePrinter->setLevel(logLevelValue);
@@ -589,99 +581,120 @@ bool AVSManager::setUpSDK() {
   auto config = alexaClientSDK::avsCommon::utils::configuration::ConfigurationNode::getRoot();
   auto sampleAppConfig = config[SAMPLE_APP_CONFIG_KEY];
   auto http_content_fetcher_factory = std::make_shared<avsCommon::utils::libcurlUtils::HTTPContentFetcherFactory>();
+  // Creating the misc DB object to be used by various components.
+  std::shared_ptr<alexaClientSDK::storage::sqliteStorage::SQLiteMiscStorage> miscStorage =
+      alexaClientSDK::storage::sqliteStorage::SQLiteMiscStorage::create(config);
 
-  speaker_mediaplayer_ = QTIMediaPlayer::create(http_content_fetcher_factory, avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SYNCED,
+  /*
+     * Creating Equalizer specific implementations
+     */
+  auto equalizerConfigBranch = config[EQUALIZER_CONFIG_KEY];
+  auto equalizerConfiguration = equalizer::SDKConfigEqualizerConfiguration::create(equalizerConfigBranch);
+  std::shared_ptr<defaultClient::EqualizerRuntimeSetup> equalizerRuntimeSetup = nullptr;
+
+  if (nullptr != equalizerConfiguration && equalizerConfiguration->isEnabled()) {
+    equalizerRuntimeSetup = std::make_shared<defaultClient::EqualizerRuntimeSetup>();
+    auto equalizerStorage = equalizer::MiscDBEqualizerStorage::create(miscStorage);
+    auto equalizerModeController = SampleEqualizerModeController::create();
+
+    equalizerRuntimeSetup->setStorage(equalizerStorage);
+    equalizerRuntimeSetup->setConfiguration(equalizerConfiguration);
+    equalizerRuntimeSetup->setModeController(equalizerModeController);
+  }
+
+  std::shared_ptr<alexaClientSDK::avsCommon::sdkInterfaces::SpeakerInterface> speakSpeaker;
+  std::tie(speaker_mediaplayer_, speakSpeaker) = createApplicationMediaPlayer(
+      http_content_fetcher_factory,
+      false,
+      avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SPEAKER_VOLUME,
       "SpeakMediaPlayer");
-  if (!speaker_mediaplayer_) {
-    voiceUIFramework::avsManager::ConsolePrinter::simplePrint("Failed to create media player for speech!");
+  if (!speaker_mediaplayer_ || !speakSpeaker) {
+    voiceUIFramework::avsManager::ConsolePrinter::simplePrint("Failed to create media player for SpeechSynthesizer!");
     return false;
   }
 
-  audioplayer_mediaplayer_ = QTIMediaPlayer::create(http_content_fetcher_factory, avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SYNCED,
+  std::shared_ptr<alexaClientSDK::avsCommon::sdkInterfaces::SpeakerInterface> audioSpeaker;
+  std::tie(audioplayer_mediaplayer_, audioSpeaker) = createApplicationMediaPlayer(
+      http_content_fetcher_factory,
+      true,
+      avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SPEAKER_VOLUME,
       "AudioMediaPlayer");
-  if (!audioplayer_mediaplayer_) {
-    voiceUIFramework::avsManager::ConsolePrinter::simplePrint("Failed to create media player for content!");
+  if (!audioplayer_mediaplayer_ || !audioSpeaker) {
+    voiceUIFramework::avsManager::ConsolePrinter::simplePrint("Failed to create media player for AudioPlayer!");
     return false;
   }
 
-  notifications_mediaplayer_ = QTIMediaPlayer::create(http_content_fetcher_factory, avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SYNCED,
+  std::shared_ptr<alexaClientSDK::avsCommon::sdkInterfaces::SpeakerInterface> notificationsSpeaker;
+  std::tie(notifications_mediaplayer_, notificationsSpeaker) = createApplicationMediaPlayer(
+      http_content_fetcher_factory,
+      false,
+      avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SPEAKER_VOLUME,
       "NotificationsMediaPlayer");
-  if (!notifications_mediaplayer_) {
-    voiceUIFramework::avsManager::ConsolePrinter::simplePrint("Failed to create media player for notifications!");
+  if (!notifications_mediaplayer_ || !notificationsSpeaker) {
+    voiceUIFramework::avsManager::ConsolePrinter::simplePrint("Failed to create media player for Notifications!");
     return false;
   }
 
-  bluetooth_mediaplayer_ = QTIMediaPlayer::create(http_content_fetcher_factory, avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SYNCED,
+  std::shared_ptr<alexaClientSDK::avsCommon::sdkInterfaces::SpeakerInterface> bluetoothSpeaker;
+  std::tie(bluetooth_mediaplayer_, bluetoothSpeaker) = createApplicationMediaPlayer(
+      http_content_fetcher_factory,
+      false,
+      avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SPEAKER_VOLUME,
       "BluetoothMediaPlayer");
-  if (!bluetooth_mediaplayer_) {
+
+  syslog(LOG_INFO, "AVSManager::setUpSDK() 12");
+  if (!bluetooth_mediaplayer_ || !bluetoothSpeaker) {
     voiceUIFramework::avsManager::ConsolePrinter::simplePrint("Failed to create media player for Bluetooth!");
+    return false;
   }
 
-  ringtone_mediaplayer_ = QTIMediaPlayer::create(http_content_fetcher_factory, avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SYNCED,
+  std::shared_ptr<alexaClientSDK::avsCommon::sdkInterfaces::SpeakerInterface> ringtoneSpeaker;
+  std::tie(ringtone_mediaplayer_, ringtoneSpeaker) = createApplicationMediaPlayer(
+      http_content_fetcher_factory,
+      false,
+      avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SPEAKER_VOLUME,
       "RingtoneMediaPlayer");
-  if (!ringtone_mediaplayer_) {
+  if (!ringtone_mediaplayer_ || !ringtoneSpeaker) {
     voiceUIFramework::avsManager::ConsolePrinter::simplePrint("Failed to create media player for Ringtones!");
     return false;
   }
 
-  /*
-     * The ALERTS speaker type will cause volume control to be independent and localized. By assigning this type,
-     * Alerts volume/mute changes will not be in sync with AVS. No directives or events will be associated with volume
-     * control.
-     */
-  alerts_mediaplayer_ = QTIMediaPlayer::create(http_content_fetcher_factory, avsCommon::sdkInterfaces::SpeakerInterface::Type::LOCAL,
+  std::shared_ptr<alexaClientSDK::avsCommon::sdkInterfaces::SpeakerInterface> alertsSpeaker;
+  std::tie(alerts_mediaplayer_, alertsSpeaker) = createApplicationMediaPlayer(
+      http_content_fetcher_factory,
+      false,
+      avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_ALERTS_VOLUME,
       "AlertsMediaPlayer");
-  if (!alerts_mediaplayer_) {
-    voiceUIFramework::avsManager::ConsolePrinter::simplePrint("Failed to create media player for alerts!");
+  if (!alerts_mediaplayer_ || !alertsSpeaker) {
+    voiceUIFramework::avsManager::ConsolePrinter::simplePrint("Failed to create media player for Alerts!");
     return false;
   }
-  /*
-     * Create Speaker interfaces to control the volume. For the SDK, the MediaPlayer happens to also provide
-     * volume control functionality, but this does not have to be case.
-     * Note the externalMusicProviderMediaPlayer is not added to the set of SpeakerInterfaces as there would be
-     * more actions needed for these beyond setting the volume control on the MediaPlayer.
-     */
-  std::shared_ptr<alexaClientSDK::avsCommon::sdkInterfaces::SpeakerInterface> speakSpeaker = std::static_pointer_cast<
-      alexaClientSDK::avsCommon::sdkInterfaces::SpeakerInterface>(speaker_mediaplayer_);
-  std::shared_ptr<alexaClientSDK::avsCommon::sdkInterfaces::SpeakerInterface> audioSpeaker = std::static_pointer_cast<
-      alexaClientSDK::avsCommon::sdkInterfaces::SpeakerInterface>(audioplayer_mediaplayer_);
-  std::shared_ptr<alexaClientSDK::avsCommon::sdkInterfaces::SpeakerInterface> alertsSpeaker = std::static_pointer_cast<
-      alexaClientSDK::avsCommon::sdkInterfaces::SpeakerInterface>(alerts_mediaplayer_);
-  std::shared_ptr<alexaClientSDK::avsCommon::sdkInterfaces::SpeakerInterface> notificationsSpeaker =
-      std::static_pointer_cast<
-          alexaClientSDK::avsCommon::sdkInterfaces::SpeakerInterface>(notifications_mediaplayer_);
-  std::shared_ptr<alexaClientSDK::avsCommon::sdkInterfaces::SpeakerInterface> bluetoothSpeaker =
-      std::static_pointer_cast<alexaClientSDK::avsCommon::sdkInterfaces::SpeakerInterface>(bluetooth_mediaplayer_);
-  std::shared_ptr<alexaClientSDK::avsCommon::sdkInterfaces::SpeakerInterface> ringtoneSpeaker =
-      std::static_pointer_cast<alexaClientSDK::avsCommon::sdkInterfaces::SpeakerInterface>(ringtone_mediaplayer_);
 
   std::vector<std::shared_ptr<avsCommon::sdkInterfaces::SpeakerInterface>> additionalSpeakers;
 
-  if (!createMediaPlayersForAdapters(http_content_fetcher_factory, additionalSpeakers)) {
+  if (!createMediaPlayersForAdapters(http_content_fetcher_factory, equalizerRuntimeSetup, additionalSpeakers)) {
     voiceUIFramework::avsManager::ConsolePrinter::simplePrint("ERROR: Could not create mediaPlayers for adapters");
     return false;
   }
   auto audioFactory = std::make_shared<alexaClientSDK::applicationUtilities::resources::audio::AudioFactory>();
+  // Creating equalizers
+  if (nullptr != equalizerRuntimeSetup) {
+    equalizerRuntimeSetup->addEqualizer(audioplayer_mediaplayer_);
+  }
 
   // Creating the alert storage object to be used for rendering and storing alerts.
   auto alert_storage = alexaClientSDK::capabilityAgents::alerts::storage::SQLiteAlertStorage::create(config, audioFactory->alerts());
   // Creating the message storage object to be used for storing message to be sent later.
-
   auto message_storage = alexaClientSDK::certifiedSender::SQLiteMessageStorage::create(config);
 
   /*
      * Creating notifications storage object to be used for storing notification indicators.
      */
   auto notifications_storage = alexaClientSDK::capabilityAgents::notifications::SQLiteNotificationsStorage::create(config);
-
   /*
      * Creating settings storage object to be used for storing <key, value> pairs of AVS Settings.
      */
   auto settings_storage = alexaClientSDK::capabilityAgents::settings::SQLiteSettingStorage::create(config);
-
-  // Creating the misc DB object to be used by various components.
-  std::shared_ptr<alexaClientSDK::storage::sqliteStorage::SQLiteMiscStorage> miscStorage =
-      alexaClientSDK::storage::sqliteStorage::SQLiteMiscStorage::create(config);
 
   // Create HTTP Put handler
   std::shared_ptr<avsCommon::utils::libcurlUtils::HttpPut> httpPut =
@@ -695,7 +708,7 @@ bool AVSManager::setUpSDK() {
   /*
      * Creating the UI component that observes various components and prints to the console accordingly.
      */
-  auto userinterface_manager = std::make_shared<voiceUIFramework::avsManager::UIManager>();
+  userinterface_manager_ = std::make_shared<voiceUIFramework::avsManager::UIManager>();
 
   /*
    * Creating customerDataManager which will be used by the registrationManager and all classes that extend
@@ -719,7 +732,7 @@ bool AVSManager::setUpSDK() {
 
   std::shared_ptr<avsCommon::sdkInterfaces::AuthDelegateInterface> authDelegate =
       authorization::cblAuthDelegate::CBLAuthDelegate::create(
-          config, customerDataManager, std::move(authDelegateStorage), userinterface_manager, nullptr, deviceInfo);
+          config, customerDataManager, std::move(authDelegateStorage), userinterface_manager_, nullptr, deviceInfo);
 
   if (!authDelegate) {
     ACSDK_CRITICAL(LX("Creation of AuthDelegate failed!"));
@@ -731,15 +744,15 @@ bool AVSManager::setUpSDK() {
    * Capabilities API.
    */
   capabilities_delegate_ = alexaClientSDK::capabilitiesDelegate::CapabilitiesDelegate::create(
-      authDelegate, miscStorage, httpPut, config, deviceInfo);
+      authDelegate, miscStorage, httpPut, customerDataManager, config, deviceInfo);
 
   if (!capabilities_delegate_) {
     voiceUIFramework::avsManager::ConsolePrinter::simplePrint("Creation of CapabilitiesDelegate failed!");
     return false;
   }
 
-  authDelegate->addAuthObserver(userinterface_manager);
-  capabilities_delegate_->addCapabilitiesObserver(userinterface_manager);
+  authDelegate->addAuthObserver(userinterface_manager_);
+  capabilities_delegate_->addCapabilitiesObserver(userinterface_manager_);
 
   // INVALID_FIRMWARE_VERSION is passed to @c getInt() as a default in case FIRMWARE_VERSION_KEY is not found.
   int firmwareVersion = static_cast<int>(avsCommon::sdkInterfaces::softwareInfo::INVALID_FIRMWARE_VERSION);
@@ -765,6 +778,31 @@ bool AVSManager::setUpSDK() {
   if (speaker_mediaplayer_ && audioplayer_mediaplayer_ && alerts_mediaplayer_ && notifications_mediaplayer_ && bluetooth_mediaplayer_ && ringtone_mediaplayer_) {
     voiceUIFramework::avsManager::ConsolePrinter::simplePrint("All 6 QTIMediaPlayer(adk-mediaplayer) are valid");
   }
+
+  /*
+     * Creating the Context Manager - This component manages the context of each of the components to update to AVS.
+     * It is required for each of the capability agents so that they may provide their state just before any event is
+     * fired off.
+     */
+  auto contextManager = contextManager::ContextManager::create();
+  if (!contextManager) {
+    ACSDK_CRITICAL(LX("Creation of ContextManager failed."));
+    return false;
+  }
+
+  /*
+     * Create a factory for creating objects that handle tasks that need to be performed right after establishing
+     * a connection to AVS.
+     */
+  auto postConnectSynchronizerFactory = acl::PostConnectSynchronizerFactory::create(contextManager);
+
+  /*
+     * Create a factory to create objects that establish a connection with AVS.
+     */
+  auto transportFactory = std::make_shared<acl::HTTP2TransportFactory>(
+      std::make_shared<avsCommon::utils::libcurlUtils::LibcurlHTTP2ConnectionFactory>(),
+      postConnectSynchronizerFactory);
+
   /*
      * Creating the DefaultClient - this component serves as an out-of-box default object that instantiates and "glues"
      * together all the modules.
@@ -785,6 +823,7 @@ bool AVSManager::setUpSDK() {
       bluetoothSpeaker,
       ringtoneSpeaker,
       additionalSpeakers,
+      equalizerRuntimeSetup,
       audioFactory,
       authDelegate,
       std::move(alert_storage),
@@ -792,11 +831,13 @@ bool AVSManager::setUpSDK() {
       std::move(notifications_storage),
       std::move(settings_storage),
       nullptr,  //std::move(bluetoothStorage),
-      {userinterface_manager},
-      {userinterface_manager},
+      {userinterface_manager_},
+      {userinterface_manager_},
       std::move(internetConnectionMonitor),
       displayCardsSupported,
       capabilities_delegate_,
+      contextManager,
+      transportFactory,
       firmwareVersion,
       true,
       nullptr);
@@ -808,16 +849,16 @@ bool AVSManager::setUpSDK() {
   }
 
   // Add userInterfaceManager as observer of locale setting.
-  default_client_->addSettingObserver("locale", userinterface_manager);
+  default_client_->addSettingObserver("locale", userinterface_manager_);
 
-  default_client_->addSpeakerManagerObserver(userinterface_manager);
+  default_client_->addSpeakerManagerObserver(userinterface_manager_);
 
   /*
      * Add GUI Renderer as an observer if display cards are supported.
      */
   if (displayCardsSupported) {
-    auto guiRenderer = std::make_shared<voiceUIFramework::avsManager::GuiRenderer>();
-    default_client_->addTemplateRuntimeObserver(guiRenderer);
+    guiRenderer_ = std::make_shared<GuiRenderer>();
+    default_client_->addTemplateRuntimeObserver(guiRenderer_);
   }
 
   /*
@@ -894,16 +935,24 @@ bool AVSManager::setUpSDK() {
 
   interaction_manager_ = std::make_shared<voiceUIFramework::avsManager::InteractionManager>(
       default_client_,
-      userinterface_manager,
+      userinterface_manager_,
       holdToTalkAudioProvider,
       tapToTalkAudioProvider,
+      guiRenderer_,
       wakeWordAudioProvider,
       espProvider,
       espModifier);
 
-  userinterface_manager->addQTIInterfaces(wake_word_, audio_recorder_, client_observer_);
+  userinterface_manager_->addQTIInterfaces(wake_word_, audio_recorder_, client_observer_);
 
   default_client_->addAlexaDialogStateObserver(interaction_manager_);
+  default_client_->addAlertsObserver(userinterface_manager_);
+
+  // Creating the revoke authorization observer.
+  auto revokeObserver =
+      std::make_shared<RevokeAuthorizationObserver>(default_client_->getRegistrationManager());
+  default_client_->addRevokeAuthorizationObserver(revokeObserver);
+  default_client_->getRegistrationManager()->addObserver(userinterface_manager_);
 
   capabilities_delegate_->addCapabilitiesObserver(default_client_);
 
@@ -918,6 +967,23 @@ bool AVSManager::setUpSDK() {
 
   syslog(LOG_INFO, "AVS Client (Version = %s) is READY!", AVS_VERSION.c_str());
   return true;
+}
+
+std::pair<std::shared_ptr<QTIMediaPlayer>, std::shared_ptr<avsCommon::sdkInterfaces::SpeakerInterface>>
+AVSManager::createApplicationMediaPlayer(
+    std::shared_ptr<avsCommon::utils::libcurlUtils::HTTPContentFetcherFactory> http_content_fetcher_factory,
+    bool enableEqualizer,
+    avsCommon::sdkInterfaces::SpeakerInterface::Type type,
+    const std::string& name) {
+  /*
+       * For the SDK, the MediaPlayer happens to also provide volume control functionality.
+       * Note the externalMusicProviderMediaPlayer is not added to the set of SpeakerInterfaces as there would be
+       * more actions needed for these beyond setting the volume control on the MediaPlayer.
+       */
+  auto mediaPlayer =
+      QTIMediaPlayer::create(http_content_fetcher_factory, enableEqualizer, type, name);
+  return {mediaPlayer,
+      std::static_pointer_cast<alexaClientSDK::avsCommon::sdkInterfaces::SpeakerInterface>(mediaPlayer)};
 }
 
 }  // namespace avsManager

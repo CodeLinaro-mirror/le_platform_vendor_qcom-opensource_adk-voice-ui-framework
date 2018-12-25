@@ -56,13 +56,17 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <fstream>
 #include <iostream>
 #include <sstream>
+#include <utility>
 #include <vector>
 
+#include <ACL/Transport/HTTP2TransportFactory.h>
+#include <ACL/Transport/PostConnectSynchronizer.h>
 #include <AVSCommon/AVS/Initialization/AlexaClientSDKInit.h>
 #include <AVSCommon/Utils/Configuration/ConfigurationNode.h>
 #include <AVSCommon/Utils/DeviceInfo.h>
 #include <AVSCommon/Utils/LibcurlUtils/HTTPContentFetcherFactory.h>
 #include <AVSCommon/Utils/LibcurlUtils/HttpPut.h>
+#include <AVSCommon/Utils/LibcurlUtils/LibcurlHTTP2ConnectionFactory.h>
 #include <AVSCommon/Utils/Logger/Logger.h>
 #include <AVSCommon/Utils/Logger/LoggerSinkManager.h>
 #include <AVSCommon/Utils/Network/InternetConnectionMonitor.h>
@@ -73,10 +77,17 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <CBLAuthDelegate/CBLAuthDelegate.h>
 #include <CBLAuthDelegate/SQLiteCBLAuthDelegateStorage.h>
 #include <CapabilitiesDelegate/CapabilitiesDelegate.h>
-//#include <MediaPlayer/MediaPlayer.h>
+#include <ContextManager/ContextManager.h>
+#include <DefaultClient/EqualizerRuntimeSetup.h>
+#include <EqualizerImplementations/EqualizerController.h>
+#include <EqualizerImplementations/InMemoryEqualizerConfiguration.h>
+#include <EqualizerImplementations/MiscDBEqualizerStorage.h>
+#include <EqualizerImplementations/SDKConfigEqualizerConfiguration.h>
+#include <MediaPlayer/Normalizer.h>
 #include <Notifications/SQLiteNotificationsStorage.h>
 #include <SQLiteStorage/SQLiteMiscStorage.h>
 #include <Settings/SQLiteSettingStorage.h>
+
 #ifdef ENABLE_ESP
 #include <ESP/ESPDataProvider.h>
 #else
@@ -90,9 +101,12 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <AVSClientIntegration/SampleApp/ConsolePrinter.h>
 #include <AVSClientIntegration/SampleApp/GuiRenderer.h>
 #include <AVSClientIntegration/SampleApp/InteractionManager.h>
+#include <AVSClientIntegration/SampleApp/SampleEqualizerModeController.h>
 #include <AVSClientIntegration/SampleApp/UIManager.h>
+#include <AVSClientIntegration/SampleApp/RevokeAuthorizationObserver.h>
+
 #include <AudioRecorder/QAHWManager.h>
-#include <MediaPlayer/Normalizer.h>
+
 #include <VoiceUIClient/FullSolution/FullVoiceUIClient.h>
 #include <VoiceUIUtils/VoiceUIConfig.h>
 
@@ -115,11 +129,13 @@ class AVSManager : public FullClientManager {
      * Method to create mediaPlayers for the optional music provider adapters plugged into the SDK.
      *
      * @param httpContentFetcherFactory The HTTPContentFetcherFactory to be used while creating the mediaPlayers.
+     * @param equalizerRuntimeSetup Equalizer runtime setup to register equalizers
      * @param additionalSpeakers The speakerInterface to add the created mediaPlayer.
      * @return @c true if the mediaPlayer of all the registered adapters could be created @c false otherwise.
      */
   bool createMediaPlayersForAdapters(
       std::shared_ptr<avsCommon::utils::libcurlUtils::HTTPContentFetcherFactory> httpContentFetcherFactory,
+      std::shared_ptr<defaultClient::EqualizerRuntimeSetup> equalizerRuntimeSetup,
       std::vector<std::shared_ptr<avsCommon::sdkInterfaces::SpeakerInterface>>& additionalSpeakers);
 
   /**
@@ -147,8 +163,9 @@ class AVSManager : public FullClientManager {
      * @param name The name of the MediaPlayer instance.
      * @return Return shared pointer to the created MediaPlayer instance.
      */
-  using MediaPlayerCreateFunction = std::shared_ptr<mediaPlayer::QTIMediaPlayer> (*)(
+  using MediaPlayerCreateFunction = std::shared_ptr<QTIMediaPlayer> (*)(
       std::shared_ptr<avsCommon::sdkInterfaces::HTTPContentFetcherInterfaceFactoryInterface> contentFetcherFactory,
+      bool enableEqualizer,
       avsCommon::sdkInterfaces::SpeakerInterface::Type type,
       std::string name);
 
@@ -191,6 +208,23 @@ class AVSManager : public FullClientManager {
   //Setup AVS SDK
   bool setUpSDK();
 
+  /**
+   * Create an application media player.
+   *
+   * @param contentFetcherFactory Used to create objects that can fetch remote HTTP content.
+   * @param enableEqualizer Flag indicating if equalizer should be enabled for this media player.
+   * @param type The type used to categorize the speaker for volume control.
+   * @param name The media player instance name used for logging purpose.
+   * @return A pointer to the @c QTIMediaPlayer and to its speaker if it succeeds; otherwise, return @c
+   * nullptr.
+   */
+  std::pair<std::shared_ptr<QTIMediaPlayer>, std::shared_ptr<avsCommon::sdkInterfaces::SpeakerInterface>>
+  createApplicationMediaPlayer(
+      std::shared_ptr<avsCommon::utils::libcurlUtils::HTTPContentFetcherFactory> httpContentFetcherFactory,
+      bool enableEqualizer,
+      avsCommon::sdkInterfaces::SpeakerInterface::Type type,
+      const std::string& name);
+
   //std::unique_ptr<authorization::cblAuthDelegate::SQLiteCBLAuthDelegateStorage> authDelegateStorage;
 
   /// The map of the adapters and their mediaPlayers.
@@ -229,6 +263,11 @@ class AVSManager : public FullClientManager {
   std::shared_ptr<alexaClientSDK::defaultClient::DefaultClient> default_client_;
   //Interaction manager reference for keyInputs/intent interaction
   std::shared_ptr<voiceUIFramework::avsManager::InteractionManager> interaction_manager_;
+  //userInterface manager reference for keyInputs/intent interaction
+  std::shared_ptr<voiceUIFramework::avsManager::UIManager> userinterface_manager_;
+
+  /// The @c GuiRender which provides an abstraction to visual rendering
+  std::shared_ptr<GuiRenderer> guiRenderer_;
 
   using SpeakerTypeAndCreateFunc =
       std::pair<avsCommon::sdkInterfaces::SpeakerInterface::Type, MediaPlayerCreateFunction>;
