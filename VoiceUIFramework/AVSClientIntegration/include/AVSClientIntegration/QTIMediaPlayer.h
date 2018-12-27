@@ -144,6 +144,10 @@ class QTIMediaPlayer
 
   void SetPreviousCb(std::function<void(void)> onPreviousCb);
 
+  void SetPlayCb(std::function<void(void)> onPlayCb);
+
+  void SetPauseCb(std::function<void(void)> onPauseCb);
+
  private:
   /**
      * Constructor.

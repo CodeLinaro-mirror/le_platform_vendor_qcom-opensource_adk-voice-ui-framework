@@ -278,6 +278,9 @@ bool AVSManager::Initialize() {
     // create Intent Mapper function objects
     audioplayer_mediaplayer_->SetNextCb(std::bind(std::mem_fn(&AVSManager::IntentNextTrack), this));
     audioplayer_mediaplayer_->SetPreviousCb(std::bind(std::mem_fn(&AVSManager::IntentPreviousTrack), this));
+
+    audioplayer_mediaplayer_->SetPlayCb(std::bind(std::mem_fn(&AVSManager::IntentPlay), this));
+    audioplayer_mediaplayer_->SetPauseCb(std::bind(std::mem_fn(&AVSManager::IntentPause), this));
   }
 
   return true;
@@ -516,10 +519,25 @@ void AVSManager::IntentNextTrack(void) {
     interaction_manager_->playbackNext();
   }
 }
+
 void AVSManager::IntentPreviousTrack(void) {
   syslog(LOG_INFO, "AVSManager : OnPreviousTrack");
   if (interaction_manager_) {
     interaction_manager_->playbackPrevious();
+  }
+}
+
+void AVSManager::IntentPlay(void) {
+  syslog(LOG_INFO, "AVSManager : OnPlay");
+  if (interaction_manager_) {
+    interaction_manager_->playbackPlay();
+  }
+}
+
+void AVSManager::IntentPause(void) {
+  syslog(LOG_INFO, "AVSManager : OnPause");
+  if (interaction_manager_) {
+    interaction_manager_->playbackPause();
   }
 }
 

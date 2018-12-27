@@ -463,6 +463,13 @@ void QTIMediaPlayer::tearDownTransientPipelineElements(bool notifyStop) {
   m_oldstateisplay = false;
   Istream_repeat = false;
   //IsoffsetGreaterThanZero = false;
+
+  if (Attachment_Reader != nullptr) {
+    Attachment_Reader = nullptr;
+  }
+  if (Istream_Reader != nullptr) {
+    Istream_Reader = nullptr;
+  }
 }
 
 void QTIMediaPlayer::saveOffsetBeforeTeardown() {
@@ -510,7 +517,7 @@ bool QTIMediaPlayer::init(std::string type) {
     temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-RingtoneMediaPlayer", adk::MediaPlayer::StreamType::Tone);
   } else if (type == "AlertsMediaPlayer") {
     temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-AlertsMediaPlayer", adk::MediaPlayer::StreamType::Alarm);
-  } else if (type == "UnitTestMediaPlayer") {
+  } else if (type == "") {
     temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-UnitTestMediaPlayer", adk::MediaPlayer::StreamType::Cue);
   } else {
     syslog(LOG_DEBUG, "QTIMediaPlayer : init : ADK-MP no match found to create");
@@ -614,7 +621,11 @@ void QTIMediaPlayer::tryread_AttachementReader(size_t size_needed) {
   syslog(LOG_DEBUG, "QTIMediaPlayer : tryread_AR size_needed=%lu", size_needed);
 
   if (Attachment_Reader == nullptr) {
-    syslog(LOG_ERR, "QTIMediaPlayer : tryread_AR failed reason AR Is NullPtr");
+    syslog(LOG_ERR, "QTIMediaPlayer : tryread_AR failed reason AR Is NullPtr : call PushEndOfStream");
+    auto res2 = player->PushEndOfStream();
+    if (!res2) {
+      syslog(LOG_INFO, "QTIMediaPlayer : tryread_AR AR Is NullPt - PushEndOfStream failed ");
+    }
     return;
   }
   std::vector<uint8_t> bufferAttachementReader(size_needed);
@@ -689,7 +700,11 @@ void QTIMediaPlayer::tryread_AttachementReader(size_t size_needed) {
 
 void QTIMediaPlayer::tryread_IstreamReader(size_t size_needed) {
   if (Istream_Reader == nullptr) {
-    syslog(LOG_ERR, "QTIMediaPlayer ::  tryread_IR handleReadDataFailed reason : IR Is NullPtr");
+    syslog(LOG_ERR, "QTIMediaPlayer ::  tryread_IR handleReadDataFailed reason : IR Is NullPtr: call PushEndOfStream");
+    auto res2 = player->PushEndOfStream();
+    if (!res2) {
+      syslog(LOG_INFO, "QTIMediaPlayer : tryread_IR  IR Is NullPtr - PushEndOfStream fail ");
+    }
     return;
   }
 
@@ -1461,6 +1476,10 @@ void QTIMediaPlayer::OnError_Adk(adk::MediaPlayer::ErrorType error_type,
   syslog(LOG_INFO, "QTIMediaPlayer :ADK-MP::OnError_Adk error_msg=%s", error_msg.c_str());
   syslog(LOG_INFO, "QTIMediaPlayer :ADK-MP::OnError_Adk debug_msg=%s", debug_msg.c_str());
 
+  if (Attachment_Reader == nullptr || Istream_Reader == nullptr) {
+    syslog(LOG_DEBUG, "QTIMediaPlayer :ADK-MP::OnError_Adk : Reader is null, so do not send sendPlaybackError");
+    return;
+  }
 #if 0
   bool isPlaybackRemote = m_source ? m_source->isPlaybackRemote() : false;
   sendPlaybackError(gerrorToErrorType(error, isPlaybackRemote), error->message);
@@ -1622,6 +1641,18 @@ void QTIMediaPlayer::SetNextCb(std::function<void(void)> onNextCb) {
 void QTIMediaPlayer::SetPreviousCb(std::function<void(void)> onPreviousCb) {
   if (player) {
     player->SetPreviousCb(onPreviousCb);
+  }
+}
+
+void QTIMediaPlayer::SetPlayCb(std::function<void(void)> onPlayCb) {
+  if (player) {
+    player->SetPlayCb(onPlayCb);
+  }
+}
+
+void QTIMediaPlayer::SetPauseCb(std::function<void(void)> onPauseCb) {
+  if (player) {
+    player->SetPauseCb(onPauseCb);
   }
 }
 
