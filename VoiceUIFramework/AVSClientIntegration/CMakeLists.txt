@@ -49,3 +49,8 @@ target_include_directories(AVSClientIntegration PUBLIC
 
 target_link_libraries(AVSClientIntegration ${CURL_LIBRARIES} ${CMAKE_THREAD_LIBS_INIT} AudioResources DefaultClient CapabilitiesDelegate CBLAuthDelegate MediaPlayer SQLiteStorage ESP ContextManager pthread VoiceUIClient VoiceUIIntentManager VoiceUIAudioRecorder Wakeword VoiceUIUtils jsoncpp adk-mediaplayer )
 INSTALL(TARGETS AVSClientIntegration DESTINATION ${CMAKE_INSTALL_LIBDIR})
+
+#if(BUILD_TARGET_UNIT_TESTS)
+#    add_subdirectory("test")
+#endif(BUILD_TARGET_UNIT_TESTS)
+

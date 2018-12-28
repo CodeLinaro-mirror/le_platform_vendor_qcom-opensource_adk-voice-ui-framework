@@ -36,7 +36,6 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #ifndef CODE_VOICEUIFRAMEWORK_QTIMediaPlayer_INCLUDE_QTIMediaPlayer_QTIMediaPlayer_H_
 #define CODE_VOICEUIFRAMEWORK_QTIMediaPlayer_INCLUDE_QTIMediaPlayer_QTIMediaPlayer_H_
 
-#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -55,6 +54,9 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #include <adk/mediaplayer.h>
 #include <syslog.h>
+
+//serialisation using Gobject queueCallback
+#include <glib.h>
 
 namespace alexaClientSDK {
 namespace mediaPlayer {
@@ -86,11 +88,6 @@ class QTIMediaPlayer
       avsCommon::sdkInterfaces::SpeakerInterface::Type type =
           avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SPEAKER_VOLUME,
       std::string name = "");
-
-  //Adk-QTIMediaPlayer instance
-  std::shared_ptr<adk::MediaPlayer> player;
-  std::shared_ptr<avsCommon::avs::attachment::AttachmentReader> Attachment_Reader;
-  std::shared_ptr<std::istream> Istream_Reader;
 
   //Destructor
   ~QTIMediaPlayer();
@@ -438,29 +435,36 @@ class QTIMediaPlayer
   // Stream offset before we teardown the pipeline
   std::chrono::milliseconds m_offsetBeforeTeardown;
 
-  //////////////////////////////extra flags used to handle some corner cases//////////////////////////
+  //*********************************************************************************************************************************//
+
+  /// ADK-MediaPlayer instance
+  std::shared_ptr<adk::MediaPlayer> player;
+
+  std::shared_ptr<avsCommon::avs::attachment::AttachmentReader> m_AttachmentReader;
+
+  std::shared_ptr<std::istream> m_IstreamReader;
 
   /// Flag to indicate whether a oldstate is play (Gstreamer pipeline old state)
   bool m_oldstateisplay;
 
-  /// Flag to indicate whether a stop operation called( to suprress call stop() on endofstream from Adk-Mediaplyer-lib)
-  bool m_stop_to_stop;
-
   /// Number of times reading data has been attempted since data was last successfully read.
   unsigned int m_sourceRetryCount;
 
-  /// Flag to indicate whether a stop operation called( to suprress call stop() on endofstream from Adk-Mediaplyer-lib)
-  //bool IsoffsetGreaterThanZero;
+  /// read the data from attachment reader, put it in a buffer and push that buffer to ADK-Mediaplayer in needdatacallback()
+  void ReadDataFromAttachmentReader(size_t size_needed);
 
-  //////////////////////////////extra functions //////////////////////////
-  void tryread_AttachementReader(size_t size_needed);
+  /// read the data from istream reader, put it in a buffer and push that buffer to ADK-Mediaplayer in needdatacallback()
+  void ReadDataFromIstreamReader(size_t size_needed);
 
-  void tryread_IstreamReader(size_t size_needed);
-  bool Istream_repeat;
+  /// Flag to indicate whether the stream is repeat
+  bool m_IstreamRepeat;
+
+  /// to indicate AVS Mediaplayer Type
+  std::string m_MediaplayerType;
 
   static std::string getCapsString(const avsCommon::utils::AudioFormat& audioFormat);
 
-  // callback functions from ADK-mediaplayerlib
+  /// Callback functions from ADK-mediaplayerlib
   void OnEndOfStream(void);
   void OnError_Adk(adk::MediaPlayer::ErrorType error_type,
       std::string error_msg, std::string debug_msg);
@@ -473,8 +477,33 @@ class QTIMediaPlayer
 
   std::unique_ptr<const VectorOfTags> collectTags(std::map<adk::MediaPlayer::Tag, std::string>& metadata);
 
-  FILE* log_filename_;
-  size_t file_write_index_;
+  ////serialisation using Gobject queueCallback
+  guint queueCallback(const std::function<gboolean()>* callback);
+
+  /**
+   * The worker loop to run the glib mainloop.
+   */
+  void workerLoop();
+
+  /**
+   * Notification of a callback to execute on the worker thread.
+   *
+   * @param callback The callback to execute.
+   * @return Whether the callback should be called back when worker thread is once again idle.
+   */
+  static gboolean onCallback(const std::function<gboolean()>* callback);
+
+  /// Main event loop.
+  GMainLoop* m_mainLoop;
+
+  // Main loop thread
+  std::thread m_mainLoopThread;
+
+  /// The context of the glib mainloop.
+  GMainContext* m_workerContext;
+
+  /// A value to indicate an unqueued callback. g_idle_add() only returns ids >= 0.
+  static const guint UNQUEUED_CALLBACK = guint(0);
 };
 
 }  // namespace mediaPlayer
