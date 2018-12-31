@@ -35,6 +35,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #include <VoiceUIManager/VoiceUIManager.h>
 
+#include <csignal>
 #include <syslog.h>
 #include <iostream>
 #include <memory>
@@ -42,6 +43,8 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 using namespace std;
 using namespace voiceUIFramework::voiceUIManager;
+
+#if 0
 
 static const std::string WELCOME_MESSAGE =
     "+--------------------------- Voice Ui Framework for VT -------------------------+\n"
@@ -83,6 +86,7 @@ static const char TOGGLE_MUTE = 'm';
 static const char AVS_AUTHENTICATION = 'a';
 static const char AVS_LOCALE = 'e';
 static const char REAUTHORIZE = 'z';
+#endif
 
 //Notification Observer Client Class to handle callbacks from Voice UI Clients
 class NotificationObserverClient : public NotificationObserver {
@@ -98,6 +102,25 @@ class NotificationObserverClient : public NotificationObserver {
 };
 
 int main(int argc, char **argv) {
+
+  sigset_t signal_set;
+  if (sigemptyset(&signal_set) < 0) {
+      syslog(LOG_ERR,"ERROR: Unable to create process signal mask\n");
+      std::exit(EXIT_FAILURE);
+  }
+  if (sigaddset(&signal_set, SIGINT) < 0) {
+      syslog(LOG_ERR,"ERROR: Unable to add to process signal mask\n");
+      std::exit(EXIT_FAILURE);
+  }
+  if (sigaddset(&signal_set, SIGTERM) < 0) {
+      syslog(LOG_ERR,"ERROR: Unable to add to process signal mask\n");
+      std::exit(EXIT_FAILURE);
+  }
+  if (sigprocmask(SIG_BLOCK, &signal_set, nullptr) < 0) {
+      syslog(LOG_ERR,"ERROR: Unable to set process signal mask\n");
+      std::exit(EXIT_FAILURE);
+  }
+
   //Create Voice UI manager
   std::shared_ptr<VoiceUIManager> voice_ui_manager = std::make_shared<VoiceUIManager>();
 
@@ -120,7 +143,40 @@ int main(int argc, char **argv) {
   //Create AVS Modular - QC ASR/NLu
   voice_ui_manager->CreateClient(VoiceUIClientID::MODULAR_SOLUTION, false);
 
+  // Main loop waiting for signals
+  bool waiting_for_signals = true;
+  while (waiting_for_signals) {
+      // Block until a signal arrives
+      int signal_number;
+      int error = sigwait(&signal_set, &signal_number);
+
+      // Check there was no error
+      if (error) {
+          syslog(LOG_ERR,"Error %d while waiting for process signals\n", error);
+          break;
+      }
+
+      // Check which signal it was
+      switch (signal_number) {
+          case SIGINT:
+          case SIGTERM:
+              // Exit loop, terminate gracefully
+              waiting_for_signals = false;
+              break;
+
+          default:
+              syslog(LOG_ERR,"ERROR: Received unexpected process signal\n");
+              waiting_for_signals = false;
+              break;
+      }
+  }
+
+#if 0
+  //Allow creation of the clients
   std::this_thread::sleep_for(std::chrono::milliseconds(5000));
+
+
+//TBD (kshriniv) Implement message sending via SIGUSR1 or equivalent
   std::cout << WELCOME_MESSAGE.c_str() << std::endl;
 
   char c;
@@ -203,6 +259,7 @@ int main(int argc, char **argv) {
         break;
     }
   }
+#endif
 
   //Shutdown Voice UI Manager
   voice_ui_manager->Shutdown();
