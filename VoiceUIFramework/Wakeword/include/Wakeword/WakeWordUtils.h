@@ -119,7 +119,7 @@ struct timestamp_info {
 extern const sound_trigger_uuid_t qc_uuid;
 int string_to_uuid(const char *str, sound_trigger_uuid_t *uuid);
 const char *handle_set_parameters(const char *kv_pair);
-void system_wake_lock_toggle(bool);
+void system_wake_lock_toggle(bool,char*);
 
 #ifdef __cplusplus
 }

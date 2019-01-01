@@ -100,6 +100,9 @@ bool QTIDummyTTS::Initialize() {
 
 bool QTIDummyTTS::Speak() {
   syslog(LOG_DEBUG, "QTIDummyTTS::Speak");
+  // Notify ModularManager that TTS has ended(Dummy)
+  // In cases where there is no TTS, we need to crank the client state to IDLE
+  tts_callback_->TTSSpeakDone();
   return true;
 }
 

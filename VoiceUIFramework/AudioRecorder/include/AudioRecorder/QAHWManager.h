@@ -46,6 +46,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <AudioRecorder/GSTAudioRecorder.h>
 #include <VoiceUIUtils/GlobalValues.h>
 #include <Wakeword/WakeWordInterface.h>
+#include <Wakeword/WakeWordUtils.h>
 
 namespace voiceUIFramework {
 namespace audioRecorder {

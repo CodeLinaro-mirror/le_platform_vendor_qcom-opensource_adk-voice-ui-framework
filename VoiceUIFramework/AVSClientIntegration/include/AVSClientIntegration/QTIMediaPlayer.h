@@ -91,6 +91,7 @@ class QTIMediaPlayer
   std::shared_ptr<adk::MediaPlayer> player;
   std::shared_ptr<avsCommon::avs::attachment::AttachmentReader> Attachment_Reader;
   std::shared_ptr<std::istream> Istream_Reader;
+  std::string player_name;
 
   //Destructor
   ~QTIMediaPlayer();

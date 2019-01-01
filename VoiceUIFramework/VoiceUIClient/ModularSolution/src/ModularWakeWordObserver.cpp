@@ -34,6 +34,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
  ***************************************************************/
 
 #include <VoiceUIClient/ModularSolution/ModularWakeWordObserver.h>
+#include <Wakeword/WakeWordUtils.h>
 
 namespace voiceUIFramework {
 namespace voiceUIClient {
@@ -79,6 +80,7 @@ void ModularWakewordObserver::OnNewVoiceBufferReceived(void* buf, size_t size) {
 
 void ModularWakewordObserver::OnKeywordDetected(voiceUIFramework::wakeword::KwdDetectionResults res) {
   syslog(LOG_DEBUG, "ModularWakeWordObserver::OnKeywordDetected\n");
+  system_wake_lock_toggle(true,"HSD");
   //SetClientState(ModularClientState::SVA_DETECTED); //TODO: CHECK HOW TO ENABLE THIS
   // Start Local ASR
   asr_client_->Start();

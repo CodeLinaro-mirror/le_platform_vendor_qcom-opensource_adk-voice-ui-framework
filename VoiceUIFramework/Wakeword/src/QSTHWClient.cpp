@@ -724,7 +724,7 @@ void QSTHWClient::pa_event_handler_thread(int index) {
   // Acquire System wake lock
   // WakeLock is required to avoid the system going to sleep when there is
   // WakeWord detection
-  system_wake_lock_toggle(true);
+  //system_wake_lock_toggle(true);
 
   // Process the detection event
   pa_qst_ses_handle_t ses_handle = session_data->ses_handle;
@@ -776,7 +776,7 @@ void QSTHWClient::pa_event_handler_thread(int index) {
       }
     }
   }
-  system_wake_lock_toggle(false);
+  //system_wake_lock_toggle(false);
 
   syslog(LOG_DEBUG, "--QSTHWClient::pa_event_handler_thread()");
   return;

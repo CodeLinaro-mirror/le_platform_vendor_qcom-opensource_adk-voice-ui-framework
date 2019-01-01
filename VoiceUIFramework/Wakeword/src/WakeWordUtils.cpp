@@ -38,6 +38,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <syslog.h>
 
 #define MAX_SET_PARAM_KEYS 4
+#define MAX_WAKE_LOCK_COMMAND_STRING 100
 
 /* set/get parameter keys */
 #define PA_QST_PARAMETER_CUSTOM_CHANNEL_MIXING "st_custom_channel_mixing"
@@ -101,19 +102,23 @@ const char *handle_set_parameters(const char *kv_pair) {
   return NULL;
 }
 
-void system_wake_lock_toggle(bool lock) {
-  int ret;
-  if (lock) {
-    ret = system("echo qti_services > /sys/power/wake_lock");
-    if (ret < 0)
-      syslog(LOG_INFO, "%s: Failed to acquire qti lock\n", __func__);
-    else
-      syslog(LOG_INFO, "%s: Success to acquire qti lock\n", __func__);
-  } else {
-    ret = system("echo qti_services > /sys/power/wake_unlock");
-    if (ret < 0)
-      syslog(LOG_INFO, "%s: Failed to release qti lock\n", __func__);
-    else
-      syslog(LOG_INFO, "%s: Success to release qti lock\n", __func__);
+void system_wake_lock_toggle(bool lock, char* lock_c_string) {
+  char command[MAX_WAKE_LOCK_COMMAND_STRING];
+
+  if (NULL == lock_c_string)
+    return;
+
+  if(lock) {
+    snprintf(command, MAX_WAKE_LOCK_COMMAND_STRING, "echo %s > /sys/power/wake_lock", lock_c_string);
   }
+  else {
+    snprintf(command, MAX_WAKE_LOCK_COMMAND_STRING, "echo %s > /sys/power/wake_unlock", lock_c_string);
+  }
+
+  int ret;
+  ret = system(command);
+  if (ret < 0)
+    syslog(LOG_INFO, "%s: Failed to acquire %s %s \n", __func__,lock_c_string,lock?"lock":"unlock");
+  else
+    syslog(LOG_INFO, "%s: Success to acquire %s %s\n", __func__,lock_c_string,lock?"lock":"unlock");
 }

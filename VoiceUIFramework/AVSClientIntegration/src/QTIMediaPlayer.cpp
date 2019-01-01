@@ -49,6 +49,7 @@
 #include <MediaPlayer/Normalizer.h>
 
 #include <AVSClientIntegration/QTIMediaPlayer.h>
+#include <Wakeword/WakeWordUtils.h>
 
 /// The interval to wait (in milliseconds) between successive attempts to read audio data when none is available.
 //ToDo need to remove extra intervals after integration test
@@ -439,7 +440,7 @@ QTIMediaPlayer::QTIMediaPlayer(
     bool enableEqualizer,
     SpeakerInterface::Type type,
     std::string name)
-    : RequiresShutdown{name}, m_contentFetcherFactory{contentFetcherFactory}, m_equalizerEnabled{enableEqualizer}, m_speakerType{type}, m_playbackStartedSent{false}, m_playbackFinishedSent{false}, m_isPaused{false}, m_isBufferUnderrun{false}, m_playerObserver{nullptr}, m_currentId{ERROR}, m_playPending{false}, m_pausePending{false}, m_resumePending{false}, m_pauseImmediately{false}, player{nullptr}, m_oldstateisplay{false}, m_stop_to_stop{false}, m_sourceRetryCount{0}, Istream_repeat{false} {
+    : RequiresShutdown{name}, m_contentFetcherFactory{contentFetcherFactory}, m_equalizerEnabled{enableEqualizer}, m_speakerType{type}, m_playbackStartedSent{false}, m_playbackFinishedSent{false}, m_isPaused{false}, m_isBufferUnderrun{false}, m_playerObserver{nullptr}, m_currentId{ERROR}, m_playPending{false}, m_pausePending{false}, m_resumePending{false}, m_pauseImmediately{false}, player{nullptr}, m_oldstateisplay{false}, m_stop_to_stop{false}, m_sourceRetryCount{0}, Istream_repeat{false}, player_name{name} {
 }
 
 void QTIMediaPlayer::tearDownTransientPipelineElements(bool notifyStop) {
@@ -448,6 +449,9 @@ void QTIMediaPlayer::tearDownTransientPipelineElements(bool notifyStop) {
   if (notifyStop) {
     sendPlaybackStopped();
   }
+  // HACK! Need to revisit this
+  system_wake_lock_toggle(notifyStop,(char*)player_name.c_str());
+  
   m_currentId = ERROR_SOURCE_ID;
   //ToDo need to check how to call stop()
   cleanUpSource();
@@ -1261,6 +1265,7 @@ void QTIMediaPlayer::sendPlaybackStarted() {
 }
 
 void QTIMediaPlayer::sendPlaybackFinished() {
+
   if (m_currentId == ERROR_SOURCE_ID) {
     syslog(LOG_ERR, "QTIMediaPlayer::sendPlaybackFinished : invalidsourceifd");
     return;
