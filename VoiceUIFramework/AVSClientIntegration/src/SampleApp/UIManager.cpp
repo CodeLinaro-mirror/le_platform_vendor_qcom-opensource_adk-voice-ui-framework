@@ -96,7 +96,7 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
           client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
       }
       //Release the wakelock
-      system_wake_lock_toggle(false,"AVS");
+      //system_wake_lock_toggle(false,"AVS");
     }
 
     if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::LISTENING == state) {

@@ -109,7 +109,7 @@ void system_wake_lock_toggle(bool lock, char* lock_c_string) {
     return;
 
   if(lock) {
-    snprintf(command, MAX_WAKE_LOCK_COMMAND_STRING, "echo %s > /sys/power/wake_lock", lock_c_string);
+    snprintf(command, MAX_WAKE_LOCK_COMMAND_STRING, "echo %s 15000000000 > /sys/power/wake_lock", lock_c_string);
   }
   else {
     snprintf(command, MAX_WAKE_LOCK_COMMAND_STRING, "echo %s > /sys/power/wake_unlock", lock_c_string);

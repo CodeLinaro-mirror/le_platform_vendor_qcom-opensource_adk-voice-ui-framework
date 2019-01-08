@@ -450,7 +450,7 @@ void QTIMediaPlayer::tearDownTransientPipelineElements(bool notifyStop) {
     sendPlaybackStopped();
   }
   // HACK! Need to revisit this
-  system_wake_lock_toggle(notifyStop,(char*)player_name.c_str());
+  //system_wake_lock_toggle(notifyStop,(char*)player_name.c_str());
   
   m_currentId = ERROR_SOURCE_ID;
   //ToDo need to check how to call stop()
