@@ -361,6 +361,11 @@ bool QSTHWClient::pa_process_add_observer(SessionDataPtr &session_data) {
       syslog(LOG_ERR, "unload_sound_model failed\n");
     }
     session_data->loaded = false;
+    //Close the file ptr and free up sound model, post loading the sound model
+    if (fp)
+      fclose(fp);
+    if (sound_model)
+      free(sound_model);
     return ret_code;
   }
 
@@ -444,6 +449,7 @@ bool QSTHWClient::pa_process_add_observer(SessionDataPtr &session_data) {
   syslog(LOG_DEBUG, "--QSTHWClient::pa_process_add_observer()");
   session_data->log_session_data();
 
+  //Close the file ptr and free up sound model, post loading the sound model
   if (fp)
     fclose(fp);
   if (sound_model)
@@ -1022,6 +1028,12 @@ bool QSTHWClient::pa_process_remove_observer(SessionDataPtr &session_data) {
     if (status)
       syslog(LOG_ERR, "unload_sound_model failed\n");
     session_data->loaded = false;
+  }
+
+  // Free up the rc_config on removing the observer
+  if(session_data->rc_config) {
+    free(session_data->rc_config);
+    session_data->rc_config = NULL;
   }
   // Notify the observer client on removal
   session_data->observer_client->ObserverRemoved();
