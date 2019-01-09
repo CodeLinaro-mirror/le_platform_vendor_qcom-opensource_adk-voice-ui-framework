@@ -1656,6 +1656,18 @@ void QTIMediaPlayer::SetPauseCb(std::function<void(void)> onPauseCb) {
   }
 }
 
+void QTIMediaPlayer::SetOnMuteUpdatedCb(std::function<void(bool mute_state)> onMuteUpdatedCb) {
+  if (player) {
+    player->SetOnMuteUpdatedCb(onMuteUpdatedCb);
+  }
+}
+
+void QTIMediaPlayer::SetOnVolumeUpdatedCb(std::function<void(double volume)> onVolumeUpdatedCb) {
+  if (player) {
+    player->SetOnVolumeUpdatedCb(onVolumeUpdatedCb);
+  }
+}
+
 void QTIMediaPlayer::sendStreamTagsToObserver(std::unique_ptr<const VectorOfTags> vectorOfTags) {
   syslog(LOG_INFO, "QTIMediaPlayer :ADK-MP::sendStreamTagsToObserver : callingontags");
   if (m_playerObserver) {

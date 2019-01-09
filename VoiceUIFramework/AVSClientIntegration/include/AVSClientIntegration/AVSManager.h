@@ -253,6 +253,8 @@ class AVSManager : public FullClientManager {
   void IntentPreviousTrack(void);
   void IntentPlay(void);
   void IntentPause(void);
+  void IntentOnMuteUpdated(bool mute_state);
+  void IntentOnVolumeUpdated(double volume);
 
   /// The map of the adapters and their mediaPlayers.
   std::unordered_map<std::string, std::shared_ptr<avsCommon::sdkInterfaces::SpeakerInterface>>

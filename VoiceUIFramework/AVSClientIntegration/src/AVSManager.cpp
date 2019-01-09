@@ -281,6 +281,9 @@ bool AVSManager::Initialize() {
 
     audioplayer_mediaplayer_->SetPlayCb(std::bind(std::mem_fn(&AVSManager::IntentPlay), this));
     audioplayer_mediaplayer_->SetPauseCb(std::bind(std::mem_fn(&AVSManager::IntentPause), this));
+
+    audioplayer_mediaplayer_->SetOnMuteUpdatedCb(std::bind(std::mem_fn(&AVSManager::IntentOnMuteUpdated), this, std::placeholders::_1));
+    audioplayer_mediaplayer_->SetOnVolumeUpdatedCb(std::bind(std::mem_fn(&AVSManager::IntentOnVolumeUpdated), this, std::placeholders::_1));
   }
 
   return true;
@@ -453,36 +456,7 @@ void AVSManager::IntentReceived(IntentManagerEvent intent) {
 void AVSManager::IntentReceived(IntentManagerEvent intent, IntentManagerEventExtended intent_ext) {
   syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - intent Received: %s", IntentManagerEventToString(intent).c_str());
   if (IsActive()) {
-    if (intent == IntentManagerEvent::VOL_UPDATED_EVENT) {
-      syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - VOL_UPDATED_EVENT - intent_ext.volume= %f", intent_ext.value_double_1);
-
-      auto toAVSVolume =
-          Normalizer::create(GST_SET_VOLUME_MIN, GST_SET_VOLUME_MAX, AVS_SET_VOLUME_MIN, AVS_SET_VOLUME_MAX);
-      if (!toAVSVolume) {
-        syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - intent ReceivedFailed reason : createNormalizerFailed");
-        return;
-      }
-
-      double Volume;
-
-      if (!toAVSVolume->normalize(intent_ext.value_double_1, &Volume)) {
-        syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - intent ReceivedFailed reason : normalizeVolumeFailed");
-        return;
-      }
-      int8_t avs_volume = static_cast<int8_t>(std::round(Volume));
-
-      syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - VOL_UPDATED_EVENT - volume %d", avs_volume);
-      interaction_manager_->setVolume(SpeakerInterface::Type::AVS_SPEAKER_VOLUME, avs_volume, false);
-      interaction_manager_->setVolume(SpeakerInterface::Type::AVS_ALERTS_VOLUME, avs_volume, false);
-      syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - VOL_UPDATED_EVENT - DONE");
-    }
-
-    else if (intent == IntentManagerEvent::MUTE_UPDATED_EVENT) {
-      syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - MUTE_UPDATED_EVENT - mute %d", intent_ext.bool_state_1);
-      interaction_manager_->setMute(SpeakerInterface::Type::AVS_SPEAKER_VOLUME, intent_ext.bool_state_1);
-      interaction_manager_->setMute(SpeakerInterface::Type::AVS_ALERTS_VOLUME, intent_ext.bool_state_1);
-      syslog(LOG_INFO, "AVSManager::IntentManagerEventExtended - MUTE_UPDATED_EVENT - DONE");
-    } else if (intent == IntentManagerEvent::SET_AVS_LOCALE) {
+    if (intent == IntentManagerEvent::SET_AVS_LOCALE) {
       syslog(LOG_INFO, "AVSManager::IntentReceived - AVS_LOCALE: default_client_->changeSetting() to = %s", intent_ext.str_1.c_str());
       default_client_->changeSetting("locale", intent_ext.str_1);
     } else {
@@ -538,6 +512,40 @@ void AVSManager::IntentPause(void) {
   syslog(LOG_INFO, "AVSManager : OnPause");
   if (interaction_manager_) {
     interaction_manager_->playbackPause();
+  }
+}
+
+void AVSManager::IntentOnMuteUpdated(bool mute_state) {
+  syslog(LOG_INFO, "AVSManager : OnMuteUpdated");
+  if (interaction_manager_) {
+    syslog(LOG_INFO, "AVSManager::OnMuteUpdated -  - mute %d", mute_state);
+    interaction_manager_->setMute(SpeakerInterface::Type::AVS_SPEAKER_VOLUME, mute_state);
+    interaction_manager_->setMute(SpeakerInterface::Type::AVS_ALERTS_VOLUME, mute_state);
+  }
+}
+
+void AVSManager::IntentOnVolumeUpdated(double volume) {
+  syslog(LOG_INFO, "AVSManager : OnVolumeUpdated");
+  if (interaction_manager_) {
+    syslog(LOG_INFO, "AVSManager::OnVolumeUpdated volume= %f", volume);
+    auto toAVSVolume =
+        Normalizer::create(GST_SET_VOLUME_MIN, GST_SET_VOLUME_MAX, AVS_SET_VOLUME_MIN, AVS_SET_VOLUME_MAX);
+    if (!toAVSVolume) {
+      syslog(LOG_INFO, "AVSManager::OnVolumeUpdated Failed reason : createNormalizerFailed");
+      return;
+    }
+
+    double tempVolume;
+
+    if (!toAVSVolume->normalize(volume, &tempVolume)) {
+      syslog(LOG_INFO, "AVSManager::OnVolumeUpdated Failed reason : normalizeVolumeFailed");
+      return;
+    }
+
+    int8_t avs_volume = static_cast<int8_t>(std::round(tempVolume));
+    syslog(LOG_INFO, "AVSManager::OnVolumeUpdated - volume %d", avs_volume);
+    interaction_manager_->setVolume(SpeakerInterface::Type::AVS_SPEAKER_VOLUME, avs_volume, false);
+    interaction_manager_->setVolume(SpeakerInterface::Type::AVS_ALERTS_VOLUME, avs_volume, false);
   }
 }
 
