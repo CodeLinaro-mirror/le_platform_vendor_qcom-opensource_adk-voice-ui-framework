@@ -116,6 +116,7 @@ enum class IntentManagerEvent {
   ONBOARDING_ERROR,
   ONBOARDING_REQUESTED,
   ONBOARDING_SUCCESS,
+  DELETE_CREDENTIAL,
   VOICEUI_STATUS,
   SET_DEFAULT_CLIENT,
 
@@ -126,7 +127,6 @@ enum class IntentManagerEvent {
   SET_AVS_LOCALE,
   AVS_ONBOARDING_PROMPT,
   AUTHENTICATE_AVS,
-  RESET_AVS_AUTHENTICATION,
 
   UNKNOWN_INTENT
 };
@@ -278,8 +278,8 @@ inline const std::string IntentManagerEventToString(IntentManagerEvent event) {
       return "AVS ONBOARDING PROMPT";
     case IntentManagerEvent::AUTHENTICATE_AVS:
       return "AUTHENTICATE AVS";
-    case IntentManagerEvent::RESET_AVS_AUTHENTICATION:
-      return "RESET AVS AUTHENTICATION";
+    case IntentManagerEvent::DELETE_CREDENTIAL:
+      return "DELETE_CREDENTIAL";
     case IntentManagerEvent::UNKNOWN_INTENT:
       return "Unknown Intent";
   }

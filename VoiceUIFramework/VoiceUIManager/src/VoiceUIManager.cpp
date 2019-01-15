@@ -286,12 +286,42 @@ void VoiceUIManager::IntentReceived(IntentManagerEvent &intent, IntentManagerEve
         client->second->SetActive(status);
       }
     } else {
-      syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - Client Not Found");
+      syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - VOICEUI_STATUS - Client Not Found");
     }
-  } else if (intent == IntentManagerEvent::SET_DEFAULT_CLIENT) {
+  }
+  //Set VoiceUi default Client
+  else if (intent == IntentManagerEvent::SET_DEFAULT_CLIENT) {
     auto clientid = StringToClientID(intent_ext.str_1);
     syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - SET_DEFAULT_CLIENT %s", ClientIDToString(clientid).c_str());
     default_client_id_ = clientid;
+  }
+  //Delete Specific Client Credentials
+  else if (intent == IntentManagerEvent::DELETE_CREDENTIAL) {
+    auto clientid = StringToClientID(intent_ext.str_1);
+    syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - DELETE_CREDENTIAL %s", ClientIDToString(clientid).c_str());
+    auto client = client_map_.find(ClientIDToIndex(clientid));
+    if (client != client_map_.end()) {
+      if (nullptr != client->second) {
+        syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - client %s DELETE_CREDENTIAL Sent", ClientIDToString(clientid).c_str());
+        client->second->IntentReceived(intent, intent_ext);
+      }
+    } else {
+      syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - DELETE_CREDENTIAL - Client Not Found");
+    }
+  }
+  //Onboard request for a specific client
+  else if (intent == IntentManagerEvent::ONBOARDING_REQUESTED) {
+    auto clientid = StringToClientID(intent_ext.str_1);
+    syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - ONBOARDING_REQUESTED %s", ClientIDToString(clientid).c_str());
+    auto client = client_map_.find(ClientIDToIndex(clientid));
+    if (client != client_map_.end()) {
+      if (nullptr != client->second) {
+        syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - client %s ONBOARDING_REQUESTED Sent", ClientIDToString(clientid).c_str());
+        client->second->IntentReceived(intent, intent_ext);
+      }
+    } else {
+      syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - ONBOARDING_REQUESTED- Client Not Found");
+    }
   }
   //Events for all clients
   else {

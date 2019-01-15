@@ -441,10 +441,6 @@ void AVSManager::IntentReceived(IntentManagerEvent intent) {
       mute_ = !mute_;
       interaction_manager_->setMute(SpeakerInterface::Type::AVS_SPEAKER_VOLUME, mute_);
       interaction_manager_->setMute(SpeakerInterface::Type::AVS_ALERTS_VOLUME, mute_);
-    } else if (intent == IntentManagerEvent::RESET_AVS_AUTHENTICATION) {
-      syslog(LOG_INFO, "****** AVSManager::IntentReceived() - RESET_AVS_AUTHENTICATION");
-      //Reset AVS Authentication
-      interaction_manager_->resetDevice();
     } else {
       syslog(LOG_INFO, "AVSManager::IntentReceived - unknown intent/unhandled %s", IntentManagerEventToString(intent).c_str());
     }
@@ -459,14 +455,16 @@ void AVSManager::IntentReceived(IntentManagerEvent intent, IntentManagerEventExt
     if (intent == IntentManagerEvent::SET_AVS_LOCALE) {
       syslog(LOG_INFO, "AVSManager::IntentReceived - AVS_LOCALE: default_client_->changeSetting() to = %s", intent_ext.str_1.c_str());
       default_client_->changeSetting("locale", intent_ext.str_1);
+    } else if (intent == IntentManagerEvent::DELETE_CREDENTIAL) {
+      syslog(LOG_INFO, "****** AVSManager::IntentReceived() - DELETE_CREDENTIAL");
+      //Reset AVS Authentication
+      interaction_manager_->resetDevice();
     } else {
       syslog(LOG_INFO, "AVSManager::IntentReceived - unknown/unhandled intent %s", IntentManagerEventToString(intent).c_str());
     }
-
   } else {
     // Check if there is internet, otherwise report error
-    if (intent == IntentManagerEvent::ONBOARDING_REQUESTED) {  //change to GENERIC EVENT
-
+    if (intent == IntentManagerEvent::ONBOARDING_REQUESTED) {
       // Check for Internet and Proceed
       if (internet_up_) {
         onboard_requested_ = true;

@@ -135,6 +135,7 @@ VoiceUIMessageService::VoiceUIMessageService()
   voice_ui_messages_.emplace(AdkMessage::kVoiceuiTapAvs, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleVoiceUIIntent);
   voice_ui_messages_.emplace(AdkMessage::kVoiceuiTapQcasr, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleVoiceUIIntent);
   voice_ui_messages_.emplace(AdkMessage::kVoiceuiStartOnboarding, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleVoiceUIIntent);
+  voice_ui_messages_.emplace(AdkMessage::kVoiceuiDeleteCredential, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleVoiceUIIntent);
 
   // Message Signals of Intrest from IPC Message Bus
   // TODO (kshriniv) Ascertain if there are enough messages to keep this
@@ -156,6 +157,7 @@ VoiceUIMessageService::VoiceUIMessageService()
   adk_message_to_intent_map_[AdkMessage::kVoiceuiTapAvs] = IntentManagerEvent::TAP_BUTTON_COMMAND_AVS;
   adk_message_to_intent_map_[AdkMessage::kVoiceuiTapQcasr] = IntentManagerEvent::TAP_BUTTON_COMMAND_QCASR;
   adk_message_to_intent_map_[AdkMessage::kVoiceuiStartOnboarding] = IntentManagerEvent::ONBOARDING_REQUESTED;
+  adk_message_to_intent_map_[AdkMessage::kVoiceuiDeleteCredential] = IntentManagerEvent::DELETE_CREDENTIAL;
   //For DEMO Integration
 
   // Events from Audio Manager
@@ -471,6 +473,19 @@ void VoiceUIMessageService::HandleVoiceUIIntent(adk::msg::AdkMessage &msg) {
         syslog(LOG_DEBUG, "SIGNAL_START_ONBOARD - Intent_ = %s",
             IntentManagerEventToString(intent_).c_str());
         intent_ext_.str_1 = msg.voiceui_start_onboarding().client();
+        if (intent_observer_) {
+          intent_observer_->IntentReceived(intent_, intent_ext_);
+        } else {
+          syslog(LOG_ERR, "No Intent Observer Registered");
+        }
+        break;
+
+      case AdkMessage::kVoiceuiDeleteCredential:
+        syslog(LOG_DEBUG, "SIGNAL_DELETE_CREDENTIAL");
+        intent_ = it->second;
+        syslog(LOG_DEBUG, "SIGNAL_DELETE_CREDENTIAL - Intent_ = %s",
+            IntentManagerEventToString(intent_).c_str());
+        intent_ext_.str_1 = msg.voiceui_delete_credential().client();
         if (intent_observer_) {
           intent_observer_->IntentReceived(intent_, intent_ext_);
         } else {
