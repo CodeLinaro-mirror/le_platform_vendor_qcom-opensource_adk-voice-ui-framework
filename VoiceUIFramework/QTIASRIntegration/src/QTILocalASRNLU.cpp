@@ -201,8 +201,16 @@ bool QTILocalASRNLU::Initialize() {
   }
 
   asr_ = 0;
-  CHECK(asr_init(&asr_, 0, 0, 0, (int8_t *)model_buffer_, size));
-
+  //Check Haven License
+  //CHECK(asr_init(&asr_, 0, 0, 0, (int8_t *)model_buffer_, size));
+  int ret = asr_init(&asr_, 0, 0, 0, (int8_t *)model_buffer_, size);                                                      \
+  if (ret != ASR_SUCCESS)
+  {
+	syslog(LOG_INFO, "QTILocalASRNLU::Initialize() - Haven License has Failed. Local ASR disabled");
+	return false;
+  }
+  syslog(LOG_INFO, "QTILocalASRNLU::Initialize() - Haven License has been verified.");
+  
   asr_version_param_t version = {0};
   uint32_t version_struct_filled_size = 0;
 
