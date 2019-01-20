@@ -101,9 +101,9 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <AVSClientIntegration/SampleApp/ConsolePrinter.h>
 #include <AVSClientIntegration/SampleApp/GuiRenderer.h>
 #include <AVSClientIntegration/SampleApp/InteractionManager.h>
+#include <AVSClientIntegration/SampleApp/RevokeAuthorizationObserver.h>
 #include <AVSClientIntegration/SampleApp/SampleEqualizerModeController.h>
 #include <AVSClientIntegration/SampleApp/UIManager.h>
-#include <AVSClientIntegration/SampleApp/RevokeAuthorizationObserver.h>
 
 #include <AudioRecorder/QAHWManager.h>
 
@@ -251,6 +251,10 @@ class AVSManager : public FullClientManager {
 
   void IntentNextTrack(void);
   void IntentPreviousTrack(void);
+  void IntentPlay(void);
+  void IntentPause(void);
+  void IntentOnMuteUpdated(bool mute_state);
+  void IntentOnVolumeUpdated(double volume);
 
   /// The map of the adapters and their mediaPlayers.
   std::unordered_map<std::string, std::shared_ptr<avsCommon::sdkInterfaces::SpeakerInterface>>

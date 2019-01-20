@@ -112,6 +112,10 @@ int main(int argc, char **argv) {
       syslog(LOG_ERR,"ERROR: Unable to add to process signal mask\n");
       std::exit(EXIT_FAILURE);
   }
+  if (sigaddset(&signal_set, SIGTERM) < 0) {
+      syslog(LOG_ERR,"ERROR: Unable to add to process signal mask\n");
+      std::exit(EXIT_FAILURE);
+  }
   if (sigprocmask(SIG_BLOCK, &signal_set, nullptr) < 0) {
       syslog(LOG_ERR,"ERROR: Unable to set process signal mask\n");
       std::exit(EXIT_FAILURE);
@@ -155,6 +159,7 @@ int main(int argc, char **argv) {
       // Check which signal it was
       switch (signal_number) {
           case SIGINT:
+          case SIGTERM:
               // Exit loop, terminate gracefully
               waiting_for_signals = false;
               break;
