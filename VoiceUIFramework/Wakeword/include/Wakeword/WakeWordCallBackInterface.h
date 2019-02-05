@@ -89,6 +89,8 @@ class WakeWordCallBackInterface {
   virtual void OnKeywordDetected(KwdDetectionResults res) = 0;
   // Callback to notify Stop Recognition
   virtual void StopRecognitionComplete() = 0;
+  // Callback to notify Stop Audio Capture
+  virtual void StopAudioCaptureComplete() = 0;
   
   // Call back to notify doa or channel Index
   // Can be over loaded to get multiple values

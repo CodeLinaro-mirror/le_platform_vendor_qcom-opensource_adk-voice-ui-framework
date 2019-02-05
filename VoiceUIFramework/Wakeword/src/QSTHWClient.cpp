@@ -1597,6 +1597,8 @@ void QSTHWClient::StopAudioCapture(VoiceUIClientID client_id) {
           "thread of %s",
           ClientIDToString(client_id).c_str());
     }
+    // Notify client that audio capture is complete
+    client_data_map_.at(index)->observer_client->StopAudioCaptureComplete();
   });
   t.detach();
   return;

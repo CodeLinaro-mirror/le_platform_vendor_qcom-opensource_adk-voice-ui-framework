@@ -66,6 +66,9 @@ class ModularWakewordObserver : public voiceUIFramework::wakeword::WakeWordCallB
   void OnKeywordDetected(voiceUIFramework::wakeword::KwdDetectionResults res);
   // Callback to notify Stop Recognition
   void StopRecognitionComplete();
+  // Callback to notify Stop Audio Capture
+  void StopAudioCaptureComplete();
+
   // Call back to notify doa or channel Index
   void SoundTriggerDataReceived(voiceUIFramework::wakeword::SoundTriggerData type, int value);
 

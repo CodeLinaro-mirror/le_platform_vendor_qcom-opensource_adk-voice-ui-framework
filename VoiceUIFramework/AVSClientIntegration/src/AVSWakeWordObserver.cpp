@@ -74,12 +74,6 @@ AVSWakeWordObserver::AVSWakeWordObserver(std::shared_ptr<alexaClientSDK::avsComm
   syslog(LOG_INFO, "Voice Dump Status = %d", voicedump_enable_);
   syslog(LOG_INFO, "Voice Dump for Local ASR Path = %s", voicedump_path_.c_str());
 
-  //open dump file
-  if (voicedump_enable_) {
-    std::string filepath = std::string(voicedump_path_ + "/voiceDumpAVS");
-    log_filename_ = fopen(filepath.c_str(), "wb");
-  }
-
   syslog(LOG_INFO, "+++++++AVSWakeWordObserver Constructor called");
 }
 
@@ -176,6 +170,11 @@ void AVSWakeWordObserver::OnKeywordDetected(voiceUIFramework::wakeword::KwdDetec
 
 void AVSWakeWordObserver::StopRecognitionComplete() {
   syslog(LOG_DEBUG, "AVSWakeWordObserver::StopRecognitionComplete");
+  return;
+}
+
+void AVSWakeWordObserver::StopAudioCaptureComplete() {
+  syslog(LOG_DEBUG, "AVSWakeWordObserver::StopAudioCaptureComplete");
   //close dumpfile
   if (voicedump_enable_) {
     if (log_filename_ != nullptr) {

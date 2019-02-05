@@ -90,6 +90,11 @@ void ModularWakewordObserver::StopRecognitionComplete() {
   return;
 }
 
+void ModularWakewordObserver::StopAudioCaptureComplete() {
+  syslog(LOG_DEBUG, "ModularWakeWordObserver::StopAudioCaptureComplete\n");
+  return;
+}
+
 void ModularWakewordObserver::SoundTriggerDataReceived(voiceUIFramework::wakeword::SoundTriggerData type, int value) {
   syslog(LOG_DEBUG, "ModularWakeWordObserver::SoundTriggerDataReceived %s  : %d\n", SoundTriggerDataToString(type).c_str(), value);
   return;
