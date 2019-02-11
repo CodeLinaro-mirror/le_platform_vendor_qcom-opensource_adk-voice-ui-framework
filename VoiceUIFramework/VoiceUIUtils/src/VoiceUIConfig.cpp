@@ -53,9 +53,14 @@ std::shared_ptr<VoiceUIConfig> VoiceUIConfig::getInstance() {
 
     voice_ui_config_->config_db_ = adk::config::Config::Create(kConfigVoiceUIDatabaseFilePath);
 
+    if (voice_ui_config_->config_db_) {
+      instance_flag_ = true;
+      return voice_ui_config_;
+    } else {
+      syslog(LOG_INFO, "VoiceUIConfig::getInstance(): VoiuceUI configuration file not present");
+      return nullptr;
+    }
 
-    instance_flag_ = true;
-    return voice_ui_config_;
   } else {
     return voice_ui_config_;
   }

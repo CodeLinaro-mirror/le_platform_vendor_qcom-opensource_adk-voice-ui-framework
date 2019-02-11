@@ -72,7 +72,7 @@ typedef union {
 // Paratmeterized Constructors for the client/session data
 pa_qst_session_data::pa_qst_session_data(
     VoiceUIClientID client, std::shared_ptr<WakeWordCallBackInterface> observer)
-    : observer_client(observer), counter(0),clientid(client), num_kws(1), ses_handle(0), loaded(false), started(false), stopcapture(false), pa_qst_event(NULL), rc_config(NULL), target_channel_idx(-1), target_doa_idx(-1) {
+    : observer_client(observer), counter(0), clientid(client), num_kws(1), ses_handle(0), loaded(false), started(false), stopcapture(false), pa_qst_event(NULL), rc_config(NULL), target_channel_idx(-1), target_doa_idx(-1) {
   syslog(LOG_DEBUG,
       "Thread %x    +++++++pa_qst_session_data Constructor called ",
       std::this_thread::get_id());
@@ -123,7 +123,6 @@ void pa_qst_session_data::log_session_data() {
 //
 // SingleTon Getter Function
 //
-
 
 std::shared_ptr<QSTHWClient> QSTHWClient::Get() {
   getlck.lock();
@@ -505,7 +504,7 @@ void QSTHWClient::pa_process_detection_event(SessionDataPtr &session_data,
   kwd_result.detection_count_ = ++session_data->counter;
 
   syslog(LOG_INFO,
-      "QSTHWClient::pa_process_detection_event():: %s detection count %d ",ClientIDToString(session_data->clientid).c_str(),
+      "QSTHWClient::pa_process_detection_event():: %s detection count %d ", ClientIDToString(session_data->clientid).c_str(),
       kwd_result.detection_count_);
 
   phrase_event = event->phrase_event;
@@ -635,10 +634,10 @@ void QSTHWClient::pa_process_detection_event(SessionDataPtr &session_data,
       }
     }
   }
-  if(payload) {
+  if (payload) {
     free(payload);
   }
-  
+
   syslog(LOG_DEBUG, "--QSTHWClient::pa_process_detection_event()");
 }
 // Capture Lab data
@@ -1031,7 +1030,7 @@ bool QSTHWClient::pa_process_remove_observer(SessionDataPtr &session_data) {
   }
 
   // Free up the rc_config on removing the observer
-  if(session_data->rc_config) {
+  if (session_data->rc_config) {
     free(session_data->rc_config);
     session_data->rc_config = NULL;
   }
@@ -1081,37 +1080,36 @@ void QSTHWClient::LoadWakeWordDatabase() {
   QSTHWClient::global_wakeword_params.insert(
       std::pair<std::string, std::string>(
           voiceUIUtils::Keys::k_avs_sound_model_,
-          voice_ui_config->ReadWithDefault<std::string>("/data/voice-ui-framework/sm3_gmm_0703_cnn_jan08_Alexa.uim", voiceUIUtils::Keys::k_avs_sound_model_)));
+          voice_ui_config ? voice_ui_config->ReadWithDefault<std::string>("/data/voice-ui-framework/sm3_gmm_0703_cnn_jan08_Alexa.uim", voiceUIUtils::Keys::k_avs_sound_model_) : "/data/voice-ui-framework/sm3_gmm_0703_cnn_jan08_Alexa.uim"));
 
   // First Stage Confidence Level - AVS
   QSTHWClient::global_wakeword_params.insert(
       std::pair<std::string, std::string>(
           voiceUIUtils::Keys::k_avs_stage1_confidence_,
-          voice_ui_config->ReadWithDefault<std::string>("1", voiceUIUtils::Keys::k_avs_stage1_confidence_)));
+          voice_ui_config ? voice_ui_config->ReadWithDefault<std::string>("5", voiceUIUtils::Keys::k_avs_stage1_confidence_) : "5"));
 
   // Second Stage confidence level - AVS
   QSTHWClient::global_wakeword_params.insert(
       std::pair<std::string, std::string>(
           voiceUIUtils::Keys::k_avs_stage2_confidence_,
-          voice_ui_config->ReadWithDefault<std::string>("41", voiceUIUtils::Keys::k_avs_stage2_confidence_)));
-
+          voice_ui_config ? voice_ui_config->ReadWithDefault<std::string>("40", voiceUIUtils::Keys::k_avs_stage2_confidence_) : "40"));
 
   QSTHWClient::global_wakeword_params.insert(
       std::pair<std::string, std::string>(
           voiceUIUtils::Keys::k_modular_sound_model_,
-          voice_ui_config->ReadWithDefault<std::string>("/data/voice-ui-framework/HeySnapdragon.uim", voiceUIUtils::Keys::k_modular_sound_model_)));
+          voice_ui_config ? voice_ui_config->ReadWithDefault<std::string>("/data/voice-ui-framework/HeySnapdragon.uim", voiceUIUtils::Keys::k_modular_sound_model_) : "/data/voice-ui-framework/HeySnapdragon.uim"));
 
   // First Stage Confidence Level - Modular
   QSTHWClient::global_wakeword_params.insert(
       std::pair<std::string, std::string>(
           voiceUIUtils::Keys::k_modular_stage1_confidence_,
-          voice_ui_config->ReadWithDefault<std::string>("2", voiceUIUtils::Keys::k_modular_stage1_confidence_)));
+          voice_ui_config ? voice_ui_config->ReadWithDefault<std::string>("2", voiceUIUtils::Keys::k_modular_stage1_confidence_) : "2"));
 
   // Second Stage confidence level - Modular
   QSTHWClient::global_wakeword_params.insert(
       std::pair<std::string, std::string>(
           voiceUIUtils::Keys::k_modular_stage2_confidence_,
-          voice_ui_config->ReadWithDefault<std::string>("42", voiceUIUtils::Keys::k_modular_stage2_confidence_)));
+          voice_ui_config ? voice_ui_config->ReadWithDefault<std::string>("42", voiceUIUtils::Keys::k_modular_stage2_confidence_) : "42"));
 
   //Print Database
   for (auto it = QSTHWClient::global_wakeword_params.begin(); it != QSTHWClient::global_wakeword_params.end(); ++it) {
@@ -1163,7 +1161,7 @@ int pa_qst_session_data::get_first_stage_confidence_level() {
         voiceUIUtils::Keys::k_avs_stage1_confidence_);
     if (it != QSTHWClient::global_wakeword_params.end())
       return std::stoi(it->second);
-  }else if (clientid == VoiceUIClientID::MODULAR_SOLUTION) {
+  } else if (clientid == VoiceUIClientID::MODULAR_SOLUTION) {
     auto it = QSTHWClient::global_wakeword_params.find(
         voiceUIUtils::Keys::k_modular_stage1_confidence_);
     if (it != QSTHWClient::global_wakeword_params.end())
@@ -1238,7 +1236,7 @@ bool QSTHWClient::AddObserver(
           SessionDataPtr(new pa_qst_session_data_t(client_id, observer));
 
       // Returns std::future, TODO: Add code to handle futures
-      auto future_func = std::async(std::launch::async, [&,index]() {
+      auto future_func = std::async(std::launch::async, [&, index]() {
         if (!pa_process_add_observer(client_data_map_.at(index))) {
           syslog(LOG_ERR,
               "QSTHWClient::AddObserver - Unable to load Sound model");
@@ -1266,7 +1264,6 @@ bool QSTHWClient::AddObserver(
 
 bool QSTHWClient::GetClientIdFromHdl(pa_qst_ses_handle_t hdl,
     VoiceUIClientID &clientid) {
-
   syslog(LOG_INFO, "Thread %x    ++--QSTHWClient::GetClientIdFromHdl",
       std::this_thread::get_id());
   for (auto &x : client_data_map_) {
@@ -1348,8 +1345,8 @@ int QSTHWClient::StartRecognition() {
       std::this_thread::get_id());
 
   for (auto &iter : client_data_map_) {
-     auto index=iter.first;
-    std::async(std::launch::async, [&,index]() {
+    auto index = iter.first;
+    std::async(std::launch::async, [&, index]() {
       if (!pa_process_start_recognition(client_data_map_.at(index))) {
         client_data_map_.at(index)->started = false;
         // TODO: Add Negative call backs to observer client
@@ -1429,7 +1426,7 @@ int QSTHWClient::GetChannelIndex(VoiceUIClientID client_id) {
   }
 
   // Returns std::future, TODO: Add code to handle futures
-  auto future_func = std::async(std::launch::async, [&,index]() {
+  auto future_func = std::async(std::launch::async, [&, index]() {
     if (!pa_process_get_data(SoundTriggerData::CHANNEL_INDEX,
             client_data_map_.at(index))) {
       syslog(LOG_INFO,
@@ -1497,7 +1494,7 @@ int QSTHWClient::StopRecognition(VoiceUIClientID client_id) {
   }
 
   // Returns std::future, TODO: Add code to handle futures
-  auto future_func = std::async(std::launch::async, [&,index]() {
+  auto future_func = std::async(std::launch::async, [&, index]() {
     if (!pa_process_stop_recognition(client_data_map_.at(index))) {
       syslog(LOG_INFO,
           "QSTHWClient::StopRecognition - Unable to Stop Recognition");
@@ -1532,8 +1529,8 @@ int QSTHWClient::StopRecognition() {
         client_data_map_.at(iter.first)->pa_event_cb_thread_.join();
       }
     }
-    auto index=iter.first;
-    std::async(std::launch::async, [&,index]() {
+    auto index = iter.first;
+    std::async(std::launch::async, [&, index]() {
       if (!pa_process_stop_recognition(client_data_map_.at(index))) {
         syslog(LOG_INFO,
             "QSTHWClient::StopRecognition - Unable to Stop Recognition");
@@ -1587,7 +1584,7 @@ void QSTHWClient::StopAudioCapture(VoiceUIClientID client_id) {
     return;
   }
   // Signal Capture thread to exit
-  std::thread t([&,index] {
+  std::thread t([&, index] {
     client_data_map_.at(index)->stopcapture = true;
     // Wait for Capture thread
     if (client_data_map_.at(index)->pa_event_cb_thread_.joinable()) {
@@ -1620,7 +1617,7 @@ bool QSTHWClient::RemoveObserver(VoiceUIClientID client_id) {
   }
 
   // Returns std::future, TODO: Add code to handle futures
-  auto future_func = std::async(std::launch::async, [&,index]() {
+  auto future_func = std::async(std::launch::async, [&, index]() {
     if (!pa_process_remove_observer(client_data_map_.at(index))) {
       syslog(LOG_INFO,
           "QSTHWClient::RemoveObserver - Unable to unload Sound model");
