@@ -323,7 +323,8 @@ bool AVSManager::ValidateCredentials() {
         intent = IntentManagerEvent::DB_FILE_UPDATED;
         IntentManagerEventExtended intent_ext;
         intent_ext.str_1 = voiceUIUtils::Keys::k_avs_onboarded_;
-        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent, intent_ext);
+        if (client_observer_)
+          client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent, intent_ext);
 
       } else {
         //TODO:
@@ -477,7 +478,8 @@ void AVSManager::IntentReceived(IntentManagerEvent intent, IntentManagerEventExt
         intent_iot_ext.str_1 = "AVS";
         intent_iot_ext.str_2 = "No Internet";
         intent_iot_ext.value_uint = 0;
-        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent_iot, intent_iot_ext);
+        if (client_observer_)
+          client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent_iot, intent_iot_ext);
       }
     } else {
       syslog(LOG_ERR, "AVSManager::IntentReceived - AVS Client is not Active, Not Handling the intent %s", IntentManagerEventToString(intent).c_str());
@@ -828,9 +830,9 @@ bool AVSManager::setUpSDK() {
       postConnectSynchronizerFactory);
 
   /*
-     * Creating the DefaultClient - this component serves as an out-of-box default object that instantiates and "glues"
-     * together all the modules.
-     */
+       * Creating the DefaultClient - this component serves as an out-of-box default object that instantiates and "glues"
+       * together all the modules.
+       */
   default_client_ = alexaClientSDK::defaultClient::DefaultClient::create(
       deviceInfo,
       customerDataManager,
@@ -878,8 +880,8 @@ bool AVSManager::setUpSDK() {
   default_client_->addSpeakerManagerObserver(userinterface_manager_);
 
   /*
-     * Add GUI Renderer as an observer if display cards are supported.
-     */
+       * Add GUI Renderer as an observer if display cards are supported.
+       */
   if (displayCardsSupported) {
     guiRenderer_ = std::make_shared<GuiRenderer>();
     default_client_->addTemplateRuntimeObserver(guiRenderer_);
@@ -948,11 +950,12 @@ bool AVSManager::setUpSDK() {
   //Create Observer for AudioRecoder
   avs_audiorecorder_observer_ = std::make_shared<voiceUIFramework::avsManager::AVSAudioRecorderObserver>(aip_stream, default_client_,
       tapToTalkAudioProvider);
-  audio_recorder_->SetCallBackObserver(avs_audiorecorder_observer_);
+  if (audio_recorder_)
+    audio_recorder_->SetCallBackObserver(avs_audiorecorder_observer_);
 
   //Create and configure WakeWord Observer for AVS client
   avs_wakeword_observer_ = std::make_shared<voiceUIFramework::avsManager::AVSWakeWordObserver>(aip_stream, default_client_, wake_word_);
-  if (!wake_word_->AddObserver(client_id_, avs_wakeword_observer_)) {
+  if (!wake_word_ || !wake_word_->AddObserver(client_id_, avs_wakeword_observer_)) {
     syslog(LOG_ERR, "AVSManager::setUpSDK() - Wakeword fail to initialize");
     return false;
   }
