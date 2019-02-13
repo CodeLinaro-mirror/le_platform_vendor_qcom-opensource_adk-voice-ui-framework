@@ -151,6 +151,9 @@ gint GSTAudioRecorder::InitRecorder(AudioProp *prop) {
       // g_object_set(G_OBJECT(source_), "blocksize", prop->bufsize, "ffv-state", prop->ffv_state, "ffv-ec-ref-dev", prop->ffv_ec_ref_dev, "ffv-channel", prop->ffv_channel_index,
       NULL);
 
+  //set pulsesrc element device property as regular0
+  g_object_set(G_OBJECT(source_), "device", "regular0", NULL);
+
   capsfilter = gst_element_factory_make("capsfilter", "filter");
   if (!capsfilter) {
     syslog(LOG_ERR, "GSTAudioRecorder::StartRecognition() - capsfilter == NULL");
