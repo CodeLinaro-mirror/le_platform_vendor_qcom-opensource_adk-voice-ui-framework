@@ -292,7 +292,17 @@ bool AVSManager::Initialize() {
 bool AVSManager::ValidateCredentials() {
   //AVS JSON file
   const char* conf_file = config_path_json_.c_str();
+  //AVS onboard status
+  bool avs_onboarded = false;
 
+  // Read Database
+  auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
+  //Read avs_onboarded
+  if (voice_ui_config) {
+    avs_onboarded = voice_ui_config->ReadWithDefault<bool>(false, voiceUIUtils::Keys::k_avs_onboarded_);
+  } else {
+    ConsolePrinter::prettyPrint("Fatal Error, Unable to access Database");
+  }
   if (access(conf_file, F_OK) != -1) {
     std::ifstream alexaCfg(conf_file, std::ifstream::in);
     if (alexaCfg.peek() != EOF) {
@@ -304,8 +314,10 @@ bool AVSManager::ValidateCredentials() {
         if (alexa_auth.peek() != EOF) {
           // file exists, proceed with sdk setup
           syslog(LOG_INFO, "AVSManager::ValidateCredentials(): %s file exists, proceed with AVS SDK setup", avs_cbl_auth_delegate_db_.c_str());
-          //TODO CHECK remove this return once we have CHECK on TODO below in place
-          return true;
+          if (avs_onboarded) {
+            syslog(LOG_INFO, "AVSManager::ValidateCredentials(): AVS already Onboarded - Credential validated");
+            return true;
+          }
         }
       }
     }
@@ -314,8 +326,6 @@ bool AVSManager::ValidateCredentials() {
   {
     IntentManagerEvent intent;
     //Reset the database (device might have got off-boarded from the cloud)
-    // Update Database
-    auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
     if (voice_ui_config) {
       //write conboarding result
       if (voice_ui_config->Write<bool>(false, voiceUIUtils::Keys::k_avs_onboarded_)) {
@@ -331,7 +341,6 @@ bool AVSManager::ValidateCredentials() {
         ConsolePrinter::prettyPrint("Fatal Error, Unable to write to DB, Inconsistent");
       }
     } else {
-      //TODO:
       ConsolePrinter::prettyPrint("Fatal Error, Unable to access Database");
     }
   }
@@ -460,6 +469,29 @@ void AVSManager::IntentReceived(IntentManagerEvent intent, IntentManagerEventExt
       syslog(LOG_INFO, "****** AVSManager::IntentReceived() - DELETE_CREDENTIAL");
       //Reset AVS Authentication
       interaction_manager_->resetDevice();
+
+      auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
+      IntentManagerEvent intent;
+
+      //Reset the database
+      if (voice_ui_config) {
+        //write conboarding result
+        if (voice_ui_config->Write<bool>(false, voiceUIUtils::Keys::k_avs_onboarded_)) {
+          // Send database Updated
+          intent = IntentManagerEvent::DB_FILE_UPDATED;
+          IntentManagerEventExtended intent_ext;
+          intent_ext.str_1 = voiceUIUtils::Keys::k_avs_onboarded_;
+          if (client_observer_)
+            client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent, intent_ext);
+
+        } else {
+          //TODO:
+          ConsolePrinter::prettyPrint("Fatal Error, Unable to write to DB, Inconsistent");
+        }
+      } else {
+        ConsolePrinter::prettyPrint("Fatal Error, Unable to access Database");
+      }
+
     } else {
       syslog(LOG_INFO, "AVSManager::IntentReceived - unknown/unhandled intent %s", IntentManagerEventToString(intent).c_str());
     }
