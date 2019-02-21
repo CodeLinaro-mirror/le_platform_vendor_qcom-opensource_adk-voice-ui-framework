@@ -594,20 +594,20 @@ bool QTIMediaPlayer::init(std::string type) {
   //To-do need to check which StreamType to choose at the time creation
   std::unique_ptr<adk::MediaPlayer> temp_player;
   if (type == "SpeakMediaPlayer") {
-    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-SpeakMediaPlayer", adk::MediaPlayer::StreamType::VoiceUI);
+    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-SpeakMediaPlayer", adk::MediaPlayer::StreamType::VoiceUI, adk::MediaPlayer::Flags::EnableBuffering);
   } else if (type == "AudioMediaPlayer") {
-    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-AudioMediaPlayer", adk::MediaPlayer::StreamType::Music);
+    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-AudioMediaPlayer", adk::MediaPlayer::StreamType::Music, adk::MediaPlayer::Flags::EnableBuffering);
   } else if (type == "NotificationsMediaPlayer") {
-    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-NotificationsMediaPlayer", adk::MediaPlayer::StreamType::Cue);
+    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-NotificationsMediaPlayer", adk::MediaPlayer::StreamType::Cue, adk::MediaPlayer::Flags::EnableBuffering);
   } else if (type == "BluetoothMediaPlayer") {
-    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-BluetoothMediaPlayer", adk::MediaPlayer::StreamType::Music);
+    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-BluetoothMediaPlayer", adk::MediaPlayer::StreamType::Music, adk::MediaPlayer::Flags::EnableBuffering);
   } else if (type == "RingtoneMediaPlayer") {
-    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-RingtoneMediaPlayer", adk::MediaPlayer::StreamType::Tone);
+    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-RingtoneMediaPlayer", adk::MediaPlayer::StreamType::Tone, adk::MediaPlayer::Flags::EnableBuffering);
   } else if (type == "AlertsMediaPlayer") {
-    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-AlertsMediaPlayer", adk::MediaPlayer::StreamType::Alarm);
+    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-AlertsMediaPlayer", adk::MediaPlayer::StreamType::Alarm, adk::MediaPlayer::Flags::EnableBuffering);
   } else if (type == "") {
     type = "UnitTestMediaPlayer";
-    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-UnitTestMediaPlayer", adk::MediaPlayer::StreamType::Cue);
+    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-UnitTestMediaPlayer", adk::MediaPlayer::StreamType::Cue, adk::MediaPlayer::Flags::EnableBuffering);
   } else {
     syslog(LOG_DEBUG, "QTIMediaPlayer-%s : init() : no Mediaplayer match found for creation", type.c_str());
   }
@@ -1723,14 +1723,17 @@ void QTIMediaPlayer::OnBuffering(unsigned int buffering_percent) {
   syslog(LOG_DEBUG, "QTIMediaPlayer-%s : Thread %x : OnBuffering() ", m_MediaplayerType.c_str(), std::this_thread::get_id());
   if (buffering_percent < 100) {
     if (player) {
-      syslog(LOG_DEBUG, "QTIMediaPlayer-%s : OnBuffering() : OnBufferunderrun : Pause called", m_MediaplayerType.c_str());
-      auto res = player->Pause();
+      //call pause only if it is playing
+      if (m_oldstateisplay) {
+        syslog(LOG_DEBUG, "QTIMediaPlayer-%s : OnBuffering() : OnBufferunderrun : Pause called", m_MediaplayerType.c_str());
+        auto res = player->Pause();
 
-      if (res == adk::MediaPlayer::Failure) {
-        syslog(LOG_ERR, "QTIMediaPlayer-%s : OnBuffering() : OnBufferunderrun : pause failed reason:adk-MediaPlayer Failure", m_MediaplayerType.c_str());
-        std::string error = "pausingOnBufferUnderrunFailed";
-        sendPlaybackError(ErrorType::MEDIA_ERROR_INTERNAL_DEVICE_ERROR, error);
-        return;
+        if (res == adk::MediaPlayer::Failure) {
+          syslog(LOG_ERR, "QTIMediaPlayer-%s : OnBuffering() : OnBufferunderrun : pause failed reason:adk-MediaPlayer Failure", m_MediaplayerType.c_str());
+          std::string error = "pausingOnBufferUnderrunFailed";
+          sendPlaybackError(ErrorType::MEDIA_ERROR_INTERNAL_DEVICE_ERROR, error);
+          return;
+        }
       }
     } else {
       syslog(LOG_ERR, "QTIMediaPlayer-%s : OnBuffering() : OnBufferunderrun : failed reason:player is nullptr", m_MediaplayerType.c_str());
