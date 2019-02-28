@@ -292,6 +292,7 @@ void ModularClientManager::TTSSpeakDone() {
 
   //TTS is done go back to IDLE
   SetClientState(ModularClientState::IDLE);
+
 }
 
 //broadcast TTS Errors
@@ -334,6 +335,9 @@ void ModularClientManager::SetClientState(ModularClientState state) {
       if (client_observer_)
         client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION, intent);
     }
+
+    //Release wakelock
+    system_wake_lock_toggle(false, WAKELOCK_MODULAR_CLIENT_NAME, 0);
 
   } else if (state == ModularClientState::SVA_DETECTED) {  //TODO: CHECK this
     // For now keep it to Listening

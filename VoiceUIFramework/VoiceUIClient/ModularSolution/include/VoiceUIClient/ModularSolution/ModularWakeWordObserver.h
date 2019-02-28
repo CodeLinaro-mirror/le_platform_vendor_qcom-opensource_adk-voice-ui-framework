@@ -44,6 +44,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #include <VoiceUIClient/ModularSolution/ASR/ASRInterface.h>
 #include <Wakeword/WakeWordCallBackInterface.h>
+#include <Wakeword/WakeWordUtils.h>
 
 namespace voiceUIFramework {
 namespace voiceUIClient {

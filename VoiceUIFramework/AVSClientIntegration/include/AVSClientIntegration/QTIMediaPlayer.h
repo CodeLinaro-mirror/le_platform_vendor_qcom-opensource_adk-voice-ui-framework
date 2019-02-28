@@ -51,6 +51,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <AVSCommon/Utils/MediaPlayer/MediaPlayerObserverInterface.h>
 #include <MediaPlayer/OffsetManager.h>
 #include <PlaylistParser/UrlContentToAttachmentConverter.h>
+#include <Wakeword/WakeWordUtils.h>
 
 #include <adk/mediaplayer.h>
 #include <syslog.h>

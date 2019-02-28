@@ -124,6 +124,7 @@ void pa_qst_session_data::log_session_data() {
 // SingleTon Getter Function
 //
 
+
 std::shared_ptr<QSTHWClient> QSTHWClient::Get() {
   getlck.lock();
   std::shared_ptr<QSTHWClient> qsthwClient_ptr = qsthwClient_ptr_.lock();
@@ -720,11 +721,6 @@ void QSTHWClient::pa_event_handler_thread(int index) {
     return;
   }
 
-  // Acquire System wake lock
-  // WakeLock is required to avoid the system going to sleep when there is
-  // WakeWord detection
-  system_wake_lock_toggle(true);
-
   // Process the detection event
   pa_qst_ses_handle_t ses_handle = session_data->ses_handle;
   syslog(LOG_INFO, "[%d] session params %p\n", ses_handle,
@@ -775,7 +771,6 @@ void QSTHWClient::pa_event_handler_thread(int index) {
       }
     }
   }
-  system_wake_lock_toggle(false);
 
   syslog(LOG_DEBUG, "--QSTHWClient::pa_event_handler_thread()");
   return;

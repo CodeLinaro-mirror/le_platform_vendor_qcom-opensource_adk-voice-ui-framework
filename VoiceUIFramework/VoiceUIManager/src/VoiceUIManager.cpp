@@ -57,7 +57,11 @@ using namespace voiceUIFramework::avsManager;
 #endif
 
 VoiceUIManager::VoiceUIManager()
-    : disable_adk_ipc_{false}, internet_monitor_thread_(), internet_check_interval_(INTERNET_CHECK_PERIODICITY_MILLISEC) {
+    : disable_adk_ipc_{false}, internet_monitor_thread_(), internet_check_interval_(INTERNET_CHECK_PERIODICITY_MILLISEC), initialization_lock_released_{false} {
+  //Acquire VoiceUI Initialization LOCK.
+  int delay = WAKELOCK_NO_TIMEOUT;
+  system_wake_lock_toggle(true, WAKELOCK_VUI_INIT_NAME, delay);
+
   syslog(LOG_INFO, "+++VoiceUIManager::VoiceUIManager - VoiceUIManager Built!");
 
   //Voice UI Intent Manager
@@ -98,6 +102,15 @@ void VoiceUIManager::NewSolutionStatus(VoiceUIClientID client_id, VUISolutionSta
   for (auto observer : notification_observer_list_) {
     std::string playback_notification_ = " NewSolutionStatus: " + VUISolutionStatusToString(status);
     observer->NotificationReceived(client_id, playback_notification_);
+
+    //If AVS is connected for first time release VoiceUI Initialization wakelock
+    if (!initialization_lock_released_ && client_id == VoiceUIClientID::AVS_SOLUTION && status == VUISolutionStatus::IDLE) {
+      syslog(LOG_INFO, "VoiceUIManager::NewSolutionStatus - AVS in Idle after initialization - Release VoiceUI Initialization wakelock", ClientIDToString(client_id).c_str(),
+          VUISolutionStatusToString(status).c_str());
+      //Release VoiceUI Initialization LOCK.
+      system_wake_lock_toggle(false, WAKELOCK_VUI_INIT_NAME, WAKELOCK_NO_TIMEOUT);
+      initialization_lock_released_ = true;
+    }
   }
 }
 

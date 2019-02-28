@@ -96,6 +96,9 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
         if (client_observer_)
           client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
       }
+
+      //Release the wakelock
+      system_wake_lock_toggle(false, WAKELOCK_AVS_NAME, 0);
     }
 
     if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::LISTENING == state) {
@@ -169,6 +172,10 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
 
     //Start Recording on Audio Hal when in EXPECTING_SPEECH state
     if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::EXPECTING == state) {
+      //Renew wakelock for AVS in case of multiturn conversation
+      int delay = WAKELOCK_AVS_TIMEOUT;
+      system_wake_lock_toggle(true, "AVS", delay);
+
       std::cout << "InteractionManager::onDialogUXStateChanged to EXPECTING " << std::endl;
       syslog(LOG_INFO, " InteractionManager::onDialogUXStateChanged to EXPECTING ");
       //Stop ST Hal recognition
@@ -192,12 +199,23 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
 }
 
 void UIManager::onConnectionStatusChanged(const Status status, const ChangedReason reason) {
+  //Acquire log for AVS use case
+  int delay = WAKELOCK_AVS_CONNECTION_TIMEOUT;
+  system_wake_lock_toggle(true, WAKELOCK_AVS_CONNECTION_NAME, delay);
+  
   executor_.submit([this, status]() {
     if (connection_status_ == status) {
       return;
     }
     connection_status_ = status;
     printState();
+
+    //Notify VoiceUiManager about CONNECTED state to release VoiceUI Initialization wakelock
+    if (status == Status::CONNECTED) {
+      //Notify VoiceUI Manager new Solution Status
+      if (client_observer_)
+        client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::IDLE);
+    }
   });
 }
 
@@ -278,7 +296,6 @@ void UIManager::onAuthStateChange(AuthObserverInterface::State newState, AuthObs
           ConsolePrinter::prettyPrint("Authorized!");
 
           //Set LEDS to IDLE PATTERN to indicate that onboarding procedure is DONE.
-
           IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
           if (client_observer_)
             client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);

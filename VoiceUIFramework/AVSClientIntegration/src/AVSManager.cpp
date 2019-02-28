@@ -123,7 +123,7 @@ AVSManager::AVSManager(
     VoiceUIClientID client_id,
     bool wake_word_embedded,
     std::shared_ptr<voiceUIFramework::voiceUIClient::ClientObserver> client_observer)
-    : FullClientManager(client_id, wake_word_embedded, client_observer), internet_up_{false}, onboard_requested_{false}, onboard_cancelled_{false} {
+    : FullClientManager(client_id, wake_word_embedded, client_observer), internet_up_{false}, onboard_requested_{false}, onboard_cancelled_{false}, initialization_lock_released_{false} {
   syslog(LOG_INFO, "AVSManager::AVSManager() - Constructor called for: %s", ClientIDToString(client_id).c_str());
 
   //Read VoiceUI Database
@@ -365,7 +365,19 @@ bool AVSManager::ValidateCredentials() {
       }
       Onboard_prompt_count = 60;
     }
+
+    if (!initialization_lock_released_) {
+      syslog(LOG_INFO, "AVSManager::ValidateCredentials() - AVS is IDLE after Initialization - ONBOARDED IS NEEDED - release VoiceUI Initialization wakelock.");
+      //Release VoiceUI Initialization LOCK.
+      system_wake_lock_toggle(false, WAKELOCK_VUI_INIT_NAME, WAKELOCK_NO_TIMEOUT);
+      initialization_lock_released_ = true;
+    }
+
   } while ((!onboard_requested_) && (!onboard_cancelled_));
+
+  //Acquire VoiceUI AVS Lock for Onboarding.
+  int delay = WAKELOCK_NO_TIMEOUT;
+  system_wake_lock_toggle(true, WAKELOCK_AVS_NAME, delay);
 
   //Client was stopped even before the credentials from AVS were validated
   if (onboard_cancelled_) {
@@ -768,6 +780,9 @@ bool AVSManager::setUpSDK() {
      */
   userinterface_manager_ = std::make_shared<voiceUIFramework::avsManager::UIManager>();
 
+  //Adding QTI interfaces
+  userinterface_manager_->addQTIInterfaces(wake_word_, audio_recorder_, client_observer_);
+
   /*
    * Creating customerDataManager which will be used by the registrationManager and all classes that extend
    * CustomerDataHandler
@@ -1001,8 +1016,6 @@ bool AVSManager::setUpSDK() {
       wakeWordAudioProvider,
       espProvider,
       espModifier);
-
-  userinterface_manager_->addQTIInterfaces(wake_word_, audio_recorder_, client_observer_);
 
   default_client_->addAlexaDialogStateObserver(interaction_manager_);
   default_client_->addAlertsObserver(userinterface_manager_);

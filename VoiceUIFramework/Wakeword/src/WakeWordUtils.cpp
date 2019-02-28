@@ -101,19 +101,44 @@ const char *handle_set_parameters(const char *kv_pair) {
   return NULL;
 }
 
-void system_wake_lock_toggle(bool lock) {
-  int ret;
+// mutex to protect multiple threads access
+std::mutex wakelock_mutex_;
+const std::string wakelock_filename = "/sys/power/wake_lock";
+
+void system_wake_lock_toggle(bool lock, std::string lock_name, int delay_ms) {
+  // mutex to protect multiple threads access
+  std::lock_guard<std::mutex> mutexlock(wakelock_mutex_);
+
+  if (lock_name.empty())
+    return;
+
+  long long delay = delay_ms * 1000000ll;
+
+  syslog(LOG_INFO, "Wakelock: %s, status:%s, timeout:%ums \n",
+      lock_name.c_str(), lock ? "lock" : "unlock", delay_ms);
+
+  std::ofstream wakelock_file;
+  wakelock_file.open(wakelock_filename);
   if (lock) {
-    ret = system("echo qti_services > /sys/power/wake_lock");
-    if (ret < 0)
-      syslog(LOG_INFO, "%s: Failed to acquire qti lock\n", __func__);
-    else
-      syslog(LOG_INFO, "%s: Success to acquire qti lock\n", __func__);
+    if (delay != WAKELOCK_NO_TIMEOUT) {
+      wakelock_file << lock_name << " " << delay << std::endl;
+    } else {
+      wakelock_file << lock_name << std::endl;
+    }
   } else {
-    ret = system("echo qti_services > /sys/power/wake_unlock");
-    if (ret < 0)
-      syslog(LOG_INFO, "%s: Failed to release qti lock\n", __func__);
-    else
-      syslog(LOG_INFO, "%s: Success to release qti lock\n", __func__);
+    //acquire lock permanently
+    wakelock_file << lock_name << std::endl;
+    //acquire lock using 1 sec timeout in order to release it.
+    wakelock_file << lock_name << " " << WAKELOCK_RELEASE_AFTER_1_SEC
+                  << std::endl;
   }
+
+  if (wakelock_file.bad())
+    syslog(LOG_INFO, "%s: Failed to acquire %s %s \n", __func__, lock_name.c_str(),
+        lock ? "lock" : "unlock");
+  else
+    syslog(LOG_INFO, "%s: Success to acquire %s %s\n", __func__, lock_name.c_str(),
+        lock ? "lock" : "unlock");
+
+  wakelock_file.close();
 }

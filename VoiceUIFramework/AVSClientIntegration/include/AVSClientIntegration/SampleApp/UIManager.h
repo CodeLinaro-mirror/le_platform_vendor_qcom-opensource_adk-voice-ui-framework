@@ -42,6 +42,7 @@
 #include <AudioRecorder/AudioRecorderInterface.h>
 #include <VoiceUIClient/BaseSolution/ClientObserver.h>
 #include <Wakeword/WakeWordInterface.h>
+#include <Wakeword/WakeWordUtils.h>
 
 #include <syslog.h>
 #include <iostream>
@@ -199,9 +200,6 @@ class UIManager
   std::shared_ptr<voiceUIFramework::wakeword::WakeWordInterface> wakeword_engine_;
   std::shared_ptr<voiceUIFramework::audioRecorder::AudioRecorderInterface> audio_recorder_;
   std::shared_ptr<voiceUIFramework::voiceUIClient::ClientObserver> client_observer_;
-
-  //Hack for Direction of arrival Angle
-  int angle;
 
   //Speech has finished
   bool speech_done_;

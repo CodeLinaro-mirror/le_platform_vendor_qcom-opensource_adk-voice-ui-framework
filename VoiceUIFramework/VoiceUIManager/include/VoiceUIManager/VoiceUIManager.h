@@ -151,6 +151,9 @@ class VoiceUIManager : public voiceUIFramework::voiceUIClient::ClientObserver, p
  protected:
   //Interval to check for Internet availability
   int internet_check_interval_;
+
+  //initialization lock
+  bool initialization_lock_released_;
 };
 
 }  // namespace voiceUIManager

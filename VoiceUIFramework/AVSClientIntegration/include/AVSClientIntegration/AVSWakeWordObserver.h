@@ -38,6 +38,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #include <limits.h>
 #include <syslog.h>
+#include <cmath>
 #include <cstdio>
 #include <iostream>
 #include <memory>
@@ -52,6 +53,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <VoiceUIUtils/VoiceUIConfig.h>
 #include <Wakeword/WakeWordCallBackInterface.h>
 #include <Wakeword/WakeWordInterface.h>
+#include <Wakeword/WakeWordUtils.h>
 
 namespace voiceUIFramework {
 namespace avsManager {

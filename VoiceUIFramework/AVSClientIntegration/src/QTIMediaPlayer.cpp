@@ -1055,6 +1055,10 @@ void QTIMediaPlayer::handleSetUrlSource(
 }
 
 void QTIMediaPlayer::handlePlay(SourceId id, std::promise<bool>* promise) {
+  //Acquire lock for 5 seconds to setup and start playing
+  int delay = WAKELOCK_AVS_MEDIAPLAYER_SETUP_TIMEOUT;
+  system_wake_lock_toggle(true, m_MediaplayerType, delay);
+
   syslog(LOG_INFO, "QTIMediaPlayer-%s : handlePlay() :  idPassed=%lu and currentId=%lu", m_MediaplayerType.c_str(), id, m_currentId);
   if (!validateSourceAndId(id)) {
     syslog(LOG_ERR, "QTIMediaPlayer-%s : handlePlay() : validateSourceAndId failed", m_MediaplayerType.c_str());
@@ -1270,6 +1274,10 @@ void QTIMediaPlayer::handlePause(QTIMediaPlayer::SourceId id, std::promise<bool>
 }
 
 void QTIMediaPlayer::handleResume(QTIMediaPlayer::SourceId id, std::promise<bool>* promise) {
+  //Acquire lock for 5 seconds to setup and start playing
+  int delay = WAKELOCK_AVS_MEDIAPLAYER_SETUP_TIMEOUT;
+  system_wake_lock_toggle(true, m_MediaplayerType, delay);
+
   syslog(LOG_INFO, "QTIMediaPlayer-%s : handleResume() : idPassed=%lu and currentId=%lu", m_MediaplayerType.c_str(), id, m_currentId);
   if (!validateSourceAndId(id)) {
     syslog(LOG_ERR, "QTIMediaPlayer-%s : handleResume() : validateSourceAndId failed", m_MediaplayerType.c_str());
@@ -1393,6 +1401,9 @@ void QTIMediaPlayer::handleSetObserver(
 }
 
 void QTIMediaPlayer::sendPlaybackStarted() {
+  int delay = WAKELOCK_NO_TIMEOUT;
+  system_wake_lock_toggle(true, m_MediaplayerType, delay);
+
   if (!m_playbackStartedSent) {
     m_playbackStartedSent = true;
     m_playPending = false;
@@ -1404,7 +1415,7 @@ void QTIMediaPlayer::sendPlaybackStarted() {
 }
 
 void QTIMediaPlayer::sendPlaybackFinished() {
-
+  system_wake_lock_toggle(false, m_MediaplayerType, WAKELOCK_NO_TIMEOUT);
   syslog(LOG_INFO, "QTIMediaPlayer-%s : sendPlaybackFinished() ", m_MediaplayerType.c_str());
 
   if (m_currentId == ERROR_SOURCE_ID) {
@@ -1433,6 +1444,8 @@ void QTIMediaPlayer::sendPlaybackFinished() {
 }
 
 void QTIMediaPlayer::sendPlaybackPaused() {
+  system_wake_lock_toggle(false, m_MediaplayerType, WAKELOCK_NO_TIMEOUT);
+
   m_pausePending = false;
   m_isPaused = true;
   if (m_playerObserver) {
@@ -1442,6 +1455,9 @@ void QTIMediaPlayer::sendPlaybackPaused() {
 }
 
 void QTIMediaPlayer::sendPlaybackResumed() {
+  int delay = WAKELOCK_NO_TIMEOUT;
+  system_wake_lock_toggle(true, m_MediaplayerType, delay);
+
   m_resumePending = false;
   m_isPaused = false;
   if (m_playerObserver) {
@@ -1451,6 +1467,8 @@ void QTIMediaPlayer::sendPlaybackResumed() {
 }
 
 void QTIMediaPlayer::sendPlaybackStopped() {
+  system_wake_lock_toggle(false, m_MediaplayerType, WAKELOCK_NO_TIMEOUT);
+
   syslog(LOG_INFO, "QTIMediaPlayer-%s : sendPlaybackStopped() ", m_MediaplayerType.c_str());
   if (m_currentId == ERROR_SOURCE_ID) {
     return;
@@ -1469,6 +1487,8 @@ void QTIMediaPlayer::sendPlaybackStopped() {
 }
 
 void QTIMediaPlayer::sendPlaybackError(const ErrorType& type, const std::string& error) {
+  system_wake_lock_toggle(false, m_MediaplayerType, WAKELOCK_NO_TIMEOUT);
+
   syslog(LOG_INFO, "QTIMediaPlayer-%s : sendPlaybackError() ", m_MediaplayerType.c_str());
   if (m_currentId == ERROR_SOURCE_ID) {
     return;

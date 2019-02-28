@@ -425,6 +425,10 @@ bool VoiceUIMessageService::Start() {
 }
 
 void VoiceUIMessageService::HandleVoiceUIIntent(adk::msg::AdkMessage &msg) {
+  //Acquire VoiceUI Intent Manger lock
+  int delay = WAKELOCK_INTENT_MANAGER_TIMEOUT;
+  system_wake_lock_toggle(true, WAKELOCK_INTENTMANAGER_NAME, delay);
+
   syslog(LOG_INFO, "IPCReceiver::HandleVoiceUIIntent");
 
   auto dbus_arguments = adk::msg::oneof_id_to_dbus_args.at(msg.adk_msg_case());
@@ -563,6 +567,10 @@ void VoiceUIMessageService::HandleVoiceUIIntent(adk::msg::AdkMessage &msg) {
 }
 
 void VoiceUIMessageService::HandleOtherAdkMessageSignal(adk::msg::AdkMessage &msg) {
+  //Acquire VoiceUI Intent Manger lock
+  int delay = WAKELOCK_INTENT_MANAGER_TIMEOUT;
+  system_wake_lock_toggle(true, WAKELOCK_INTENTMANAGER_NAME, delay);
+
   syslog(LOG_INFO, "IPCReceiver::HandleOtherAdkMessageSignal");
 
   auto dbus_arguments = adk::msg::oneof_id_to_dbus_args.at(msg.adk_msg_case());
