@@ -161,7 +161,7 @@ gint GSTAudioRecorder::InitRecorder(AudioProp *prop) {
       NULL);
 
   //set pulsesrc element device property as regular0
-  g_object_set(G_OBJECT(source_), "device", "regular0", NULL);
+  g_object_set(G_OBJECT(source_), "device", "regular-builtin-mic", NULL);
 
   capsfilter = gst_element_factory_make("capsfilter", "filter");
   if (!capsfilter) {
