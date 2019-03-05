@@ -202,7 +202,7 @@ void UIManager::onConnectionStatusChanged(const Status status, const ChangedReas
   //Acquire log for AVS use case
   int delay = WAKELOCK_AVS_CONNECTION_TIMEOUT;
   system_wake_lock_toggle(true, WAKELOCK_AVS_CONNECTION_NAME, delay);
-  
+
   executor_.submit([this, status]() {
     if (connection_status_ == status) {
       return;
@@ -247,7 +247,8 @@ void UIManager::onRequestAuthorization(const std::string& url, const std::string
 
     //Set LEDS to ONBOARDING PATTERN to indicate that onboarding procedure is needed.
     intent = IntentManagerEvent::LED_PATTERN_ONBOARDING;
-    client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+    if (client_observer_)
+      client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
 
     std::ostringstream oss;
     oss << "To authorize, browse to: '" << url << "' and enter the code: " << code;

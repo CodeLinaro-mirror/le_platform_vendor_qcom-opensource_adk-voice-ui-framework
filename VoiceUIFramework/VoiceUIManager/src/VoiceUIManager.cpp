@@ -105,10 +105,25 @@ void VoiceUIManager::NewSolutionStatus(VoiceUIClientID client_id, VUISolutionSta
 
     //If AVS is connected for first time release VoiceUI Initialization wakelock
     if (!initialization_lock_released_ && client_id == VoiceUIClientID::AVS_SOLUTION && status == VUISolutionStatus::IDLE) {
-      syslog(LOG_INFO, "VoiceUIManager::NewSolutionStatus - AVS in Idle after initialization - Release VoiceUI Initialization wakelock", ClientIDToString(client_id).c_str(),
-          VUISolutionStatusToString(status).c_str());
+      syslog(LOG_INFO, "VoiceUIManager::NewSolutionStatus - AVS in Idle after initialization - Release VoiceUI Initialization wakelock");
       //Release VoiceUI Initialization LOCK.
       system_wake_lock_toggle(false, WAKELOCK_VUI_INIT_NAME, WAKELOCK_NO_TIMEOUT);
+
+      //Set system to suspend mode - TODO: MOVE LOGIC TO SYSTEM-MANAGER
+      const std::string power_auto_sleep_filename = "/sys/power/autosleep";
+
+      std::ofstream power_auto_sleep_file;
+      power_auto_sleep_file.open(power_auto_sleep_filename);
+      power_auto_sleep_file << "mem" << std::endl;
+
+      if (power_auto_sleep_file.bad())
+        syslog(LOG_INFO, "VoiceUIManager::NewSolutionStatus Failed to Set Autosleep");
+      else
+        syslog(LOG_INFO, "VoiceUIManager::NewSolutionStatus Success to Set Autosleep");
+
+      power_auto_sleep_file.close();
+      //Set system to suspend mode - TODO: MOVE LOGIC TO SYSTEM-MANAGER
+
       initialization_lock_released_ = true;
     }
   }

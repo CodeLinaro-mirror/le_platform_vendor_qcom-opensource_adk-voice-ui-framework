@@ -370,6 +370,22 @@ bool AVSManager::ValidateCredentials() {
       syslog(LOG_INFO, "AVSManager::ValidateCredentials() - AVS is IDLE after Initialization - ONBOARDED IS NEEDED - release VoiceUI Initialization wakelock.");
       //Release VoiceUI Initialization LOCK.
       system_wake_lock_toggle(false, WAKELOCK_VUI_INIT_NAME, WAKELOCK_NO_TIMEOUT);
+
+      //Set system to suspend mode - TODO: MOVE LOGIC TO SYSTEM-MANAGER
+      const std::string power_auto_sleep_filename = "/sys/power/autosleep";
+
+      std::ofstream power_auto_sleep_file;
+      power_auto_sleep_file.open(power_auto_sleep_filename);
+      power_auto_sleep_file << "mem" << std::endl;
+
+      if (power_auto_sleep_file.bad())
+        syslog(LOG_INFO, "AVSManager::ValidateCredentials() - Failed to Set Autosleep");
+      else
+        syslog(LOG_INFO, "AVSManager::ValidateCredentials() - Success to Set Autosleep");
+
+      power_auto_sleep_file.close();
+      //Set system to suspend mode - TODO: MOVE LOGIC TO SYSTEM-MANAGER
+
       initialization_lock_released_ = true;
     }
 
