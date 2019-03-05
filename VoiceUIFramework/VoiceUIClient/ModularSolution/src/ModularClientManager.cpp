@@ -209,6 +209,7 @@ void ModularClientManager::NLUError(std::string error) {
 
 void ModularClientManager::ASRStarted() {
   syslog(LOG_INFO, "ModularClientManager::ASRStarted");
+  SetClientState(ModularClientState::SVA_DETECTED);
   SetClientState(ModularClientState::ASR_STARTED);
 }
 
@@ -292,7 +293,6 @@ void ModularClientManager::TTSSpeakDone() {
 
   //TTS is done go back to IDLE
   SetClientState(ModularClientState::IDLE);
-
 }
 
 //broadcast TTS Errors
@@ -321,6 +321,11 @@ void ModularClientManager::SetClientState(ModularClientState state) {
   if (state == ModularClientState::IDLE) {
     client_observer_->NewSolutionStatus(VoiceUIClientID::MODULAR_SOLUTION, VUISolutionStatus::IDLE);
 
+    //Send message for IDLE LED state
+    IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
+    if (client_observer_)
+      client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION, intent);
+
     if (speech_done_) {
       //Send message for SPEECH_DONE LED state
       IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_SPEECH_DONE;
@@ -329,29 +334,20 @@ void ModularClientManager::SetClientState(ModularClientState state) {
 
       //reset speech_done boolean
       speech_done_ = false;
-    } else {
-      //Send message for IDLE LED state
-      IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
-      if (client_observer_)
-        client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION, intent);
     }
-
     //Release wakelock
     system_wake_lock_toggle(false, WAKELOCK_MODULAR_CLIENT_NAME, 0);
 
   } else if (state == ModularClientState::SVA_DETECTED) {  //TODO: CHECK this
-    // For now keep it to Listening
+    //Notify client_observer Listening
     client_observer_->NewSolutionStatus(VoiceUIClientID::MODULAR_SOLUTION, VUISolutionStatus::LISTENING);
 
-    //Do not send LISTENING STATUS, LED will process DOA STATUS
-    //    //Send message for IDLE LED state
-    //    IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_LISTENING;
-    //    if (client_observer_)
-    //      client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION, intent);
+    //Send message for IDLE LED state
+    IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_LISTENING;
+    if (client_observer_)
+      client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION, intent);
 
   } else if (state == ModularClientState::ASR_STARTED) {
-    client_observer_->NewSolutionStatus(VoiceUIClientID::MODULAR_SOLUTION, VUISolutionStatus::LISTENING);
-
     // Get DOA
     int doaAngle;
 
@@ -371,13 +367,6 @@ void ModularClientManager::SetClientState(ModularClientState state) {
     if (client_observer_) {
       client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION, intent_2, intent_ext);
     }
-
-    //Do not send LISTENING STATUS, LED will process DOA STATUS
-    //    //Send message for IDLE LED state
-    //    IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_LISTENING;
-    //    if (client_observer_)
-    //      client_observer_->SendIntent(VoiceUIClientID::MODULAR_SOLUTION, intent);
-
   } else if (state == ModularClientState::NLU_STARTED) {
     client_observer_->NewSolutionStatus(VoiceUIClientID::MODULAR_SOLUTION, VUISolutionStatus::BUSY);
 
@@ -434,7 +423,6 @@ bool ModularClientManager::ProcessJSON(const std::string& jsonstr) {
   if (it != nlu_intent_map_.end()) {
     switch (it->second) {
       case ModularSolutionIntentID::VOLUME:
-        domain_has_tts = true;
         ProcessNLUVolumeIntent(slots);
         break;
       case ModularSolutionIntentID::LIGHT:
@@ -442,9 +430,11 @@ bool ModularClientManager::ProcessJSON(const std::string& jsonstr) {
         ProcessNLULightIntent(slots);
         break;
       case ModularSolutionIntentID::CONTROL:
+        domain_has_tts = true;
         ProcessNLUControlIntent(slots);
         break;
       case ModularSolutionIntentID::THERMOSTAT:
+        domain_has_tts = true;
         ProcessNLUThermostatIntent(slots);
         break;
       case ModularSolutionIntentID::MUSIC:
@@ -454,6 +444,7 @@ bool ModularClientManager::ProcessJSON(const std::string& jsonstr) {
         ProcessNLUTelephoneIntent(slots);
         break;
       case ModularSolutionIntentID::SECURITY:
+        domain_has_tts = true;
         ProcessNLUSecutiryIntent(slots);
         break;
       case ModularSolutionIntentID::CONNECTION:
@@ -469,6 +460,7 @@ bool ModularClientManager::ProcessJSON(const std::string& jsonstr) {
 
     //save intent type
     last_intent_processed_ = it->second;
+
   } else {
     syslog(LOG_ERR, "JSON Payload is not a valid event. Payload = %s", intent_str.c_str());
     return false;

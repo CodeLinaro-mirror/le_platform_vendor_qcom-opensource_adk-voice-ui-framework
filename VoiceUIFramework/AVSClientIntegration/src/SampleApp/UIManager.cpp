@@ -82,6 +82,11 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       if (client_observer_)
         client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::IDLE);
 
+      //Send message for IDLE LED state
+      IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
+      if (client_observer_)
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+
       if (speech_done_) {
         //Send message for SPEECH DONE state
         IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_SPEECH_DONE;
@@ -90,11 +95,6 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
 
         //reset speech_done boolean
         speech_done_ = false;
-      } else {
-        //Send message for IDLE LED state
-        IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
-        if (client_observer_)
-          client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
       }
 
       //Release the wakelock
