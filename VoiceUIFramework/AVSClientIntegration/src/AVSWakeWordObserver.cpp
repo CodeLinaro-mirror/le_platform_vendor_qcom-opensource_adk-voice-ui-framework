@@ -122,7 +122,7 @@ void AVSWakeWordObserver::OnKeywordDetected(voiceUIFramework::wakeword::KwdDetec
 
   //Acquire AVS lock
   int delay = WAKELOCK_AVS_TIMEOUT;
-  system_wake_lock_toggle(true, "AVS", delay);
+  system_wake_lock_toggle(true, WAKELOCK_AVS_NAME, delay);
 
   // restart Audio Stream
   if (create_kw_lab_stream() != 0) {

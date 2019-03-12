@@ -55,21 +55,6 @@ struct keyword_buffer_config {
 #define ST_MAX_KEYWORDS 10
 #define ST_MAX_USERS 10
 
-/* VoiceUI WakeLock duration*/
-#define WAKELOCK_NO_TIMEOUT 0
-#define WAKELOCK_RELEASE_AFTER_1_SEC 1000000000
-#define WAKELOCK_AVS_TIMEOUT 30000
-#define WAKELOCK_AVS_CONNECTION_TIMEOUT 3000
-#define WAKELOCK_INTENT_MANAGER_TIMEOUT 2000
-#define WAKELOCK_AVS_MEDIAPLAYER_SETUP_TIMEOUT 5000
-#define WAKELOCK_MODULAR_CLIENT_TIMEOUT 15000
-
-#define WAKELOCK_VUI_INIT_NAME "VOICE_UI_INIT"
-#define WAKELOCK_AVS_NAME "AVS"
-#define WAKELOCK_INTENTMANAGER_NAME "VoiceUi_Intent_Manager"
-#define WAKELOCK_AVS_CONNECTION_NAME "AVS_CONNECTION"
-#define WAKELOCK_MODULAR_CLIENT_NAME "MODULAR_CLIENT"
-
 enum param_key {
     PARAM_KEY_CONFIDENCE_LEVELS,
     PARAM_KEY_HISTORY_BUFFER_CONFIG,
@@ -137,7 +122,6 @@ extern const sound_trigger_uuid_t qc_uuid;
 int string_to_uuid(const char *str, sound_trigger_uuid_t *uuid);
 const char *handle_set_parameters(const char *kv_pair);
 
-void system_wake_lock_toggle(bool lock, std::string lock_name, int delay_ms);
 
 #ifdef __cplusplus
 }

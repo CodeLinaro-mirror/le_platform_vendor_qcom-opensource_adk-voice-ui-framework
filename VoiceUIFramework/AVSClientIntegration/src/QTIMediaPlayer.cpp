@@ -33,21 +33,6 @@
  *
  ***************************************************************/
 
-#include <cmath>
-#include <cstring>
-#include <unordered_map>
-
-#include <AVSCommon/AVS/Attachment/AttachmentReader.h>
-#include <AVSCommon/AVS/SpeakerConstants/SpeakerConstants.h>
-#include <AVSCommon/Utils/Memory/Memory.h>
-#include <PlaylistParser/PlaylistParser.h>
-#include <PlaylistParser/UrlContentToAttachmentConverter.h>
-
-#include <MediaPlayer/AttachmentReaderSource.h>
-#include <MediaPlayer/ErrorTypeConversion.h>
-#include <MediaPlayer/IStreamSource.h>
-#include <MediaPlayer/Normalizer.h>
-
 #include <AVSClientIntegration/QTIMediaPlayer.h>
 
 //TODO: need to remove extra intervals after the estimation of timeout and retrycount of ADK-Mediaplayer needdatacallback()
