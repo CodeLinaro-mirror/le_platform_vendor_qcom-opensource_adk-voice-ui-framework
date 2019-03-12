@@ -174,7 +174,7 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
     if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::EXPECTING == state) {
       //Renew wakelock for AVS in case of multiturn conversation
       int delay = WAKELOCK_AVS_TIMEOUT;
-      system_wake_lock_toggle(true, "AVS", delay);
+      system_wake_lock_toggle(true, WAKELOCK_AVS_NAME, delay);
 
       std::cout << "InteractionManager::onDialogUXStateChanged to EXPECTING " << std::endl;
       syslog(LOG_INFO, " InteractionManager::onDialogUXStateChanged to EXPECTING ");

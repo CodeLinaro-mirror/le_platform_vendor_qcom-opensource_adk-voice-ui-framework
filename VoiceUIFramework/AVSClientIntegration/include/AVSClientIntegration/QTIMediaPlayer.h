@@ -37,25 +37,37 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #define CODE_VOICEUIFRAMEWORK_QTIMediaPlayer_INCLUDE_QTIMediaPlayer_QTIMediaPlayer_H_
 
 #include <chrono>
+#include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <functional>
 #include <future>
 #include <memory>
 #include <string>
 #include <thread>
+#include <unordered_map>
 
+#include <AVSCommon/AVS/Attachment/AttachmentReader.h>
+#include <AVSCommon/AVS/SpeakerConstants/SpeakerConstants.h>
 #include <AVSCommon/SDKInterfaces/Audio/EqualizerInterface.h>
 #include <AVSCommon/SDKInterfaces/HTTPContentFetcherInterfaceFactoryInterface.h>
 #include <AVSCommon/SDKInterfaces/SpeakerInterface.h>
 #include <AVSCommon/Utils/MediaPlayer/MediaPlayerInterface.h>
 #include <AVSCommon/Utils/MediaPlayer/MediaPlayerObserverInterface.h>
+#include <AVSCommon/Utils/Memory/Memory.h>
+#include <MediaPlayer/AttachmentReaderSource.h>
+#include <MediaPlayer/ErrorTypeConversion.h>
+#include <MediaPlayer/IStreamSource.h>
+#include <MediaPlayer/Normalizer.h>
 #include <MediaPlayer/OffsetManager.h>
+#include <PlaylistParser/PlaylistParser.h>
 #include <PlaylistParser/UrlContentToAttachmentConverter.h>
-#include <Wakeword/WakeWordUtils.h>
+
+#include <VoiceUIUtils/GlobalValues.h>
 
 #include <adk/mediaplayer.h>
+#include <adk/wakelock.h>
 #include <syslog.h>
-
 //serialisation using Gobject queueCallback
 #include <glib.h>
 

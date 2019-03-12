@@ -42,7 +42,8 @@
 #include <AudioRecorder/AudioRecorderInterface.h>
 #include <VoiceUIClient/BaseSolution/ClientObserver.h>
 #include <Wakeword/WakeWordInterface.h>
-#include <Wakeword/WakeWordUtils.h>
+
+#include <adk/wakelock.h>
 
 #include <syslog.h>
 #include <iostream>

@@ -47,9 +47,9 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <IntentManager/IntentManagerEvent.h>
 #include <IntentManager/IntentObserver.h>
 #include <VoiceUIUtils/VoiceUIConfig.h>
-#include <Wakeword/WakeWordUtils.h>
 
 #include <adk/message-service/adk-message-service.h>
+#include <adk/wakelock.h>
 
 namespace voiceUIFramework {
 namespace voiceUIIntentManager {

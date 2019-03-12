@@ -393,7 +393,7 @@ bool AVSManager::ValidateCredentials() {
 
   //Acquire VoiceUI AVS Lock for Onboarding.
   int delay = WAKELOCK_NO_TIMEOUT;
-  system_wake_lock_toggle(true, WAKELOCK_AVS_NAME, delay);
+  system_wake_lock_toggle(true, WAKELOCK_VUI_INIT_NAME, delay);
 
   //Client was stopped even before the credentials from AVS were validated
   if (onboard_cancelled_) {

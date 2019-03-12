@@ -112,6 +112,19 @@ inline bool IsNumber(const std::string &str) {
   return std::regex_match(str, std::regex("(\\+|-)?[0-9]*(\\.?([0-9]+))$"));
 }
 
+/* VoiceUI WakeLock definitions*/
+#define WAKELOCK_AVS_TIMEOUT 30000
+#define WAKELOCK_AVS_CONNECTION_TIMEOUT 3000
+#define WAKELOCK_INTENT_MANAGER_TIMEOUT 2000
+#define WAKELOCK_AVS_MEDIAPLAYER_SETUP_TIMEOUT 5000
+#define WAKELOCK_MODULAR_CLIENT_TIMEOUT 15000
+
+#define WAKELOCK_VUI_INIT_NAME "VOICE_UI_INIT"
+#define WAKELOCK_AVS_NAME "AVS"
+#define WAKELOCK_INTENTMANAGER_NAME "VoiceUi_Intent_Manager"
+#define WAKELOCK_AVS_CONNECTION_NAME "AVS_CONNECTION"
+#define WAKELOCK_MODULAR_CLIENT_NAME "MODULAR_CLIENT"
+
 }  // namespace voiceUIUtils
 }  // namespace voiceUIFramework
 
