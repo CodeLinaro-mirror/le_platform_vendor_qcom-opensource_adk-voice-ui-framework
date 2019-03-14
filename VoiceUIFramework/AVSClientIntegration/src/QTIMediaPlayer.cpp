@@ -511,7 +511,7 @@ QTIMediaPlayer::QTIMediaPlayer(
     bool enableEqualizer,
     SpeakerInterface::Type type,
     std::string name)
-    : RequiresShutdown{name}, m_contentFetcherFactory{contentFetcherFactory}, m_equalizerEnabled{enableEqualizer}, m_speakerType{type}, m_playbackStartedSent{false}, m_playbackFinishedSent{false}, m_isPaused{false}, m_isBufferUnderrun{false}, m_playerObserver{nullptr}, m_currentId{ERROR}, m_playPending{false}, m_pausePending{false}, m_resumePending{false}, m_pauseImmediately{false}, player{nullptr}, m_oldstateisplay{false}, m_sourceRetryCount{0}, m_IstreamRepeat{false} {
+    : RequiresShutdown{name}, m_contentFetcherFactory{contentFetcherFactory}, m_equalizerEnabled{enableEqualizer}, m_speakerType{type}, m_playbackStartedSent{false}, m_playbackFinishedSent{false}, m_isPaused{false}, m_isBufferUnderrun{false}, m_playerObserver{nullptr}, m_currentId{ERROR}, m_playPending{false}, m_pausePending{false}, m_resumePending{false}, m_pauseImmediately{false}, player{nullptr}, m_oldstateisplay{false}, m_sourceRetryCount{0}, m_IstreamRepeat{false}, m_pauseonBuffering{false} {
 }
 
 void QTIMediaPlayer::tearDownTransientPipelineElements(bool notifyStop) {
@@ -535,6 +535,7 @@ void QTIMediaPlayer::tearDownTransientPipelineElements(bool notifyStop) {
   m_isBufferUnderrun = false;
   m_oldstateisplay = false;
   m_IstreamRepeat = false;
+  m_pauseonBuffering = false;
 }
 
 void QTIMediaPlayer::saveOffsetBeforeTeardown() {
@@ -1447,6 +1448,7 @@ void QTIMediaPlayer::sendPlaybackPaused() {
   system_wake_lock_toggle(false, m_MediaplayerType, WAKELOCK_NO_TIMEOUT);
 
   m_pausePending = false;
+  m_pauseonBuffering = false;
   m_isPaused = true;
   if (m_playerObserver) {
     syslog(LOG_INFO, "QTIMediaPlayer-%s : Thread %x : sendPlaybackPaused() : OnPlaybackPaused called : currentId=%lu", m_MediaplayerType.c_str(), std::this_thread::get_id(), m_currentId);
@@ -1498,6 +1500,7 @@ void QTIMediaPlayer::sendPlaybackError(const ErrorType& type, const std::string&
   m_pausePending = false;
   m_resumePending = false;
   m_pauseImmediately = false;
+  m_pauseonBuffering = false;
 
   uint64_t temp_id = m_currentId;
 
@@ -1514,6 +1517,7 @@ void QTIMediaPlayer::sendPlaybackError(const ErrorType& type, const std::string&
 }
 
 void QTIMediaPlayer::sendBufferUnderrun() {
+  m_pauseonBuffering = false;
   if (m_playerObserver) {
     syslog(LOG_INFO, "QTIMediaPlayer-%s : Thread %x : sendBufferUnderrun() : onBufferUnderrun called : currentId=%lu", m_MediaplayerType.c_str(), std::this_thread::get_id(), m_currentId);
     m_playerObserver->onBufferUnderrun(m_currentId);
@@ -1708,7 +1712,12 @@ void QTIMediaPlayer::OnStateChanged(adk::MediaPlayer::State new_state) {
       if (m_isBufferUnderrun) {
         sendBufferUnderrun();
       } else if (!m_isPaused) {
-        sendPlaybackPaused();
+        if (m_pausePending || m_pauseonBuffering) {
+          sendPlaybackPaused();
+        } else {
+          syslog(LOG_DEBUG, "QTIMediaPlayer-%s : OnStateChanged() : State=Paused : Pause is done externally(not cloud) : Call Pause via interaction Manager", m_MediaplayerType.c_str());
+          pauseCbIntoInteractionManager();
+        }
       }
     }
     m_oldstateisplay = false;
@@ -1733,6 +1742,8 @@ void QTIMediaPlayer::OnBuffering(unsigned int buffering_percent) {
           std::string error = "pausingOnBufferUnderrunFailed";
           sendPlaybackError(ErrorType::MEDIA_ERROR_INTERNAL_DEVICE_ERROR, error);
           return;
+        } else {
+          m_pauseonBuffering = true;
         }
       }
     } else {
@@ -1810,6 +1821,7 @@ void QTIMediaPlayer::SetPlayCb(std::function<void(void)> onPlayCb) {
 
 void QTIMediaPlayer::SetPauseCb(std::function<void(void)> onPauseCb) {
   if (player) {
+    pauseCbIntoInteractionManager = onPauseCb;
     player->SetPauseCb(onPauseCb);
   }
 }

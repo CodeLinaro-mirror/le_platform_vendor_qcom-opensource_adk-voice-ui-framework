@@ -436,6 +436,8 @@ class QTIMediaPlayer
   // Stream offset before we teardown the pipeline
   std::chrono::milliseconds m_offsetBeforeTeardown;
 
+  bool m_pauseonBuffering;
+
   //*********************************************************************************************************************************//
 
   /// ADK-MediaPlayer instance
@@ -505,6 +507,8 @@ class QTIMediaPlayer
 
   /// A value to indicate an unqueued callback. g_idle_add() only returns ids >= 0.
   static const guint UNQUEUED_CALLBACK = guint(0);
+
+  std::function<void(void)> pauseCbIntoInteractionManager;
 };
 
 }  // namespace mediaPlayer
