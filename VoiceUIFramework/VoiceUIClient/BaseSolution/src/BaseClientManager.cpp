@@ -70,12 +70,12 @@ bool BaseClientManager::SetActive(bool state) {
   if (!HasWakeWordEngine() && wake_word_) {
     if (state) {
       if (wake_word_) {
-        result = wake_word_->StartRecognition();
+        result = wake_word_->StartRecognition(client_id_);
         //AddObserver Instead?
       }
     } else {
       if (wake_word_) {
-        result = wake_word_->StopRecognition();
+        result = wake_word_->StopRecognition(client_id_);
         //RemoveObserver Instead?
       }
     }

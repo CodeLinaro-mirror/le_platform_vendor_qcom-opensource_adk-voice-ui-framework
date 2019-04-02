@@ -136,7 +136,10 @@ VoiceUIMessageService::VoiceUIMessageService()
   voice_ui_messages_.emplace(AdkMessage::kVoiceuiTapQcasr, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleVoiceUIIntent);
   voice_ui_messages_.emplace(AdkMessage::kVoiceuiStartOnboarding, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleVoiceUIIntent);
   voice_ui_messages_.emplace(AdkMessage::kVoiceuiDeleteCredential, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleVoiceUIIntent);
-
+  voice_ui_messages_.emplace(AdkMessage::kVoiceuiStatus, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleVoiceUIIntent);
+  voice_ui_messages_.emplace(AdkMessage::kVoiceuiSetDefaultClient, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleVoiceUIIntent);
+  voice_ui_messages_.emplace(AdkMessage::kVoiceuiSetAvsLocale, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleVoiceUIIntent);
+  voice_ui_messages_.emplace(AdkMessage::kVoiceuiSetModularClientProps, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleVoiceUIIntent);
   // Message Signals of Intrest from IPC Message Bus
   // TODO (kshriniv) Ascertain if there are enough messages to keep this
 
@@ -158,6 +161,11 @@ VoiceUIMessageService::VoiceUIMessageService()
   adk_message_to_intent_map_[AdkMessage::kVoiceuiTapQcasr] = IntentManagerEvent::TAP_BUTTON_COMMAND_QCASR;
   adk_message_to_intent_map_[AdkMessage::kVoiceuiStartOnboarding] = IntentManagerEvent::ONBOARDING_REQUESTED;
   adk_message_to_intent_map_[AdkMessage::kVoiceuiDeleteCredential] = IntentManagerEvent::DELETE_CREDENTIAL;
+  adk_message_to_intent_map_[AdkMessage::kVoiceuiStatus] = IntentManagerEvent::VOICEUI_STATUS;
+  adk_message_to_intent_map_[AdkMessage::kVoiceuiSetDefaultClient] = IntentManagerEvent::SET_DEFAULT_CLIENT;
+  adk_message_to_intent_map_[AdkMessage::kVoiceuiSetAvsLocale] = IntentManagerEvent::SET_AVS_LOCALE;
+  adk_message_to_intent_map_[AdkMessage::kVoiceuiSetModularClientProps] = IntentManagerEvent::SET_MODULAR_CLIENT_PROPS;
+
   //For DEMO Integration
 
   // Events from Audio Manager

@@ -66,6 +66,9 @@ class Keys {
 
   /** @brief Define if AVS is enable or disable*/
   static constexpr const char* k_avs_status_ = "voiceui.avs.enabled";
+  /** @brief Define if AVS Wakeword is enable or disable*/
+  static constexpr const char* k_avs_wakeword_status_ = "voiceui.avs.wakeword";
+  
   /** @brief Define if AVS is enable or disable*/
   static constexpr const char* k_avs_onboarded_ = "voiceui.avs.onboarded";
   /** @brief Define local/language value for AVS*/
@@ -86,6 +89,9 @@ class Keys {
   static constexpr const char* k_avs_stage2_confidence_ = "voiceui.avs.stage2.confidence";
   /** @brief Define if Modular Client is enable or disable*/
   static constexpr const char* k_modular_status_ = "voiceui.modular.enabled";
+  /** @brief Define if Modular Client Wakeword is enable or disable*/
+  static constexpr const char* k_modular_wakeword_status_ = "voiceui.modular.wakeword";
+
   /** @brief Modular Client sound model for wakeword engine*/
   static constexpr const char* k_modular_sound_model_ = "voiceui.modular.soundmodel";
   /** @brief Modular keyword confidence level for stage 1 SVA for wakeword engine*/
