@@ -580,20 +580,20 @@ bool QTIMediaPlayer::init(std::string type) {
   //To-do need to check which StreamType to choose at the time creation
   std::unique_ptr<adk::MediaPlayer> temp_player;
   if (type == "SpeakMediaPlayer") {
-    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-SpeakMediaPlayer", adk::MediaPlayer::StreamType::VoiceUI, adk::MediaPlayer::Flags::EnableBuffering);
+    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-SpeakMediaPlayer", adk::MediaPlayer::StreamType::VoiceUI);
   } else if (type == "AudioMediaPlayer") {
-    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-AudioMediaPlayer", adk::MediaPlayer::StreamType::Music, adk::MediaPlayer::Flags::EnableBuffering);
+    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-AudioMediaPlayer", adk::MediaPlayer::StreamType::Music);
   } else if (type == "NotificationsMediaPlayer") {
-    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-NotificationsMediaPlayer", adk::MediaPlayer::StreamType::Cue, adk::MediaPlayer::Flags::EnableBuffering);
+    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-NotificationsMediaPlayer", adk::MediaPlayer::StreamType::Cue);
   } else if (type == "BluetoothMediaPlayer") {
-    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-BluetoothMediaPlayer", adk::MediaPlayer::StreamType::Music, adk::MediaPlayer::Flags::EnableBuffering);
+    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-BluetoothMediaPlayer", adk::MediaPlayer::StreamType::Music);
   } else if (type == "RingtoneMediaPlayer") {
-    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-RingtoneMediaPlayer", adk::MediaPlayer::StreamType::Tone, adk::MediaPlayer::Flags::EnableBuffering);
+    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-RingtoneMediaPlayer", adk::MediaPlayer::StreamType::Tone);
   } else if (type == "AlertsMediaPlayer") {
-    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-AlertsMediaPlayer", adk::MediaPlayer::StreamType::Alarm, adk::MediaPlayer::Flags::EnableBuffering);
+    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-AlertsMediaPlayer", adk::MediaPlayer::StreamType::Alarm);
   } else if (type == "") {
     type = "UnitTestMediaPlayer";
-    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-UnitTestMediaPlayer", adk::MediaPlayer::StreamType::Cue, adk::MediaPlayer::Flags::EnableBuffering);
+    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-UnitTestMediaPlayer", adk::MediaPlayer::StreamType::Cue);
   } else {
     syslog(LOG_DEBUG, "QTIMediaPlayer-%s : init() : no Mediaplayer match found for creation", type.c_str());
   }
