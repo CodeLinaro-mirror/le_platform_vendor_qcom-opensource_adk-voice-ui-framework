@@ -127,7 +127,7 @@ QTIMediaPlayer::SourceId QTIMediaPlayer::setSource(
 }
 
 QTIMediaPlayer::SourceId QTIMediaPlayer::setSource(std::shared_ptr<std::istream> stream, bool repeat) {
-  syslog(LOG_DEBUG, "QTIMediaPlayer-%s : Thread %x : setSourceCalled and sourceType = IstreamReader", m_MediaplayerType.c_str(), std::this_thread::get_id());
+  syslog(LOG_DEBUG, "QTIMediaPlayer-%s : Thread %x : setSourceCalled and sourceType = IstreamReader : repeat=%d", m_MediaplayerType.c_str(), std::this_thread::get_id(), repeat);
   std::promise<QTIMediaPlayer::SourceId> promise;
   auto future = promise.get_future();
 
@@ -1148,11 +1148,14 @@ void QTIMediaPlayer::handleStop(QTIMediaPlayer::SourceId id, std::promise<bool>*
       return;
     }
 
+//After setsource(), gst-pipeline will be in READY state. According to adk-mediaplyer-lib, NULL or READY state are equal to STOPPED state .
+#if 0
     if (std::get<0>(ret) == adk::MediaPlayer::State::Stopped) {
       syslog(LOG_WARNING, "QTIMediaPlayer-%s : handleStop() : failed reason:alreadyStopped", m_MediaplayerType.c_str());
       promise->set_value(false);
       return;
     }
+#endif
 
     //TODO
     //if the pending state is STOP, then current STOP action will not be performed.
@@ -1582,7 +1585,7 @@ std::string QTIMediaPlayer::getCapsString(const avsCommon::utils::AudioFormat& a
 }
 
 void QTIMediaPlayer::OnEndOfStream(void) {
-  syslog(LOG_DEBUG, "QTIMediaPlayer-%s : Thread %x : OnEndOfStream() ", m_MediaplayerType.c_str(), std::this_thread::get_id());
+  syslog(LOG_DEBUG, "QTIMediaPlayer-%s : Thread %x : OnEndOfStream() : repeat=%d ", m_MediaplayerType.c_str(), std::this_thread::get_id(), m_IstreamRepeat);
 
   //TODO handle later
 #if 0
