@@ -169,22 +169,22 @@ void VoiceUIManager::ActiveStatus(VoiceUIClientID client_id, bool state) {
     // update active state to the database
     switch (client_id) {
       case VoiceUIClientID::AVS_SOLUTION: {
-        if (voice_ui_config->Write<bool>(state, voiceUIUtils::Keys::k_avs_status_)) {
+        if (voice_ui_config->Write<bool>(state, voiceUIUtils::Keys::k_avs_wakeword_status_)) {
           // Send database Updated
           IntentManagerEvent intent;
           IntentManagerEventExtended intent_ext;
           intent = IntentManagerEvent::DB_FILE_UPDATED;
-          intent_ext.str_1 = voiceUIUtils::Keys::k_avs_status_;
+          intent_ext.str_1 = voiceUIUtils::Keys::k_avs_wakeword_status_;
           voice_ui_intent_manager_->SendIntent(intent, intent_ext);
         }
       } break;
       case VoiceUIClientID::MODULAR_SOLUTION: {
-        if (voice_ui_config->Write<bool>(state, voiceUIUtils::Keys::k_modular_status_)) {
+        if (voice_ui_config->Write<bool>(state, voiceUIUtils::Keys::k_modular_wakeword_status_)) {
           // Send database Updated
           IntentManagerEvent intent;
           IntentManagerEventExtended intent_ext;
           intent = IntentManagerEvent::DB_FILE_UPDATED;
-          intent_ext.str_1 = voiceUIUtils::Keys::k_modular_status_;
+          intent_ext.str_1 = voiceUIUtils::Keys::k_modular_wakeword_status_;
           voice_ui_intent_manager_->SendIntent(intent, intent_ext);
         }
       } break;
