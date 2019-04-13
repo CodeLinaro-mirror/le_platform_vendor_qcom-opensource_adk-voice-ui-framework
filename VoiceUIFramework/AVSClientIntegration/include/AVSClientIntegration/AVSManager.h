@@ -293,6 +293,9 @@ class AVSManager : public FullClientManager {
 
   //Internet status
   bool internet_up_;
+
+  //initialization lock
+  bool initialization_lock_released_;
 };
 
 }  // namespace avsManager

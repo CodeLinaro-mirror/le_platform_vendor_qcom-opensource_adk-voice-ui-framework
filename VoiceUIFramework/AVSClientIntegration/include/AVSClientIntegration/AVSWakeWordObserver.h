@@ -38,6 +38,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #include <limits.h>
 #include <syslog.h>
+#include <cmath>
 #include <cstdio>
 #include <iostream>
 #include <memory>
@@ -52,6 +53,9 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <VoiceUIUtils/VoiceUIConfig.h>
 #include <Wakeword/WakeWordCallBackInterface.h>
 #include <Wakeword/WakeWordInterface.h>
+
+
+#include <adk/wakelock.h>
 
 namespace voiceUIFramework {
 namespace avsManager {
@@ -77,6 +81,9 @@ class AVSWakeWordObserver : public voiceUIFramework::wakeword::WakeWordCallBackI
   void OnKeywordDetected(voiceUIFramework::wakeword::KwdDetectionResults res);
   // Callback to notify Stop Recognition
   void StopRecognitionComplete();
+  // Callback to notify Stop Audio Capture
+  void StopAudioCaptureComplete();
+
   // Call back to notify doa or channel Index
   void SoundTriggerDataReceived(voiceUIFramework::wakeword::SoundTriggerData type, int value);
 

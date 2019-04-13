@@ -123,7 +123,7 @@ AVSManager::AVSManager(
     VoiceUIClientID client_id,
     bool wake_word_embedded,
     std::shared_ptr<voiceUIFramework::voiceUIClient::ClientObserver> client_observer)
-    : FullClientManager(client_id, wake_word_embedded, client_observer), internet_up_{false}, onboard_requested_{false}, onboard_cancelled_{false} {
+    : FullClientManager(client_id, wake_word_embedded, client_observer), internet_up_{false}, onboard_requested_{false}, onboard_cancelled_{false}, initialization_lock_released_{false} {
   syslog(LOG_INFO, "AVSManager::AVSManager() - Constructor called for: %s", ClientIDToString(client_id).c_str());
 
   //Read VoiceUI Database
@@ -292,7 +292,17 @@ bool AVSManager::Initialize() {
 bool AVSManager::ValidateCredentials() {
   //AVS JSON file
   const char* conf_file = config_path_json_.c_str();
+  //AVS onboard status
+  bool avs_onboarded = false;
 
+  // Read Database
+  auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
+  //Read avs_onboarded
+  if (voice_ui_config) {
+    avs_onboarded = voice_ui_config->ReadWithDefault<bool>(false, voiceUIUtils::Keys::k_avs_onboarded_);
+  } else {
+    ConsolePrinter::prettyPrint("Fatal Error, Unable to access Database");
+  }
   if (access(conf_file, F_OK) != -1) {
     std::ifstream alexaCfg(conf_file, std::ifstream::in);
     if (alexaCfg.peek() != EOF) {
@@ -304,8 +314,10 @@ bool AVSManager::ValidateCredentials() {
         if (alexa_auth.peek() != EOF) {
           // file exists, proceed with sdk setup
           syslog(LOG_INFO, "AVSManager::ValidateCredentials(): %s file exists, proceed with AVS SDK setup", avs_cbl_auth_delegate_db_.c_str());
-          //TODO CHECK remove this return once we have CHECK on TODO below in place
-          return true;
+          if (avs_onboarded) {
+            syslog(LOG_INFO, "AVSManager::ValidateCredentials(): AVS already Onboarded - Credential validated");
+            return true;
+          }
         }
       }
     }
@@ -314,8 +326,6 @@ bool AVSManager::ValidateCredentials() {
   {
     IntentManagerEvent intent;
     //Reset the database (device might have got off-boarded from the cloud)
-    // Update Database
-    auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
     if (voice_ui_config) {
       //write conboarding result
       if (voice_ui_config->Write<bool>(false, voiceUIUtils::Keys::k_avs_onboarded_)) {
@@ -323,14 +333,14 @@ bool AVSManager::ValidateCredentials() {
         intent = IntentManagerEvent::DB_FILE_UPDATED;
         IntentManagerEventExtended intent_ext;
         intent_ext.str_1 = voiceUIUtils::Keys::k_avs_onboarded_;
-        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent, intent_ext);
+        if (client_observer_)
+          client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent, intent_ext);
 
       } else {
         //TODO:
         ConsolePrinter::prettyPrint("Fatal Error, Unable to write to DB, Inconsistent");
       }
     } else {
-      //TODO:
       ConsolePrinter::prettyPrint("Fatal Error, Unable to access Database");
     }
   }
@@ -355,7 +365,35 @@ bool AVSManager::ValidateCredentials() {
       }
       Onboard_prompt_count = 60;
     }
+
+    if (!initialization_lock_released_) {
+      syslog(LOG_INFO, "AVSManager::ValidateCredentials() - AVS is IDLE after Initialization - ONBOARDED IS NEEDED - release VoiceUI Initialization wakelock.");
+      //Release VoiceUI Initialization LOCK.
+      system_wake_lock_toggle(false, WAKELOCK_VUI_INIT_NAME, WAKELOCK_NO_TIMEOUT);
+
+      //Set system to suspend mode - TODO: MOVE LOGIC TO SYSTEM-MANAGER
+      const std::string power_auto_sleep_filename = "/sys/power/autosleep";
+
+      std::ofstream power_auto_sleep_file;
+      power_auto_sleep_file.open(power_auto_sleep_filename);
+      power_auto_sleep_file << "mem" << std::endl;
+
+      if (power_auto_sleep_file.bad())
+        syslog(LOG_INFO, "AVSManager::ValidateCredentials() - Failed to Set Autosleep");
+      else
+        syslog(LOG_INFO, "AVSManager::ValidateCredentials() - Success to Set Autosleep");
+
+      power_auto_sleep_file.close();
+      //Set system to suspend mode - TODO: MOVE LOGIC TO SYSTEM-MANAGER
+
+      initialization_lock_released_ = true;
+    }
+
   } while ((!onboard_requested_) && (!onboard_cancelled_));
+
+  //Acquire VoiceUI AVS Lock for Onboarding.
+  int delay = WAKELOCK_NO_TIMEOUT;
+  system_wake_lock_toggle(true, WAKELOCK_VUI_INIT_NAME, delay);
 
   //Client was stopped even before the credentials from AVS were validated
   if (onboard_cancelled_) {
@@ -441,10 +479,6 @@ void AVSManager::IntentReceived(IntentManagerEvent intent) {
       mute_ = !mute_;
       interaction_manager_->setMute(SpeakerInterface::Type::AVS_SPEAKER_VOLUME, mute_);
       interaction_manager_->setMute(SpeakerInterface::Type::AVS_ALERTS_VOLUME, mute_);
-    } else if (intent == IntentManagerEvent::RESET_AVS_AUTHENTICATION) {
-      syslog(LOG_INFO, "****** AVSManager::IntentReceived() - RESET_AVS_AUTHENTICATION");
-      //Reset AVS Authentication
-      interaction_manager_->resetDevice();
     } else {
       syslog(LOG_INFO, "AVSManager::IntentReceived - unknown intent/unhandled %s", IntentManagerEventToString(intent).c_str());
     }
@@ -459,14 +493,39 @@ void AVSManager::IntentReceived(IntentManagerEvent intent, IntentManagerEventExt
     if (intent == IntentManagerEvent::SET_AVS_LOCALE) {
       syslog(LOG_INFO, "AVSManager::IntentReceived - AVS_LOCALE: default_client_->changeSetting() to = %s", intent_ext.str_1.c_str());
       default_client_->changeSetting("locale", intent_ext.str_1);
+    } else if (intent == IntentManagerEvent::DELETE_CREDENTIAL) {
+      syslog(LOG_INFO, "****** AVSManager::IntentReceived() - DELETE_CREDENTIAL");
+      //Reset AVS Authentication
+      interaction_manager_->resetDevice();
+
+      auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
+      IntentManagerEvent intent;
+
+      //Reset the database
+      if (voice_ui_config) {
+        //write conboarding result
+        if (voice_ui_config->Write<bool>(false, voiceUIUtils::Keys::k_avs_onboarded_)) {
+          // Send database Updated
+          intent = IntentManagerEvent::DB_FILE_UPDATED;
+          IntentManagerEventExtended intent_ext;
+          intent_ext.str_1 = voiceUIUtils::Keys::k_avs_onboarded_;
+          if (client_observer_)
+            client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent, intent_ext);
+
+        } else {
+          //TODO:
+          ConsolePrinter::prettyPrint("Fatal Error, Unable to write to DB, Inconsistent");
+        }
+      } else {
+        ConsolePrinter::prettyPrint("Fatal Error, Unable to access Database");
+      }
+
     } else {
       syslog(LOG_INFO, "AVSManager::IntentReceived - unknown/unhandled intent %s", IntentManagerEventToString(intent).c_str());
     }
-
   } else {
     // Check if there is internet, otherwise report error
-    if (intent == IntentManagerEvent::ONBOARDING_REQUESTED) {  //change to GENERIC EVENT
-
+    if (intent == IntentManagerEvent::ONBOARDING_REQUESTED) {
       // Check for Internet and Proceed
       if (internet_up_) {
         onboard_requested_ = true;
@@ -479,7 +538,8 @@ void AVSManager::IntentReceived(IntentManagerEvent intent, IntentManagerEventExt
         intent_iot_ext.str_1 = "AVS";
         intent_iot_ext.str_2 = "No Internet";
         intent_iot_ext.value_uint = 0;
-        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent_iot, intent_iot_ext);
+        if (client_observer_)
+          client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent_iot, intent_iot_ext);
       }
     } else {
       syslog(LOG_ERR, "AVSManager::IntentReceived - AVS Client is not Active, Not Handling the intent %s", IntentManagerEventToString(intent).c_str());
@@ -736,6 +796,9 @@ bool AVSManager::setUpSDK() {
      */
   userinterface_manager_ = std::make_shared<voiceUIFramework::avsManager::UIManager>();
 
+  //Adding QTI interfaces
+  userinterface_manager_->addQTIInterfaces(wake_word_, audio_recorder_, client_observer_);
+
   /*
    * Creating customerDataManager which will be used by the registrationManager and all classes that extend
    * CustomerDataHandler
@@ -830,9 +893,9 @@ bool AVSManager::setUpSDK() {
       postConnectSynchronizerFactory);
 
   /*
-     * Creating the DefaultClient - this component serves as an out-of-box default object that instantiates and "glues"
-     * together all the modules.
-     */
+       * Creating the DefaultClient - this component serves as an out-of-box default object that instantiates and "glues"
+       * together all the modules.
+       */
   default_client_ = alexaClientSDK::defaultClient::DefaultClient::create(
       deviceInfo,
       customerDataManager,
@@ -880,8 +943,8 @@ bool AVSManager::setUpSDK() {
   default_client_->addSpeakerManagerObserver(userinterface_manager_);
 
   /*
-     * Add GUI Renderer as an observer if display cards are supported.
-     */
+       * Add GUI Renderer as an observer if display cards are supported.
+       */
   if (displayCardsSupported) {
     guiRenderer_ = std::make_shared<GuiRenderer>();
     default_client_->addTemplateRuntimeObserver(guiRenderer_);
@@ -950,11 +1013,12 @@ bool AVSManager::setUpSDK() {
   //Create Observer for AudioRecoder
   avs_audiorecorder_observer_ = std::make_shared<voiceUIFramework::avsManager::AVSAudioRecorderObserver>(aip_stream, default_client_,
       tapToTalkAudioProvider);
-  audio_recorder_->SetCallBackObserver(avs_audiorecorder_observer_);
+  if (audio_recorder_)
+    audio_recorder_->SetCallBackObserver(avs_audiorecorder_observer_);
 
   //Create and configure WakeWord Observer for AVS client
   avs_wakeword_observer_ = std::make_shared<voiceUIFramework::avsManager::AVSWakeWordObserver>(aip_stream, default_client_, wake_word_);
-  if (!wake_word_->AddObserver(client_id_, avs_wakeword_observer_)) {
+  if (!wake_word_ || !wake_word_->AddObserver(client_id_, avs_wakeword_observer_)) {
     syslog(LOG_ERR, "AVSManager::setUpSDK() - Wakeword fail to initialize");
     return false;
   }
@@ -968,8 +1032,6 @@ bool AVSManager::setUpSDK() {
       wakeWordAudioProvider,
       espProvider,
       espModifier);
-
-  userinterface_manager_->addQTIInterfaces(wake_word_, audio_recorder_, client_observer_);
 
   default_client_->addAlexaDialogStateObserver(interaction_manager_);
   default_client_->addAlertsObserver(userinterface_manager_);

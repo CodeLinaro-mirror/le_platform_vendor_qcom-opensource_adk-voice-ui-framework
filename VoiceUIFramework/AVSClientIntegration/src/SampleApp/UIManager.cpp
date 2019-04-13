@@ -75,11 +75,17 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       if (wakeword_engine_)
         wakeword_engine_->StopAudioCapture(VoiceUIClientID::AVS_SOLUTION);
       //stop recording form Audio Hal
-      audio_recorder_->StopRecording();
+      if (audio_recorder_)
+        audio_recorder_->StopRecording();
 
       //Notify VoiceUI Manager new Solution Status
       if (client_observer_)
         client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::IDLE);
+
+      //Send message for IDLE LED state
+      IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
+      if (client_observer_)
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
 
       if (speech_done_) {
         //Send message for SPEECH DONE state
@@ -89,14 +95,10 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
 
         //reset speech_done boolean
         speech_done_ = false;
-      } else {
-        //Send message for IDLE LED state
-        IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
-        if (client_observer_)
-          client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
       }
+
       //Release the wakelock
-      //system_wake_lock_toggle(false,"AVS");
+      system_wake_lock_toggle(false, WAKELOCK_AVS_NAME, 0);
     }
 
     if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::LISTENING == state) {
@@ -155,7 +157,8 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       if (wakeword_engine_)
         wakeword_engine_->StopAudioCapture(VoiceUIClientID::AVS_SOLUTION);
       //stop recording form Audio Hal
-      audio_recorder_->StopRecording();
+      if (audio_recorder_)
+        audio_recorder_->StopRecording();
 
       //Notify VoiceUI Manager new Solution Status
       if (client_observer_)
@@ -169,6 +172,10 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
 
     //Start Recording on Audio Hal when in EXPECTING_SPEECH state
     if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::EXPECTING == state) {
+      //Renew wakelock for AVS in case of multiturn conversation
+      int delay = WAKELOCK_AVS_TIMEOUT;
+      system_wake_lock_toggle(true, WAKELOCK_AVS_NAME, delay);
+
       std::cout << "InteractionManager::onDialogUXStateChanged to EXPECTING " << std::endl;
       syslog(LOG_INFO, " InteractionManager::onDialogUXStateChanged to EXPECTING ");
       //Stop ST Hal recognition
@@ -176,7 +183,8 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
         wakeword_engine_->StopRecognition();
 
       //start recording from Audio Hal using ChannelIndex from STHAL
-      audio_recorder_->StartRecording(0);
+      if (audio_recorder_)
+        audio_recorder_->StartRecording(0);
 
       //Notify VoiceUI Manager new Solution Status
       if (client_observer_)
@@ -191,12 +199,23 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
 }
 
 void UIManager::onConnectionStatusChanged(const Status status, const ChangedReason reason) {
+  //Acquire log for AVS use case
+  int delay = WAKELOCK_AVS_CONNECTION_TIMEOUT;
+  system_wake_lock_toggle(true, WAKELOCK_AVS_CONNECTION_NAME, delay);
+
   executor_.submit([this, status]() {
     if (connection_status_ == status) {
       return;
     }
     connection_status_ = status;
     printState();
+
+    //Notify VoiceUiManager about CONNECTED state to release VoiceUI Initialization wakelock
+    if (status == Status::CONNECTED) {
+      //Notify VoiceUI Manager new Solution Status
+      if (client_observer_)
+        client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::IDLE);
+    }
   });
 }
 
@@ -228,7 +247,8 @@ void UIManager::onRequestAuthorization(const std::string& url, const std::string
 
     //Set LEDS to ONBOARDING PATTERN to indicate that onboarding procedure is needed.
     intent = IntentManagerEvent::LED_PATTERN_ONBOARDING;
-    client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+    if (client_observer_)
+      client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
 
     std::ostringstream oss;
     oss << "To authorize, browse to: '" << url << "' and enter the code: " << code;
@@ -277,9 +297,9 @@ void UIManager::onAuthStateChange(AuthObserverInterface::State newState, AuthObs
           ConsolePrinter::prettyPrint("Authorized!");
 
           //Set LEDS to IDLE PATTERN to indicate that onboarding procedure is DONE.
-
           IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
-          client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+          if (client_observer_)
+            client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
 
           // Send Onboarding succes to the IOT sys
           IntentManagerEvent intent_iot;
@@ -299,7 +319,8 @@ void UIManager::onAuthStateChange(AuthObserverInterface::State newState, AuthObs
               IntentManagerEventExtended intent_ext;
               intent = IntentManagerEvent::DB_FILE_UPDATED;
               intent_ext.str_1 = voiceUIUtils::Keys::k_avs_onboarded_;
-              client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent, intent_ext);
+              if (client_observer_)
+                client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent, intent_ext);
             } else {
               //TODO:
               ConsolePrinter::prettyPrint("Fatal Error, Unable to write to DB, Inconsistent");
@@ -319,7 +340,8 @@ void UIManager::onAuthStateChange(AuthObserverInterface::State newState, AuthObs
           intent_iot_ext.str_1 = "AVS";
           intent_iot_ext.str_2 = "Authorization Expired";
           intent_iot_ext.value_uint = 1;
-          client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent_iot, intent_iot_ext);
+          if (client_observer_)
+            client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent_iot, intent_iot_ext);
         } break;
         case AuthObserverInterface::State::UNRECOVERABLE_ERROR:
 
@@ -329,7 +351,8 @@ void UIManager::onAuthStateChange(AuthObserverInterface::State newState, AuthObs
           intent_iot_ext.str_1 = "AVS";
           intent_iot_ext.str_2 = "Unrecoverable Error";
           intent_iot_ext.value_uint = 1;
-          client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent_iot, intent_iot_ext);
+          if (client_observer_)
+            client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent_iot, intent_iot_ext);
 
           switch (newError) {
             case AuthObserverInterface::Error::SUCCESS:
@@ -457,7 +480,8 @@ void UIManager::setMicrophoneOn() {
 void UIManager::setMicrophoneOff() {
   if (wakeword_engine_)
     wakeword_engine_->StopRecognition();
-  audio_recorder_->StopRecording();
+  if (audio_recorder_)
+    audio_recorder_->StopRecording();
 }
 
 void UIManager::microphoneOff() {
@@ -525,7 +549,8 @@ void UIManager::tap() {
   //wake_word_->StopRecognition();
 
   //start recording from Audio Hal using ChannelIndex from STHAL
-  audio_recorder_->StartRecording(0);
+  if (audio_recorder_)
+    audio_recorder_->StartRecording(0);
 }
 
 void UIManager::restartSVA() {
@@ -545,7 +570,8 @@ void UIManager::onLogout() {
   syslog(LOG_INFO, " UIManager::onLogout() - AVS LOGOUT was DONE. Restart AVS Services ");
 
   //Restart Client
-  client_observer_->RequestRestartClient(VoiceUIClientID::AVS_SOLUTION);
+  if (client_observer_)
+    client_observer_->RequestRestartClient(VoiceUIClientID::AVS_SOLUTION);
 }
 
 }  // namespace avsManager

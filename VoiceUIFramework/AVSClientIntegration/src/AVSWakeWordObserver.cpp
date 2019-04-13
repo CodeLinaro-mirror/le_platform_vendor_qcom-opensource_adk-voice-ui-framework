@@ -34,8 +34,6 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
  ***************************************************************/
 
 #include <AVSClientIntegration/AVSWakeWordObserver.h>
-#include <Wakeword/WakeWordUtils.h>
-#include <cmath>
 
 namespace voiceUIFramework {
 namespace avsManager {
@@ -74,12 +72,6 @@ AVSWakeWordObserver::AVSWakeWordObserver(std::shared_ptr<alexaClientSDK::avsComm
   }
   syslog(LOG_INFO, "Voice Dump Status = %d", voicedump_enable_);
   syslog(LOG_INFO, "Voice Dump for Local ASR Path = %s", voicedump_path_.c_str());
-
-  //open dump file
-  if (voicedump_enable_) {
-    std::string filepath = std::string(voicedump_path_ + "/voiceDumpAVS");
-    log_filename_ = fopen(filepath.c_str(), "wb");
-  }
 
   syslog(LOG_INFO, "+++++++AVSWakeWordObserver Constructor called");
 }
@@ -126,9 +118,11 @@ void AVSWakeWordObserver::OnNewVoiceBufferReceived(void* buf, size_t size) {
 }
 
 void AVSWakeWordObserver::OnKeywordDetected(voiceUIFramework::wakeword::KwdDetectionResults res) {
-  syslog(LOG_DEBUG, "AVSWakeWordObserver::OnKeywordDetected - ********* WAKEWORD TEST **************");
+  syslog(LOG_DEBUG, "AVSWakeWordObserver::OnKeywordDetected - *** ALEXA WAKEWORD ***");
 
-  system_wake_lock_toggle(true,"AVS");
+  //Acquire AVS lock
+  int delay = WAKELOCK_AVS_TIMEOUT;
+  system_wake_lock_toggle(true, WAKELOCK_AVS_NAME, delay);
 
   // restart Audio Stream
   if (create_kw_lab_stream() != 0) {
@@ -179,6 +173,11 @@ void AVSWakeWordObserver::OnKeywordDetected(voiceUIFramework::wakeword::KwdDetec
 
 void AVSWakeWordObserver::StopRecognitionComplete() {
   syslog(LOG_DEBUG, "AVSWakeWordObserver::StopRecognitionComplete");
+  return;
+}
+
+void AVSWakeWordObserver::StopAudioCaptureComplete() {
+  syslog(LOG_DEBUG, "AVSWakeWordObserver::StopAudioCaptureComplete");
   //close dumpfile
   if (voicedump_enable_) {
     if (log_filename_ != nullptr) {

@@ -114,7 +114,7 @@ QTILocalASRNLU::QTILocalASRNLU(std::shared_ptr<voiceUIFramework::voiceUIClient::
     //Read Voice Dump Path
     voicedump_path_ = voice_ui_config->ReadWithDefault<std::string>("/data", voiceUIUtils::Keys::k_framework_voice_dump_path_);
     //Read ASR sound model
-    asr_model_file_ = voice_ui_config->ReadWithDefault<std::string>("model.fixed.1.0_1.2.0.asr", voiceUIUtils::Keys::k_modular_qtiasr_soundmodel_);
+    asr_model_file_ = voice_ui_config->ReadWithDefault<std::string>("/data/voice-ui-framework/model.float.1.0_1.3.0.asr", voiceUIUtils::Keys::k_modular_qtiasr_soundmodel_);
     //ASR parameters
     asr_threshold_ = voice_ui_config->ReadWithDefault<int>(82, voiceUIUtils::Keys::k_modular_qtiasr_threshold_);
     asr_timeout_ = voice_ui_config->ReadWithDefault<int>(10000, voiceUIUtils::Keys::k_modular_qtiasr_timeout_);
@@ -123,8 +123,8 @@ QTILocalASRNLU::QTILocalASRNLU(std::shared_ptr<voiceUIFramework::voiceUIClient::
   } else {
     syslog(LOG_ERR, "VoiceUIConfig not Initialized");
     voicedump_enable_ = true;
-    voicedump_path_ = "/data/";
-    asr_model_file_ = "/data/voice-ui-framework/model.fixed.1.0_1.2.0.asr";
+    voicedump_path_ = "/data";
+    asr_model_file_ = "/data/voice-ui-framework/model.float.1.0_1.3.0.asr";
     asr_threshold_ = 82;
     asr_timeout_ = 10000;
     asr_max_pause_ = 1000;
@@ -203,14 +203,13 @@ bool QTILocalASRNLU::Initialize() {
   asr_ = 0;
   //Check Haven License
   //CHECK(asr_init(&asr_, 0, 0, 0, (int8_t *)model_buffer_, size));
-  int ret = asr_init(&asr_, 0, 0, 0, (int8_t *)model_buffer_, size);                                                      \
-  if (ret != ASR_SUCCESS)
-  {
-	syslog(LOG_INFO, "QTILocalASRNLU::Initialize() - Haven License has Failed. Local ASR disabled");
-	return false;
+  int ret = asr_init(&asr_, 0, 0, 0, (int8_t *)model_buffer_, size);
+  if (ret != ASR_SUCCESS) {
+    syslog(LOG_INFO, "QTILocalASRNLU::Initialize() - Haven License has Failed. Local ASR disabled");
+    return false;
   }
   syslog(LOG_INFO, "QTILocalASRNLU::Initialize() - Haven License has been verified.");
-  
+
   asr_version_param_t version = {0};
   uint32_t version_struct_filled_size = 0;
 

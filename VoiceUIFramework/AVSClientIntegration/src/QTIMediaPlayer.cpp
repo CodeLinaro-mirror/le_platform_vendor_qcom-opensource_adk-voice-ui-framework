@@ -33,23 +33,7 @@
  *
  ***************************************************************/
 
-#include <cmath>
-#include <cstring>
-#include <unordered_map>
-
-#include <AVSCommon/AVS/Attachment/AttachmentReader.h>
-#include <AVSCommon/AVS/SpeakerConstants/SpeakerConstants.h>
-#include <AVSCommon/Utils/Memory/Memory.h>
-#include <PlaylistParser/PlaylistParser.h>
-#include <PlaylistParser/UrlContentToAttachmentConverter.h>
-
-#include <MediaPlayer/AttachmentReaderSource.h>
-#include <MediaPlayer/ErrorTypeConversion.h>
-#include <MediaPlayer/IStreamSource.h>
-#include <MediaPlayer/Normalizer.h>
-
 #include <AVSClientIntegration/QTIMediaPlayer.h>
-#include <Wakeword/WakeWordUtils.h>
 
 //TODO: need to remove extra intervals after the estimation of timeout and retrycount of ADK-Mediaplayer needdatacallback()
 /// The interval to wait (in milliseconds) between successive attempts to read audio data when none is available.
@@ -512,8 +496,7 @@ QTIMediaPlayer::QTIMediaPlayer(
     bool enableEqualizer,
     SpeakerInterface::Type type,
     std::string name)
-    : RequiresShutdown{name}, m_contentFetcherFactory{contentFetcherFactory}, m_equalizerEnabled{enableEqualizer}, m_speakerType{type}, m_playbackStartedSent{false}, m_playbackFinishedSent{false}, m_isPaused{false}, m_isBufferUnderrun{false}, m_playerObserver{nullptr}, m_currentId{ERROR}, m_playPending{false}, m_pausePending{false}, m_resumePending{false}, m_pauseImmediately{false}, player{nullptr}, m_oldstateisplay{false}, m_sourceRetryCount{0}, m_IstreamRepeat{false} {
-
+    : RequiresShutdown{name}, m_contentFetcherFactory{contentFetcherFactory}, m_equalizerEnabled{enableEqualizer}, m_speakerType{type}, m_playbackStartedSent{false}, m_playbackFinishedSent{false}, m_isPaused{false}, m_isBufferUnderrun{false}, m_playerObserver{nullptr}, m_currentId{ERROR}, m_playPending{false}, m_pausePending{false}, m_resumePending{false}, m_pauseImmediately{false}, player{nullptr}, m_oldstateisplay{false}, m_sourceRetryCount{0}, m_IstreamRepeat{false}, m_pauseonBuffering{false} {
 }
 
 void QTIMediaPlayer::tearDownTransientPipelineElements(bool notifyStop) {
@@ -523,9 +506,6 @@ void QTIMediaPlayer::tearDownTransientPipelineElements(bool notifyStop) {
     syslog(LOG_DEBUG, "QTIMediaPlayer-%s : tearDownTransientPipelineElements() : sendPlaybackStopped called", m_MediaplayerType.c_str());
     sendPlaybackStopped();
   }
-  // HACK! Need to revisit this
-  //system_wake_lock_toggle(notifyStop,(char*)player_name.c_str());
-  
   m_currentId = ERROR_SOURCE_ID;
   //TODO need to check how to call stop()
   cleanUpSource();
@@ -540,6 +520,7 @@ void QTIMediaPlayer::tearDownTransientPipelineElements(bool notifyStop) {
   m_isBufferUnderrun = false;
   m_oldstateisplay = false;
   m_IstreamRepeat = false;
+  m_pauseonBuffering = false;
 }
 
 void QTIMediaPlayer::saveOffsetBeforeTeardown() {
@@ -599,20 +580,20 @@ bool QTIMediaPlayer::init(std::string type) {
   //To-do need to check which StreamType to choose at the time creation
   std::unique_ptr<adk::MediaPlayer> temp_player;
   if (type == "SpeakMediaPlayer") {
-    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-SpeakMediaPlayer", adk::MediaPlayer::StreamType::VoiceUI);
+    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-SpeakMediaPlayer", adk::MediaPlayer::StreamType::VoiceUI, adk::MediaPlayer::Flags::EnableBuffering);
   } else if (type == "AudioMediaPlayer") {
-    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-AudioMediaPlayer", adk::MediaPlayer::StreamType::Music);
+    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-AudioMediaPlayer", adk::MediaPlayer::StreamType::Music, adk::MediaPlayer::Flags::EnableBuffering);
   } else if (type == "NotificationsMediaPlayer") {
-    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-NotificationsMediaPlayer", adk::MediaPlayer::StreamType::Cue);
+    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-NotificationsMediaPlayer", adk::MediaPlayer::StreamType::Cue, adk::MediaPlayer::Flags::EnableBuffering);
   } else if (type == "BluetoothMediaPlayer") {
-    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-BluetoothMediaPlayer", adk::MediaPlayer::StreamType::Music);
+    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-BluetoothMediaPlayer", adk::MediaPlayer::StreamType::Music, adk::MediaPlayer::Flags::EnableBuffering);
   } else if (type == "RingtoneMediaPlayer") {
-    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-RingtoneMediaPlayer", adk::MediaPlayer::StreamType::Tone);
+    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-RingtoneMediaPlayer", adk::MediaPlayer::StreamType::Tone, adk::MediaPlayer::Flags::EnableBuffering);
   } else if (type == "AlertsMediaPlayer") {
-    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-AlertsMediaPlayer", adk::MediaPlayer::StreamType::Alarm);
+    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-AlertsMediaPlayer", adk::MediaPlayer::StreamType::Alarm, adk::MediaPlayer::Flags::EnableBuffering);
   } else if (type == "") {
     type = "UnitTestMediaPlayer";
-    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-UnitTestMediaPlayer", adk::MediaPlayer::StreamType::Cue);
+    temp_player = adk::MediaPlayer::Create("VoiceUI-QTI-UnitTestMediaPlayer", adk::MediaPlayer::StreamType::Cue, adk::MediaPlayer::Flags::EnableBuffering);
   } else {
     syslog(LOG_DEBUG, "QTIMediaPlayer-%s : init() : no Mediaplayer match found for creation", type.c_str());
   }
@@ -1060,6 +1041,10 @@ void QTIMediaPlayer::handleSetUrlSource(
 }
 
 void QTIMediaPlayer::handlePlay(SourceId id, std::promise<bool>* promise) {
+  //Acquire lock for 5 seconds to setup and start playing
+  int delay = WAKELOCK_AVS_MEDIAPLAYER_SETUP_TIMEOUT;
+  system_wake_lock_toggle(true, m_MediaplayerType, delay);
+
   syslog(LOG_INFO, "QTIMediaPlayer-%s : handlePlay() :  idPassed=%lu and currentId=%lu", m_MediaplayerType.c_str(), id, m_currentId);
   if (!validateSourceAndId(id)) {
     syslog(LOG_ERR, "QTIMediaPlayer-%s : handlePlay() : validateSourceAndId failed", m_MediaplayerType.c_str());
@@ -1275,6 +1260,10 @@ void QTIMediaPlayer::handlePause(QTIMediaPlayer::SourceId id, std::promise<bool>
 }
 
 void QTIMediaPlayer::handleResume(QTIMediaPlayer::SourceId id, std::promise<bool>* promise) {
+  //Acquire lock for 5 seconds to setup and start playing
+  int delay = WAKELOCK_AVS_MEDIAPLAYER_SETUP_TIMEOUT;
+  system_wake_lock_toggle(true, m_MediaplayerType, delay);
+
   syslog(LOG_INFO, "QTIMediaPlayer-%s : handleResume() : idPassed=%lu and currentId=%lu", m_MediaplayerType.c_str(), id, m_currentId);
   if (!validateSourceAndId(id)) {
     syslog(LOG_ERR, "QTIMediaPlayer-%s : handleResume() : validateSourceAndId failed", m_MediaplayerType.c_str());
@@ -1398,6 +1387,9 @@ void QTIMediaPlayer::handleSetObserver(
 }
 
 void QTIMediaPlayer::sendPlaybackStarted() {
+  int delay = WAKELOCK_NO_TIMEOUT;
+  system_wake_lock_toggle(true, m_MediaplayerType, delay);
+
   if (!m_playbackStartedSent) {
     m_playbackStartedSent = true;
     m_playPending = false;
@@ -1409,7 +1401,7 @@ void QTIMediaPlayer::sendPlaybackStarted() {
 }
 
 void QTIMediaPlayer::sendPlaybackFinished() {
-
+  system_wake_lock_toggle(false, m_MediaplayerType, WAKELOCK_NO_TIMEOUT);
   syslog(LOG_INFO, "QTIMediaPlayer-%s : sendPlaybackFinished() ", m_MediaplayerType.c_str());
 
   if (m_currentId == ERROR_SOURCE_ID) {
@@ -1438,7 +1430,10 @@ void QTIMediaPlayer::sendPlaybackFinished() {
 }
 
 void QTIMediaPlayer::sendPlaybackPaused() {
+  system_wake_lock_toggle(false, m_MediaplayerType, WAKELOCK_NO_TIMEOUT);
+
   m_pausePending = false;
+  m_pauseonBuffering = false;
   m_isPaused = true;
   if (m_playerObserver) {
     syslog(LOG_INFO, "QTIMediaPlayer-%s : Thread %x : sendPlaybackPaused() : OnPlaybackPaused called : currentId=%lu", m_MediaplayerType.c_str(), std::this_thread::get_id(), m_currentId);
@@ -1447,6 +1442,9 @@ void QTIMediaPlayer::sendPlaybackPaused() {
 }
 
 void QTIMediaPlayer::sendPlaybackResumed() {
+  int delay = WAKELOCK_NO_TIMEOUT;
+  system_wake_lock_toggle(true, m_MediaplayerType, delay);
+
   m_resumePending = false;
   m_isPaused = false;
   if (m_playerObserver) {
@@ -1456,6 +1454,8 @@ void QTIMediaPlayer::sendPlaybackResumed() {
 }
 
 void QTIMediaPlayer::sendPlaybackStopped() {
+  system_wake_lock_toggle(false, m_MediaplayerType, WAKELOCK_NO_TIMEOUT);
+
   syslog(LOG_INFO, "QTIMediaPlayer-%s : sendPlaybackStopped() ", m_MediaplayerType.c_str());
   if (m_currentId == ERROR_SOURCE_ID) {
     return;
@@ -1474,6 +1474,8 @@ void QTIMediaPlayer::sendPlaybackStopped() {
 }
 
 void QTIMediaPlayer::sendPlaybackError(const ErrorType& type, const std::string& error) {
+  system_wake_lock_toggle(false, m_MediaplayerType, WAKELOCK_NO_TIMEOUT);
+
   syslog(LOG_INFO, "QTIMediaPlayer-%s : sendPlaybackError() ", m_MediaplayerType.c_str());
   if (m_currentId == ERROR_SOURCE_ID) {
     return;
@@ -1483,6 +1485,7 @@ void QTIMediaPlayer::sendPlaybackError(const ErrorType& type, const std::string&
   m_pausePending = false;
   m_resumePending = false;
   m_pauseImmediately = false;
+  m_pauseonBuffering = false;
 
   uint64_t temp_id = m_currentId;
 
@@ -1499,6 +1502,7 @@ void QTIMediaPlayer::sendPlaybackError(const ErrorType& type, const std::string&
 }
 
 void QTIMediaPlayer::sendBufferUnderrun() {
+  m_pauseonBuffering = false;
   if (m_playerObserver) {
     syslog(LOG_INFO, "QTIMediaPlayer-%s : Thread %x : sendBufferUnderrun() : onBufferUnderrun called : currentId=%lu", m_MediaplayerType.c_str(), std::this_thread::get_id(), m_currentId);
     m_playerObserver->onBufferUnderrun(m_currentId);
@@ -1693,7 +1697,12 @@ void QTIMediaPlayer::OnStateChanged(adk::MediaPlayer::State new_state) {
       if (m_isBufferUnderrun) {
         sendBufferUnderrun();
       } else if (!m_isPaused) {
-        sendPlaybackPaused();
+        if (m_pausePending || m_pauseonBuffering) {
+          sendPlaybackPaused();
+        } else {
+          syslog(LOG_DEBUG, "QTIMediaPlayer-%s : OnStateChanged() : State=Paused : Pause is done externally(not cloud) : Call Pause via interaction Manager", m_MediaplayerType.c_str());
+          pauseCbIntoInteractionManager();
+        }
       }
     }
     m_oldstateisplay = false;
@@ -1708,14 +1717,19 @@ void QTIMediaPlayer::OnBuffering(unsigned int buffering_percent) {
   syslog(LOG_DEBUG, "QTIMediaPlayer-%s : Thread %x : OnBuffering() ", m_MediaplayerType.c_str(), std::this_thread::get_id());
   if (buffering_percent < 100) {
     if (player) {
-      syslog(LOG_DEBUG, "QTIMediaPlayer-%s : OnBuffering() : OnBufferunderrun : Pause called", m_MediaplayerType.c_str());
-      auto res = player->Pause();
+      //call pause only if it is playing
+      if (m_oldstateisplay) {
+        syslog(LOG_DEBUG, "QTIMediaPlayer-%s : OnBuffering() : OnBufferunderrun : Pause called", m_MediaplayerType.c_str());
+        auto res = player->Pause();
 
-      if (res == adk::MediaPlayer::Failure) {
-        syslog(LOG_ERR, "QTIMediaPlayer-%s : OnBuffering() : OnBufferunderrun : pause failed reason:adk-MediaPlayer Failure", m_MediaplayerType.c_str());
-        std::string error = "pausingOnBufferUnderrunFailed";
-        sendPlaybackError(ErrorType::MEDIA_ERROR_INTERNAL_DEVICE_ERROR, error);
-        return;
+        if (res == adk::MediaPlayer::Failure) {
+          syslog(LOG_ERR, "QTIMediaPlayer-%s : OnBuffering() : OnBufferunderrun : pause failed reason:adk-MediaPlayer Failure", m_MediaplayerType.c_str());
+          std::string error = "pausingOnBufferUnderrunFailed";
+          sendPlaybackError(ErrorType::MEDIA_ERROR_INTERNAL_DEVICE_ERROR, error);
+          return;
+        } else {
+          m_pauseonBuffering = true;
+        }
       }
     } else {
       syslog(LOG_ERR, "QTIMediaPlayer-%s : OnBuffering() : OnBufferunderrun : failed reason:player is nullptr", m_MediaplayerType.c_str());
@@ -1792,6 +1806,7 @@ void QTIMediaPlayer::SetPlayCb(std::function<void(void)> onPlayCb) {
 
 void QTIMediaPlayer::SetPauseCb(std::function<void(void)> onPauseCb) {
   if (player) {
+    pauseCbIntoInteractionManager = onPauseCb;
     player->SetPauseCb(onPauseCb);
   }
 }

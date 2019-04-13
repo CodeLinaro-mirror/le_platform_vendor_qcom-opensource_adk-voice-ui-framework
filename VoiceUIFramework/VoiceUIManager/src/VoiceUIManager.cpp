@@ -57,7 +57,11 @@ using namespace voiceUIFramework::avsManager;
 #endif
 
 VoiceUIManager::VoiceUIManager()
-    : disable_adk_ipc_{false}, internet_monitor_thread_(), internet_check_interval_(INTERNET_CHECK_PERIODICITY_MILLISEC) {
+    : disable_adk_ipc_{false}, internet_monitor_thread_(), internet_check_interval_(INTERNET_CHECK_PERIODICITY_MILLISEC), initialization_lock_released_{false} {
+  //Acquire VoiceUI Initialization LOCK.
+  int delay = WAKELOCK_NO_TIMEOUT;
+  system_wake_lock_toggle(true, WAKELOCK_VUI_INIT_NAME, delay);
+
   syslog(LOG_INFO, "+++VoiceUIManager::VoiceUIManager - VoiceUIManager Built!");
 
   //Voice UI Intent Manager
@@ -98,6 +102,30 @@ void VoiceUIManager::NewSolutionStatus(VoiceUIClientID client_id, VUISolutionSta
   for (auto observer : notification_observer_list_) {
     std::string playback_notification_ = " NewSolutionStatus: " + VUISolutionStatusToString(status);
     observer->NotificationReceived(client_id, playback_notification_);
+
+    //If AVS is connected for first time release VoiceUI Initialization wakelock
+    if (!initialization_lock_released_ && client_id == VoiceUIClientID::AVS_SOLUTION && status == VUISolutionStatus::IDLE) {
+      syslog(LOG_INFO, "VoiceUIManager::NewSolutionStatus - AVS in Idle after initialization - Release VoiceUI Initialization wakelock");
+      //Release VoiceUI Initialization LOCK.
+      system_wake_lock_toggle(false, WAKELOCK_VUI_INIT_NAME, WAKELOCK_NO_TIMEOUT);
+
+      //Set system to suspend mode - TODO: MOVE LOGIC TO SYSTEM-MANAGER
+      const std::string power_auto_sleep_filename = "/sys/power/autosleep";
+
+      std::ofstream power_auto_sleep_file;
+      power_auto_sleep_file.open(power_auto_sleep_filename);
+      power_auto_sleep_file << "mem" << std::endl;
+
+      if (power_auto_sleep_file.bad())
+        syslog(LOG_INFO, "VoiceUIManager::NewSolutionStatus Failed to Set Autosleep");
+      else
+        syslog(LOG_INFO, "VoiceUIManager::NewSolutionStatus Success to Set Autosleep");
+
+      power_auto_sleep_file.close();
+      //Set system to suspend mode - TODO: MOVE LOGIC TO SYSTEM-MANAGER
+
+      initialization_lock_released_ = true;
+    }
   }
 }
 
@@ -286,12 +314,42 @@ void VoiceUIManager::IntentReceived(IntentManagerEvent &intent, IntentManagerEve
         client->second->SetActive(status);
       }
     } else {
-      syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - Client Not Found");
+      syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - VOICEUI_STATUS - Client Not Found");
     }
-  } else if (intent == IntentManagerEvent::SET_DEFAULT_CLIENT) {
+  }
+  //Set VoiceUi default Client
+  else if (intent == IntentManagerEvent::SET_DEFAULT_CLIENT) {
     auto clientid = StringToClientID(intent_ext.str_1);
     syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - SET_DEFAULT_CLIENT %s", ClientIDToString(clientid).c_str());
     default_client_id_ = clientid;
+  }
+  //Delete Specific Client Credentials
+  else if (intent == IntentManagerEvent::DELETE_CREDENTIAL) {
+    auto clientid = StringToClientID(intent_ext.str_1);
+    syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - DELETE_CREDENTIAL %s", ClientIDToString(clientid).c_str());
+    auto client = client_map_.find(ClientIDToIndex(clientid));
+    if (client != client_map_.end()) {
+      if (nullptr != client->second) {
+        syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - client %s DELETE_CREDENTIAL Sent", ClientIDToString(clientid).c_str());
+        client->second->IntentReceived(intent, intent_ext);
+      }
+    } else {
+      syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - DELETE_CREDENTIAL - Client Not Found");
+    }
+  }
+  //Onboard request for a specific client
+  else if (intent == IntentManagerEvent::ONBOARDING_REQUESTED) {
+    auto clientid = StringToClientID(intent_ext.str_1);
+    syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - ONBOARDING_REQUESTED %s", ClientIDToString(clientid).c_str());
+    auto client = client_map_.find(ClientIDToIndex(clientid));
+    if (client != client_map_.end()) {
+      if (nullptr != client->second) {
+        syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - client %s ONBOARDING_REQUESTED Sent", ClientIDToString(clientid).c_str());
+        client->second->IntentReceived(intent, intent_ext);
+      }
+    } else {
+      syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - ONBOARDING_REQUESTED- Client Not Found");
+    }
   }
   //Events for all clients
   else {

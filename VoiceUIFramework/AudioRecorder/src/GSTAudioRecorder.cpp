@@ -34,7 +34,6 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
  *      to configure audio recording session and streaming PCM samples
  ***************************************************************/
 #include <AudioRecorder/GSTAudioRecorder.h>
-#include <stdio.h>
 
 static GstFlowReturn on_new_sample_from_sink(GstElement *elt, gpointer *data) {
   GstSample *sample;
@@ -117,7 +116,17 @@ GSTAudioRecorder::GSTAudioRecorder(gint streamid) {
   get_buffer_event_ = NULL;
   callback_observer_ = NULL;
   log_filename_ = NULL;
-  voicedump_enable_ = false;
+
+  //Read VoiceUI Database
+  auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
+  if (voice_ui_config) {
+    //Read Voice Dump status
+    voicedump_enable_ = voice_ui_config->ReadWithDefault<bool>(true, voiceUIFramework::voiceUIUtils::Keys::k_framework_voice_dump_status_);
+  } else {
+    syslog(LOG_ERR, "VoiceUIConfig not Initialized");
+    voicedump_enable_ = true;
+  }
+  syslog(LOG_INFO, "GSTAudioRecorder::GSTAudioRecorder - Voice Dump Status = %d", voicedump_enable_);
 }
 
 GSTAudioRecorder::~GSTAudioRecorder() {
@@ -150,6 +159,9 @@ gint GSTAudioRecorder::InitRecorder(AudioProp *prop) {
   g_object_set(G_OBJECT(source_), "blocksize", prop->bufsize,
       // g_object_set(G_OBJECT(source_), "blocksize", prop->bufsize, "ffv-state", prop->ffv_state, "ffv-ec-ref-dev", prop->ffv_ec_ref_dev, "ffv-channel", prop->ffv_channel_index,
       NULL);
+
+  //set pulsesrc element device property as regular0
+  g_object_set(G_OBJECT(source_), "device", "regular-builtin-mic", NULL);
 
   capsfilter = gst_element_factory_make("capsfilter", "filter");
   if (!capsfilter) {

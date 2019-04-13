@@ -42,8 +42,10 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <memory>
 
 #include <AudioRecorder/AudioRecorderCallBackInterface.h>
+#include <VoiceUIUtils/VoiceUIConfig.h>
 #include <gst/app/gstappsink.h>
 #include <gst/gst.h>
+#include <stdio.h>
 
 #ifdef __cplusplus
 extern "C" {

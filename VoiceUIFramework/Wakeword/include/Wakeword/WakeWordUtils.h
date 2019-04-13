@@ -37,6 +37,8 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #ifndef VOICEUIFRAMEWORK_WAKEWORD_INCLUDE_WAKEWORDUTILS_H_
 #define VOICEUIFRAMEWORK_WAKEWORD_INCLUDE_WAKEWORDUTILS_H_
 
+#include <fstream>
+#include <mutex>
 #include "mm-audio/pulseaudio/qti_soundtrigger/pa_qti_soundtrigger.h"
 
 #ifdef __cplusplus
@@ -119,7 +121,7 @@ struct timestamp_info {
 extern const sound_trigger_uuid_t qc_uuid;
 int string_to_uuid(const char *str, sound_trigger_uuid_t *uuid);
 const char *handle_set_parameters(const char *kv_pair);
-void system_wake_lock_toggle(bool,char*);
+
 
 #ifdef __cplusplus
 }
