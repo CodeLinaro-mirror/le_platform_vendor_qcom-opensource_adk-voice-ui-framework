@@ -294,8 +294,6 @@ void ModularClientManager::TTSSpeakDone() {
   //TTS is done go back to IDLE
   SetClientState(ModularClientState::IDLE);
 
-  //Release the wakelock
-  system_wake_lock_toggle(false,"HSD");
 }
 
 //broadcast TTS Errors
