@@ -10,6 +10,8 @@ find_package(Threads REQUIRED)
 find_package(PkgConfig)
 pkg_check_modules(GST REQUIRED gstreamer-1.0>=1.8 gstreamer-app-1.0>=1.8)
 
+add_subdirectory("test")
+
 if(NOT PKG_CONFIG_FOUND)
     message("GStreamer not found. Skip building the GStreamer based media player.")
     return()
