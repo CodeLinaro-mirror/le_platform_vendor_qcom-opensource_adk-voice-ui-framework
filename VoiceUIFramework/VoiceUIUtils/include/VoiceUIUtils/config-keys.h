@@ -68,7 +68,7 @@ class Keys {
   static constexpr const char* k_avs_status_ = "voiceui.avs.enabled";
   /** @brief Define if AVS Wakeword is enable or disable*/
   static constexpr const char* k_avs_wakeword_status_ = "voiceui.avs.wakeword";
-  
+
   /** @brief Define if AVS is enable or disable*/
   static constexpr const char* k_avs_onboarded_ = "voiceui.avs.onboarded";
   /** @brief Define local/language value for AVS*/
@@ -126,6 +126,8 @@ class Keys {
   static constexpr const char* k_modular_qtiasr_maxpause_ = "voiceui.modular.qtiasr.maxpause";
   /** @brief Define timeout for local ASR engine*/
   static constexpr const char* k_modular_qtiasr_timeout_ = "voiceui.modular.qtiasr.timeout";
+  /** @brief Mic Mute status information from audio-manager db*/
+  static constexpr const char* k_mic_mute_staus_ = "audio.manager.mic_mute";
 };
 
 }  // namespace voiceUIUtils

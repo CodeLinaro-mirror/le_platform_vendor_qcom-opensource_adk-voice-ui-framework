@@ -146,6 +146,7 @@ VoiceUIMessageService::VoiceUIMessageService()
   other_adk_messages_.emplace(AdkMessage::kButtonPressed, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleOtherAdkMessageSignal);
   other_adk_messages_.emplace(AdkMessage::kAudioVolumeUpdated, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleOtherAdkMessageSignal);
   other_adk_messages_.emplace(AdkMessage::kAudioMuteUpdated, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleOtherAdkMessageSignal);
+  other_adk_messages_.emplace(AdkMessage::kAudioMicMuteUpdated, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleOtherAdkMessageSignal);
 
   // Create MAP of ADK message Signals to Intents
   // TODO (kshriniv) Do we need to handle Voulme Up event from Button Manager
@@ -171,6 +172,7 @@ VoiceUIMessageService::VoiceUIMessageService()
   // Events from Audio Manager
   adk_message_to_intent_map_[AdkMessage::kAudioVolumeUpdated] = IntentManagerEvent::VOL_UPDATED_EVENT;
   adk_message_to_intent_map_[AdkMessage::kAudioMuteUpdated] = IntentManagerEvent::MUTE_UPDATED_EVENT;
+  adk_message_to_intent_map_[AdkMessage::kAudioMicMuteUpdated] = IntentManagerEvent::MIC_MUTE_UPDATED_EVENT;
 }
 VoiceUIMessageService::~VoiceUIMessageService() {
   syslog(LOG_INFO, "VoiceUIMessageService::~VoiceUIMessageService");
@@ -288,20 +290,20 @@ int VoiceUIMessageService::SendIntent(IntentManagerEvent intent,
       case IntentManagerEvent::SET_LIGHT_STATE: {
         auto message_case = message.mutable_connectivity_zigbee_set_group_on_off_state();
         message_case->set_group(intent_ext.ts.target);
-        message_case->set_state((intent_ext.ts.state=="on")?true:false);
+        message_case->set_state((intent_ext.ts.state == "on") ? true : false);
         break;
       }
       case IntentManagerEvent::SET_CONTROL_DEVICE_STATE: {
         auto message_case = message.mutable_connectivity_zigbee_set_device_on_off_state();
         message_case->set_name(intent_ext.ts.target);
-        message_case->set_state((intent_ext.ts.state=="on")?true:false);
+        message_case->set_state((intent_ext.ts.state == "on") ? true : false);
         break;
       }
       case IntentManagerEvent::SET_THERMOSTAT_STATE_ABSOLUTE: {
         auto message_case = message.mutable_connectivity_zigbee_set_device_temperature();
         message_case->set_name("thermostat");
         // The change in temperature in 0.01C. This value will be concatenated to an int16
-        message_case->set_temperature(intent_ext.value_uint*100);
+        message_case->set_temperature(intent_ext.value_uint * 100);
         break;
       }
       case IntentManagerEvent::SET_SECURITY_STATE: {
@@ -609,6 +611,15 @@ void VoiceUIMessageService::HandleOtherAdkMessageSignal(adk::msg::AdkMessage &ms
       case AdkMessage::kAudioMuteUpdated:
         intent_ = it->second;
         intent_ext_.bool_state_1 = msg.audio_mute_updated().mute();
+        if (intent_observer_) {
+          intent_observer_->IntentReceived(intent_, intent_ext_);
+        } else {
+          syslog(LOG_ERR, "No Intent Observer Registered");
+        }
+        break;
+      case AdkMessage::kAudioMicMuteUpdated:
+        intent_ = it->second;
+        intent_ext_.bool_state_1 = msg.audio_mic_mute_updated().mute();
         if (intent_observer_) {
           intent_observer_->IntentReceived(intent_, intent_ext_);
         } else {

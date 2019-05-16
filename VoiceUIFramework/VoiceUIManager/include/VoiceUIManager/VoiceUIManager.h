@@ -154,6 +154,9 @@ class VoiceUIManager : public voiceUIFramework::voiceUIClient::ClientObserver, p
 
   //initialization lock
   bool initialization_lock_released_;
+
+  //Mic Mute update
+  bool mic_mute;
 };
 
 }  // namespace voiceUIManager

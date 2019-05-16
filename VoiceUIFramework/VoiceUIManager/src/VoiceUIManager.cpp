@@ -57,7 +57,7 @@ using namespace voiceUIFramework::avsManager;
 #endif
 
 VoiceUIManager::VoiceUIManager()
-    : disable_adk_ipc_{false}, internet_monitor_thread_(), internet_check_interval_(INTERNET_CHECK_PERIODICITY_MILLISEC), initialization_lock_released_{false} {
+    : disable_adk_ipc_{false}, internet_monitor_thread_(), internet_check_interval_(INTERNET_CHECK_PERIODICITY_MILLISEC), initialization_lock_released_{false}, mic_mute{false} {
   //Acquire VoiceUI Initialization LOCK.
   int delay = WAKELOCK_NO_TIMEOUT;
   system_wake_lock_toggle(true, WAKELOCK_VUI_INIT_NAME, delay);
@@ -66,6 +66,9 @@ VoiceUIManager::VoiceUIManager()
 
   //Voice UI Intent Manager
   voice_ui_intent_manager_ = std::make_shared<VoiceUIIntentManagerIPC>();
+
+  //Read Mic Mute status from audio-manager Database
+  mic_mute = voiceUIFramework::voiceUIUtils::ReadNonVoiceUIDbWithDefault<bool>(false, voiceUIUtils::Keys::k_mic_mute_staus_);
 
   //Read VoiceUI Database
   auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
@@ -82,6 +85,7 @@ VoiceUIManager::VoiceUIManager()
   }
   syslog(LOG_INFO, "VoiceUIManager::VoiceUIManager() - Default Client = %s", ClientIDToString(default_client_id_).c_str());
   syslog(LOG_INFO, "VoiceUIManager::VoiceUIManager() - VoiceUI Status = %d", voice_ui_enabled_);
+  syslog(LOG_INFO, "VoiceUIManager::VoiceUIManager() - Mic Mute Status = %d", mic_mute);
 }
 
 //Thread object is initialised in constructor,But started here
@@ -273,13 +277,18 @@ void VoiceUIManager::IntentReceived(IntentManagerEvent &intent) {
   //Process VOL UP and VOl DOWN events - KEYBOARD INPUT may be removed later
 
   //Send Intent just to default Voice UI Client
-  else if (intent == IntentManagerEvent::TAP_BUTTON_COMMAND) {  //TODO: ADD more events that only default client should receive
-    syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - Send intent for DEFAULT Client : %s", ClientIDToString(default_client_id_).c_str());
-    auto default_client = client_map_.find(ClientIDToIndex(default_client_id_));
-    if (default_client != client_map_.end()) {
-      default_client->second->IntentReceived(intent);
+  else if (intent == IntentManagerEvent::TAP_BUTTON_COMMAND) {
+    //TODO: ADD more events that only default client should receive
+    if (!mic_mute) {
+      syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - Send intent for DEFAULT Client : %s", ClientIDToString(default_client_id_).c_str());
+      auto default_client = client_map_.find(ClientIDToIndex(default_client_id_));
+      if (default_client != client_map_.end()) {
+        default_client->second->IntentReceived(intent);
+      } else {
+        syslog(LOG_ERR, "VoiceUIManager::IntentReceived - Default Client configured does not exist : ", ClientIDToString(default_client_id_).c_str());
+      }
     } else {
-      syslog(LOG_ERR, "VoiceUIManager::IntentReceived - Default Client configured does not exist : ", ClientIDToString(default_client_id_).c_str());
+      syslog(LOG_ERR, "VoiceUIManager::IntentReceived - TAP_BUTTON_COMMAND - FAIL  reason:MicMuteStatus=%d ", mic_mute);
     }
   }
   //Send Intent for all Voice UI Clients
@@ -372,6 +381,11 @@ void VoiceUIManager::IntentReceived(IntentManagerEvent &intent, IntentManagerEve
     } else {
       syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - ONBOARDING_REQUESTED- Client Not Found");
     }
+  }
+  //Mic Mute Update event
+  else if (intent == IntentManagerEvent::MIC_MUTE_UPDATED_EVENT) {
+    syslog(LOG_INFO, "VoiceUIManager::IntentReceived - MIC_MUTE_UPDATED_EVENT -  MicMuteStatus=%d", intent_ext.bool_state_1);
+    mic_mute = intent_ext.bool_state_1;
   }
   //Events for all clients
   else {
