@@ -52,7 +52,7 @@ class ASRInterface {
   //Stops ASR engine / If cloud engine disconnects from cloud
   virtual void Stop() = 0;
   //Process audio input
-  virtual bool ProcessInput(uint8_t* buf, uint size) = 0;
+  virtual bool ProcessInput(uint8_t* buf, uint32_t size) = 0;
   //verify if ASR is running
   virtual bool IsRunning() = 0;
   //Verify if ASR has NLU embedded

@@ -45,7 +45,7 @@ class AudioRecorderCallBackInterface {
  public:
   virtual ~AudioRecorderCallBackInterface() = default;
   //Callback when new voice package is received
-  virtual void OnNewVoiceBuffer(uint8_t* buf, uint size) = 0;
+  virtual void OnNewVoiceBuffer(uint8_t* buf, uint32_t size) = 0;
   //Callback when Recognition has started to initialize voice UI Solution
   virtual bool InitializeRecognition() = 0;
 };
