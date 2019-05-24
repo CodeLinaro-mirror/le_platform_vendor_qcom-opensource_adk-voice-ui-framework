@@ -493,6 +493,29 @@ void AVSManager::IntentReceived(IntentManagerEvent intent, IntentManagerEventExt
     if (intent == IntentManagerEvent::SET_AVS_LOCALE) {
       syslog(LOG_INFO, "AVSManager::IntentReceived - AVS_LOCALE: default_client_->changeSetting() to = %s", intent_ext.str_1.c_str());
       default_client_->changeSetting("locale", intent_ext.str_1);
+
+      auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
+      IntentManagerEvent intent;
+
+      //Update the database
+      if (voice_ui_config) {
+        //write locale result
+        if (voice_ui_config->Write<std::string>(intent_ext.str_1, voiceUIUtils::Keys::k_avs_locale_)) {
+          // Send database Updated
+          intent = IntentManagerEvent::DB_FILE_UPDATED;
+          IntentManagerEventExtended intent_ext;
+          intent_ext.str_1 = voiceUIUtils::Keys::k_avs_locale_;
+          if (client_observer_)
+            client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent, intent_ext);
+
+        } else {
+          //TODO:
+          ConsolePrinter::prettyPrint("Fatal Error, Unable to write to DB, Inconsistent");
+        }
+      } else {
+        ConsolePrinter::prettyPrint("Fatal Error, Unable to access Database");
+      }
+
     } else if (intent == IntentManagerEvent::DELETE_CREDENTIAL) {
       syslog(LOG_INFO, "****** AVSManager::IntentReceived() - DELETE_CREDENTIAL");
       //Reset AVS Authentication
