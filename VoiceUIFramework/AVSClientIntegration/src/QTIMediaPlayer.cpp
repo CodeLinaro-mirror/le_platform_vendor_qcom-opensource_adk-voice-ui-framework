@@ -1,4 +1,4 @@
-/* Copyright (c) 2018, The Linux Foundation. All rights reserved.
+/* Copyright (c) 2019, The Linux Foundation. All rights reserved.
 
  Redistribution and use in source and binary forms, with or without
  modification, are permitted provided that the following conditions are
@@ -83,10 +83,11 @@ std::shared_ptr<QTIMediaPlayer> QTIMediaPlayer::create(
     std::shared_ptr<avsCommon::sdkInterfaces::HTTPContentFetcherInterfaceFactoryInterface> contentFetcherFactory,
     bool enableEqualizer,
     SpeakerInterface::Type type,
-    std::string name) {
+    std::string name,
+    bool enableLiveMode) {
   syslog(LOG_DEBUG, "QTIMediaPlayer-%s : Thread %x : create()", name.c_str(), std::this_thread::get_id());
 
-  std::shared_ptr<QTIMediaPlayer> mediaPlayer(new QTIMediaPlayer(contentFetcherFactory, enableEqualizer, type, name));
+  std::shared_ptr<QTIMediaPlayer> mediaPlayer(new QTIMediaPlayer(contentFetcherFactory, enableEqualizer, type, name, enableLiveMode));
   if (mediaPlayer->init(name)) {
     return mediaPlayer;
   } else {
@@ -141,13 +142,13 @@ QTIMediaPlayer::SourceId QTIMediaPlayer::setSource(std::shared_ptr<std::istream>
   return ERROR_SOURCE_ID;
 }
 
-QTIMediaPlayer::SourceId QTIMediaPlayer::setSource(const std::string& url, std::chrono::milliseconds offset) {
+QTIMediaPlayer::SourceId QTIMediaPlayer::setSource(const std::string& url, std::chrono::milliseconds offset, bool repeat) {
   syslog(LOG_DEBUG, "QTIMediaPlayer-%s : Thread %x : setSourceForUrlCalled and sourceType=URL : url = %s ", m_MediaplayerType.c_str(), std::this_thread::get_id(), url.c_str());
   std::promise<QTIMediaPlayer::SourceId> promise;
   auto future = promise.get_future();
 
-  std::function<gboolean()> callback = [this, url, offset, &promise]() {
-    handleSetUrlSource(url, offset, &promise);
+  std::function<gboolean()> callback = [this, url, offset, &promise, repeat]() {
+    handleSetUrlSource(url, offset, &promise, repeat);
     return false;
   };
   if (queueCallback(&callback) != UNQUEUED_CALLBACK) {
@@ -495,13 +496,14 @@ QTIMediaPlayer::QTIMediaPlayer(
     std::shared_ptr<avsCommon::sdkInterfaces::HTTPContentFetcherInterfaceFactoryInterface> contentFetcherFactory,
     bool enableEqualizer,
     SpeakerInterface::Type type,
-    std::string name)
-    : RequiresShutdown{name}, m_contentFetcherFactory{contentFetcherFactory}, m_equalizerEnabled{enableEqualizer}, m_speakerType{type}, m_playbackStartedSent{false}, m_playbackFinishedSent{false}, m_isPaused{false}, m_isBufferUnderrun{false}, m_playerObserver{nullptr}, m_currentId{ERROR}, m_playPending{false}, m_pausePending{false}, m_resumePending{false}, m_pauseImmediately{false}, player{nullptr}, m_oldstateisplay{false}, m_sourceRetryCount{0}, m_IstreamRepeat{false}, m_pauseonBuffering{false} {
+    std::string name,
+    bool enableLiveMode)
+    : RequiresShutdown{name}, m_contentFetcherFactory{contentFetcherFactory}, m_equalizerEnabled{enableEqualizer}, m_speakerType{type}, m_playbackStartedSent{false}, m_playbackFinishedSent{false}, m_isPaused{false}, m_isBufferUnderrun{false}, m_playerObserver{nullptr}, m_currentId{ERROR}, m_playPending{false}, m_pausePending{false}, m_resumePending{false}, m_pauseImmediately{false}, m_isLiveMode{enableLiveMode}, player{nullptr}, m_oldstateisplay{false}, m_sourceRetryCount{0}, m_IstreamRepeat{false}, m_pauseonBuffering{false}, m_AttachmentRepeat{false} {
 }
 
 void QTIMediaPlayer::tearDownTransientPipelineElements(bool notifyStop) {
   syslog(LOG_DEBUG, "QTIMediaPlayer-%s : Thread %x : tearDownTransientPipelineElements() ", m_MediaplayerType.c_str(), std::this_thread::get_id());
-  saveOffsetBeforeTeardown();
+  m_offsetBeforeTeardown = getCurrentStreamOffset();
   if (notifyStop) {
     syslog(LOG_DEBUG, "QTIMediaPlayer-%s : tearDownTransientPipelineElements() : sendPlaybackStopped called", m_MediaplayerType.c_str());
     sendPlaybackStopped();
@@ -521,57 +523,7 @@ void QTIMediaPlayer::tearDownTransientPipelineElements(bool notifyStop) {
   m_oldstateisplay = false;
   m_IstreamRepeat = false;
   m_pauseonBuffering = false;
-}
-
-void QTIMediaPlayer::saveOffsetBeforeTeardown() {
-  syslog(LOG_DEBUG, "QTIMediaPlayer-%s : saveOffsetBeforeTeardown() ", m_MediaplayerType.c_str());
-  if (player) {
-    syslog(LOG_WARNING, "QTIMediaPlayer-%s : saveOffsetBeforeTeardown() : GetCurrentState called", m_MediaplayerType.c_str());
-
-    auto ret = player->GetCurrentState();
-
-    // Getting the state failed.   (GST_STATE_CHANGE_FAILURE)
-    if (std::get<1>(ret) == adk::MediaPlayer::Result::Failure) {
-      syslog(LOG_INFO, "QTIMediaPlayer-%s : saveOffsetBeforeTeardown() : GetCurrentStatefailed reason:gstElementGetStateFailed", m_MediaplayerType.c_str());
-      m_offsetBeforeTeardown = MEDIA_PLAYER_INVALID_OFFSET;
-      return;
-    }
-    // Getting the state was not successful (GST_STATE_CHANGE_ASYNC or GST_STATE_CHANGE_NO_PREROLL).
-    if (std::get<1>(ret) == adk::MediaPlayer::Result::Async) {
-      syslog(LOG_INFO, "QTIMediaPlayer-%s : saveOffsetBeforeTeardown() : GetCurrentStatefailed reason:gstElementGetStateFailed:stateChangeAsync", m_MediaplayerType.c_str());
-      m_offsetBeforeTeardown = MEDIA_PLAYER_INVALID_OFFSET;
-      return;
-    }
-
-    if ((std::get<0>(ret) != adk::MediaPlayer::State::Playing) && (std::get<0>(ret) != adk::MediaPlayer::State::Paused)) {
-      syslog(LOG_ERR, "QTIMediaPlayer-%s : saveOffsetBeforeTeardown() : GetCurrentStatefailed reason:notPlayingOrPaused", m_MediaplayerType.c_str());
-      m_offsetBeforeTeardown = MEDIA_PLAYER_INVALID_OFFSET;
-      return;
-    }
-
-    syslog(LOG_DEBUG, "QTIMediaPlayer-%s : saveOffsetBeforeTeardown() : GetPosition called", m_MediaplayerType.c_str());
-    std::chrono::nanoseconds res = player->GetPosition();
-
-    if (res != std::chrono::nanoseconds(0)) {
-      syslog(LOG_DEBUG, "QTIMediaPlayer-%s : saveOffsetBeforeTeardown() : GetPosition success", m_MediaplayerType.c_str());
-      std::chrono::milliseconds startStreamingPoint = std::chrono::milliseconds::zero();
-
-      if (m_urlConverter) {
-        startStreamingPoint = m_urlConverter->getStartStreamingPoint();
-      }
-      m_offsetBeforeTeardown =
-          (startStreamingPoint + std::chrono::duration_cast<std::chrono::milliseconds>(res));
-      //std::cout << "QTIMediaPlayer-" << m_MediaplayerType << ": m_offsetBeforeTeardown = " << m_offsetBeforeTeardown.count() << std::endl;
-      return;
-    } else {
-      syslog(LOG_ERR, "QTIMediaPlayer-%s : saveOffsetBeforeTeardown() : GetPosition failed reason:position is zero", m_MediaplayerType.c_str());
-      m_offsetBeforeTeardown = MEDIA_PLAYER_INVALID_OFFSET;
-      return;
-    }
-  } else {
-    syslog(LOG_ERR, "QTIMediaPlayer-%s : saveOffsetBeforeTeardown() : failed reason:player is nullptr", m_MediaplayerType.c_str());
-    m_offsetBeforeTeardown = MEDIA_PLAYER_INVALID_OFFSET;
-  }
+  m_AttachmentRepeat = false;
 }
 
 bool QTIMediaPlayer::init(std::string type) {
@@ -744,7 +696,7 @@ void QTIMediaPlayer::ReadDataFromAttachmentReader(size_t size_needed) {
   switch (status) {
     case AttachmentReader::ReadStatus::CLOSED:
       if (0 == size_filled) {
-          syslog(LOG_INFO, "QTIMediaPlayer-%s : ReadDataFromAttachmentReader() : AttachmentReader is CLOSED", m_MediaplayerType.c_str());
+        syslog(LOG_INFO, "QTIMediaPlayer-%s : ReadDataFromAttachmentReader() : AttachmentReader is CLOSED", m_MediaplayerType.c_str());
         break;
       }
     // Fall through if some data was read.
@@ -753,7 +705,7 @@ void QTIMediaPlayer::ReadDataFromAttachmentReader(size_t size_needed) {
     // Fall through to retry reading later.
     case AttachmentReader::ReadStatus::OK_TIMEDOUT:
       if (size_filled > 0) {
-        syslog(LOG_INFO, "QTIMediaPlayer-%s : ReadDataFromAttachmentReader() : PushBuffer called and size_filled=%zu", m_MediaplayerType.c_str(),size_filled);
+        syslog(LOG_INFO, "QTIMediaPlayer-%s : ReadDataFromAttachmentReader() : PushBuffer called and size_filled=%zu", m_MediaplayerType.c_str(), size_filled);
         m_sourceRetryCount = 0;
         auto res = player->PushBuffer(buffer.data(), size_filled);
 
@@ -784,15 +736,31 @@ void QTIMediaPlayer::ReadDataFromAttachmentReader(size_t size_needed) {
       break;
   }
 
-  syslog(LOG_INFO, "QTIMediaPlayer-%s : ReadDataFromAttachmentReader() : PushEndOfStream called", m_MediaplayerType.c_str());
-  m_sourceRetryCount = 0;
+  if (!m_AttachmentRepeat) {
+    syslog(LOG_INFO, "QTIMediaPlayer-%s : ReadDataFromAttachmentReader() : PushEndOfStream called", m_MediaplayerType.c_str());
+    m_sourceRetryCount = 0;
+    //free vector memory
+    buffer.clear();
+    buffer.shrink_to_fit();
+
+    auto res2 = player->PushEndOfStream();
+    if (!res2) {
+      syslog(LOG_INFO, "QTIMediaPlayer-%s : ReadDataFromAttachmentReader() : PushEndOfStream failed", m_MediaplayerType.c_str());
+    }
+    return;
+  }
+
+  m_AttachmentReader->seek(0);
   //free vector memory
   buffer.clear();
   buffer.shrink_to_fit();
 
-  auto res2 = player->PushEndOfStream();
-  if (!res2) {
-    syslog(LOG_INFO, "QTIMediaPlayer-%s : ReadDataFromAttachmentReader() : PushEndOfStream failed", m_MediaplayerType.c_str());
+  if (m_sourceRetryCount < (sizeof(RETRY_INTERVALS_MILLISECONDS) / sizeof(RETRY_INTERVALS_MILLISECONDS[0]))) {
+    auto interval = RETRY_INTERVALS_MILLISECONDS[m_sourceRetryCount];
+    syslog(LOG_INFO, "QTIMediaPlayer-%s : ReadDataFromAttachmentReader() : Wait=%ums and Retry Again RetryCount=%u", m_MediaplayerType.c_str(), interval, m_sourceRetryCount);
+    m_sourceRetryCount++;
+    std::this_thread::sleep_for(std::chrono::milliseconds(interval));
+    ReadDataFromAttachmentReader(size_needed);
   }
   return;
 }
@@ -828,7 +796,7 @@ void QTIMediaPlayer::ReadDataFromIstreamReader(size_t size_needed) {
       buffer.resize(size_filled);
     }
 
-    syslog(LOG_INFO, "QTIMediaPlayer-%s : ReadDataFromIstreamReader() : PushBuffer called and size_filled=%zu bytes", m_MediaplayerType.c_str(),size_filled);
+    syslog(LOG_INFO, "QTIMediaPlayer-%s : ReadDataFromIstreamReader() : PushBuffer called and size_filled=%zu bytes", m_MediaplayerType.c_str(), size_filled);
     m_sourceRetryCount = 0;
     auto res = player->PushBuffer(buffer.data(), size_filled);
 
@@ -869,12 +837,14 @@ void QTIMediaPlayer::ReadDataFromIstreamReader(size_t size_needed) {
 void QTIMediaPlayer::handleSetAttachmentReaderSource(
     std::shared_ptr<AttachmentReader> reader,
     std::promise<QTIMediaPlayer::SourceId>* promise,
-    const avsCommon::utils::AudioFormat* audioFormat) {
+    const avsCommon::utils::AudioFormat* audioFormat,
+    bool repeat) {
   syslog(LOG_INFO, "QTIMediaPlayer-%s : handleSetAttachmentReaderSource() ", m_MediaplayerType.c_str());
 
   tearDownTransientPipelineElements(true);
 
   m_AttachmentReader = std::move(reader);
+  m_AttachmentRepeat = repeat;
   adk::MediaPlayer::MediaInfo info;
 
   if (audioFormat) {
@@ -1007,7 +977,8 @@ void QTIMediaPlayer::handleSetIStreamSource(
 void QTIMediaPlayer::handleSetUrlSource(
     const std::string& url,
     std::chrono::milliseconds offset,
-    std::promise<SourceId>* promise) {
+    std::promise<SourceId>* promise,
+    bool repeat) {
   syslog(LOG_INFO, "QTIMediaPlayer-%s : handleSetUrlSource() ", m_MediaplayerType.c_str());
 
   tearDownTransientPipelineElements(true);
@@ -1037,7 +1008,7 @@ void QTIMediaPlayer::handleSetUrlSource(
 
   syslog(LOG_DEBUG, "QTIMediaPlayer-%s : handleSetUrlSource() : handleSetAttachmentReaderSource() called", m_MediaplayerType.c_str());
 
-  handleSetAttachmentReaderSource(reader, promise);
+  handleSetAttachmentReaderSource(reader, promise, nullptr, repeat);
 }
 
 void QTIMediaPlayer::handlePlay(SourceId id, std::promise<bool>* promise) {
@@ -1089,11 +1060,21 @@ void QTIMediaPlayer::handlePlay(SourceId id, std::promise<bool>* promise) {
      * percent = 100.
      */
     GstState startingState = GST_STATE_PAUSED;
-    gint percent = 0;
-    if ((GST_STATE_PAUSED == curState) && (queryBufferPercent(&percent))) {
-        if (100 == percent) {
-            startingState = GST_STATE_PLAYING;
+    if (!m_isLiveMode) {
+        /*
+         * If the pipeline is completely buffered, then go straight to PLAY otherwise,
+         * set pipeline to PAUSED state to attempt buffering.  The pipeline will be set to PLAY upon receiving buffer
+         * percent = 100.
+         */
+
+        gint percent = 0;
+        if ((GST_STATE_PAUSED == curState) && (queryBufferPercent(&percent))) {
+            if (100 == percent) {
+                startingState = GST_STATE_PLAYING;
+            }
         }
+    } else {
+        startingState = GST_STATE_PLAYING;
     }
 #endif
 
@@ -1332,50 +1313,50 @@ void QTIMediaPlayer::handleGetOffset(SourceId id, std::promise<std::chrono::mill
     return;
   }
 
+  promise->set_value(getCurrentStreamOffset());
+}
+
+std::chrono::milliseconds QTIMediaPlayer::getCurrentStreamOffset() {
+  syslog(LOG_WARNING, "QTIMediaPlayer-%s : getCurrentStreamOffsetCalled() ", m_MediaplayerType.c_str());
+
+  auto offsetInMilliseconds = MEDIA_PLAYER_INVALID_OFFSET;
+
   if (player) {
-    syslog(LOG_WARNING, "QTIMediaPlayer-%s : handleGetOffset() : GetCurrentState called", m_MediaplayerType.c_str());
+    syslog(LOG_WARNING, "QTIMediaPlayer-%s : getCurrentStreamOffsetCalled() : GetCurrentState called", m_MediaplayerType.c_str());
 
     auto ret = player->GetCurrentState();
 
-    // Getting the state failed.   (GST_STATE_CHANGE_FAILURE)
     if (std::get<1>(ret) == adk::MediaPlayer::Result::Failure) {
-      syslog(LOG_INFO, "QTIMediaPlayer-%s : handleGetOffset() : failed reason:gstElementGetStateFailed", m_MediaplayerType.c_str());
-      promise->set_value(MEDIA_PLAYER_INVALID_OFFSET);
-      return;
-    }
-
-    // Getting the state was not successful (GST_STATE_CHANGE_ASYNC or GST_STATE_CHANGE_NO_PREROLL).
-    if (std::get<1>(ret) != adk::MediaPlayer::Result::Success) {
-      syslog(LOG_INFO, "QTIMediaPlayer-%s : handleGetOffset() : failed reason:gstElementGetStateFailed:AsyncOrNoPreRoll", m_MediaplayerType.c_str());
-      promise->set_value(MEDIA_PLAYER_INVALID_OFFSET);
-      return;
-    }
-
-    if ((std::get<0>(ret) != adk::MediaPlayer::State::Playing) && (std::get<0>(ret) != adk::MediaPlayer::State::Paused)) {
-      syslog(LOG_ERR, "QTIMediaPlayer-%s : handleGetOffset() : failed reason:invalidPipelineState", m_MediaplayerType.c_str());
+      // Getting the state failed.   (GST_STATE_CHANGE_FAILURE)
+      syslog(LOG_INFO, "QTIMediaPlayer-%s : getCurrentStreamOffsetCalled() : failed reason:gstElementGetStateFailed", m_MediaplayerType.c_str());
+    } else if (std::get<1>(ret) != adk::MediaPlayer::Result::Success) {
+      // Getting the state was not successful (GST_STATE_CHANGE_ASYNC or GST_STATE_CHANGE_NO_PREROLL).
+      syslog(LOG_INFO, "QTIMediaPlayer-%s : getCurrentStreamOffsetCalled() : failed reason:gstElementGetStateFailed:AsyncOrNoPreRoll", m_MediaplayerType.c_str());
+    } else if ((std::get<0>(ret) != adk::MediaPlayer::State::Playing) && (std::get<0>(ret) != adk::MediaPlayer::State::Paused)) {
+      // Invalid State.
+      syslog(LOG_ERR, "QTIMediaPlayer-%s : getCurrentStreamOffsetCalled() : failed reason:invalidPipelineState", m_MediaplayerType.c_str());
     } else {
-      syslog(LOG_DEBUG, "QTIMediaPlayer-%s : handleGetOffset() : GetPosition called", m_MediaplayerType.c_str());
+      // Query succeeded.
+      syslog(LOG_DEBUG, "QTIMediaPlayer-%s : getCurrentStreamOffsetCalled() : GetPosition called", m_MediaplayerType.c_str());
       std::chrono::nanoseconds res = player->GetPosition();
 
       if (res != std::chrono::nanoseconds(0)) {
-        syslog(LOG_DEBUG, "QTIMediaPlayer-%s : handleGetOffset() : GetPosition success", m_MediaplayerType.c_str());
+        syslog(LOG_DEBUG, "QTIMediaPlayer-%s : getCurrentStreamOffsetCalled() : GetPosition success", m_MediaplayerType.c_str());
         std::chrono::milliseconds startStreamingPoint = std::chrono::milliseconds::zero();
         if (m_urlConverter) {
           startStreamingPoint = m_urlConverter->getStartStreamingPoint();
         }
-
-        promise->set_value(
-            startStreamingPoint + std::chrono::duration_cast<std::chrono::milliseconds>(res));
-        return;
+        offsetInMilliseconds =
+            startStreamingPoint + std::chrono::duration_cast<std::chrono::milliseconds>(res);
       } else {
-        syslog(LOG_ERR, "QTIMediaPlayer-%s : handleGetOffset() : GetPosition failed reason:position is zero", m_MediaplayerType.c_str());
+        syslog(LOG_ERR, "QTIMediaPlayer-%s : getCurrentStreamOffsetCalled() : GetPosition failed reason:position is zero", m_MediaplayerType.c_str());
       }
     }
-    promise->set_value(MEDIA_PLAYER_INVALID_OFFSET);
   } else {
-    syslog(LOG_ERR, "QTIMediaPlayer-%s : handleGetOffset() : failed reason:player is nullptr", m_MediaplayerType.c_str());
-    promise->set_value(MEDIA_PLAYER_INVALID_OFFSET);
+    syslog(LOG_ERR, "QTIMediaPlayer-%s : getCurrentStreamOffsetCalled() : failed reason:player is nullptr", m_MediaplayerType.c_str());
   }
+
+  return offsetInMilliseconds;
 }
 
 void QTIMediaPlayer::handleSetObserver(
