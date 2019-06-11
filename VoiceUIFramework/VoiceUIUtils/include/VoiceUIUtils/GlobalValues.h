@@ -59,17 +59,17 @@ inline const std::string ClientIDToString(VoiceUIClientID client) {
     case VoiceUIClientID::UNKNOWN_CLIENT:
       return "Unknown Client Solution";
     case VoiceUIClientID::AVS_SOLUTION:
-      return "AVS Client";
+      return "AVS";
     case VoiceUIClientID::CORTANA_SOLUTION:
-      return "Cortana Client";
+      return "CORTANA";
     case VoiceUIClientID::GVA_SOLUTION:
-      return "Google Voice Assistant Client";
+      return "GVA";
     case VoiceUIClientID::MODULAR_SOLUTION:
-      return "ASR/NLU/TTS Modular Client";
+      return "MODULAR";
     case VoiceUIClientID::MOCK_FULL_SOLUTION:
-      return "Mock Full Solution";
+      return "MOCK_FULL";
     case VoiceUIClientID::MOCK_MODULAR_SOLUTION:
-      return "Mock Modular Solution";
+      return "MOCK_MODULAR";
   }
   return "Unknown Client ID";
 }

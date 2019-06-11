@@ -322,6 +322,28 @@ void VoiceUIManager::IntentReceived(IntentManagerEvent &intent, IntentManagerEve
     auto clientid = StringToClientID(intent_ext.str_1);
     syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - SET_DEFAULT_CLIENT %s", ClientIDToString(clientid).c_str());
     default_client_id_ = clientid;
+
+    auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
+    IntentManagerEvent intent;
+
+    //Update the database
+    if (voice_ui_config) {
+      //write locale result
+      if (voice_ui_config->Write<std::string>(intent_ext.str_1, voiceUIUtils::Keys::k_framework_default_client_)) {
+        // Send database Updated
+        intent = IntentManagerEvent::DB_FILE_UPDATED;
+        IntentManagerEventExtended intent_ext;
+        intent_ext.str_1 = voiceUIUtils::Keys::k_framework_default_client_;
+        if (voice_ui_intent_manager_)
+          voice_ui_intent_manager_->SendIntent(intent, intent_ext);
+
+      } else {
+        //TODO:
+        ConsolePrinter::prettyPrint("Fatal Error, Unable to write to DB, Inconsistent");
+      }
+    } else {
+      ConsolePrinter::prettyPrint("Fatal Error, Unable to access Database");
+    }
   }
   //Delete Specific Client Credentials
   else if (intent == IntentManagerEvent::DELETE_CREDENTIAL) {
