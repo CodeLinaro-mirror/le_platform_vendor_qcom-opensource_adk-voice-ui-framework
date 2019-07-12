@@ -16,6 +16,15 @@ add_library(Wakeword SHARED
     WakewordDummyClient.cpp
     AVS_WWE/AVSWWEStage2.cpp
     )
+elseif(BUILD_SENSORY_CLIENT)
+add_library(Wakeword SHARED
+    QSTHWClient.cpp
+    WakeWordUtils.cpp
+    WakewordDummyClient.cpp
+    Sensory/SensoryWakewordEngine.cpp
+    Sensory/SensoryHandler.cpp
+    Sensory/SensoryMultipleInstanceDelegate.cpp
+    )
 else(BUILD_AVS_WWE)
 add_library(Wakeword SHARED
     QSTHWClient.cpp 
@@ -33,6 +42,8 @@ target_include_directories(Wakeword PUBLIC
 
 if(BUILD_AVS_WWE)
 target_link_libraries(Wakeword paqtisoundtrigger ${CMAKE_CURRENT_SOURCE_DIR}/../lib/avs/libpryon_lite.so.1.13 )
+elseif(BUILD_SENSORY_CLIENT)
+target_link_libraries(Wakeword paqtisoundtrigger ${CMAKE_CURRENT_SOURCE_DIR}/../lib/sensory/libsnsr.a)
 else(BUILD_AVS_WWE)
 target_link_libraries(Wakeword paqtisoundtrigger)
 endif(BUILD_AVS_WWE)

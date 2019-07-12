@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2018-2019, The Linux Foundation. All rights reserved.
  *
  * Not a Contribution.
  * Apache license notifications and license are retained
@@ -123,7 +123,8 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
 
       auto startOfSpeechTimestamp = std::chrono::steady_clock::now();
 
-      //Get DOA information form ST HAL - Function not part of QSTHWInterface
+      //TODO - get from STHAL or DSPC AudioRecorder
+      //Get DOA information form ST HAL
       if (!(doaAngle = wakeword_engine_->GetDOADirection(VoiceUIClientID::AVS_SOLUTION))) {
         syslog(LOG_INFO, "InteractionManager::onDialogUXStateChanged Unable to get DOA, Default to 0");
       }
