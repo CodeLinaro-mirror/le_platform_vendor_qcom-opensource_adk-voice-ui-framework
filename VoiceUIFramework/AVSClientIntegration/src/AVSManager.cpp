@@ -413,8 +413,12 @@ bool AVSManager::ValidateCredentials() {
 
   //Creating JSON file using a rand() as serial number
   std::srand(time(0));
-  int avs_serial_number = std::rand();  //TO DO: replace by UNIQUE serial number from platform
-  syslog(LOG_INFO, "AVSManager::ValidateCredentials(): Device Serial number: %d", avs_serial_number);
+  long long unsigned int avs_serial_number, randMin = 1000000000, randMax = 9999999999;
+  avs_serial_number = (std::rand() % (randMax - randMin + 1)) + randMin;
+
+  //int avs_serial_number = std::rand();  //TO DO: replace by UNIQUE serial number from platform
+  syslog(LOG_INFO, "AVSManager::ValidateCredentials(): Device Serial number: %llu and no.of digits=%d", avs_serial_number, (int)log10(avs_serial_number) + 1);
+
   std::string avs_serial_number_str = static_cast<std::ostringstream*>(&(std::ostringstream() << avs_serial_number))->str();
   //create final JSON string
   std::string json_content(avsJsonString_start_ + avs_serial_number_str + avsJsonString_client_id_ + avs_client_id_ + avsJsonString_product_id_ + avs_product_id_ + avsJsonString_auth_delegate__ + avs_cbl_auth_delegate_db_ + avsJsonString_final_);
