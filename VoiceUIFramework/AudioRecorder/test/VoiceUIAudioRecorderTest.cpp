@@ -162,7 +162,7 @@ class MockAudioRecorderObserver : public AudioRecorderCallBackInterface {
   }
 
   /* AudioRecorderCallBackInterface */
-  void OnNewVoiceBuffer(uint8_t *buf, uint size) {
+  void OnNewVoiceBuffer(uint8_t *buf, uint32_t size) {
     voice_packet += size;
   }
   bool InitializeRecognition() {

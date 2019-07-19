@@ -25,6 +25,7 @@
 #define ALEXA_CLIENT_SDK_SAMPLE_APP_INCLUDE_AVSMANAGER_UI_MANAGER_H_
 
 #include <AVSCommon/SDKInterfaces/AuthObserverInterface.h>
+#include <AVSCommon/SDKInterfaces/Bluetooth/BluetoothDeviceObserverInterface.h>
 #include <AVSCommon/SDKInterfaces/CapabilitiesObserverInterface.h>
 #include <AVSCommon/SDKInterfaces/ConnectionStatusObserverInterface.h>
 #include <AVSCommon/SDKInterfaces/DialogUXStateObserverInterface.h>
@@ -32,11 +33,15 @@
 #include <AVSCommon/SDKInterfaces/SingleSettingObserverInterface.h>
 #include <AVSCommon/SDKInterfaces/SpeakerInterface.h>
 #include <AVSCommon/SDKInterfaces/SpeakerManagerObserverInterface.h>
+#include <AVSCommon/Utils/Logger/Logger.h>
 #include <AVSCommon/Utils/SDKVersion.h>
 #include <AVSCommon/Utils/Threading/Executor.h>
 #include <Alerts/AlertObserverInterface.h>
 #include <CBLAuthDelegate/CBLAuthRequesterInterface.h>
 #include <RegistrationManager/RegistrationObserverInterface.h>
+#include <Settings/DeviceSettingsManager.h>
+#include <Settings/SettingCallbacks.h>
+#include <Settings/SettingStringConversion.h>
 
 #include <AVSClientIntegration/SampleApp/ConsolePrinter.h>
 #include <AudioRecorder/AudioRecorderInterface.h>
@@ -67,10 +72,13 @@ class UIManager
       public avsCommon::sdkInterfaces::SingleSettingObserverInterface,
       public avsCommon::sdkInterfaces::SpeakerManagerObserverInterface,
       public avsCommon::sdkInterfaces::NotificationsObserverInterface,
+      public avsCommon::sdkInterfaces::bluetooth::BluetoothDeviceObserverInterface,
       public authorization::cblAuthDelegate::CBLAuthRequesterInterface,
       public registrationManager::RegistrationObserverInterface,
       public AlertObserverInterface {
  public:
+  using DeviceAttributes = avsCommon::sdkInterfaces::bluetooth::BluetoothDeviceObserverInterface::DeviceAttributes;
+
   /**
      * Constructor.
      */
@@ -115,6 +123,12 @@ class UIManager
       avsCommon::sdkInterfaces::CapabilitiesObserverInterface::Error newError) override;
   /// }
 
+  /// @name BluetoothDeviceObserverInterface Methods
+  // @{
+  void onActiveDeviceConnected(const DeviceAttributes& deviceAttributes) override;
+  void onActiveDeviceDisconnected(const DeviceAttributes& deviceAttributes) override;
+  /// }
+
   /// @name RegistrationObserverInterface Functions
   /// @{
   void onLogout() override;
@@ -122,8 +136,25 @@ class UIManager
 
   /// @name AlertObserverInterface Methods
   /// @{
-  void onAlertStateChange(const std::string& token, AlertObserverInterface::State state, const std::string& reason) override;
+  void onAlertStateChange(const std::string& alertToken, const std::string& Alerttype, AlertObserverInterface::State state, const std::string& reason) override;
   /// @}
+
+#ifdef ENABLE_PCC
+  /**
+     * Prints the Phone Control screen. This gives the user the possible phone control options
+     */
+  void printPhoneControlScreen();
+
+  /**
+     * Prints the Call Id screen. This prompts the user to enter a caller Id.
+     */
+  void printCallerIdScreen();
+
+  /**
+     * Prints the Caller Id screen. This prompts the user to enter a caller Id.
+     */
+  void printCallIdScreen();
+#endif
 
   /**
      * Notifies the user that the microphone is off.
@@ -166,12 +197,37 @@ class UIManager
   //Stops recognition and sets the microphone off
   void setMicrophoneOff();
 
+  /**
+   * Prints an error message when trying to access Comms controls if Comms is not supported.
+   */
+  void printCommsNotSupported();
+
+  /**
+   * Configure settings notifications.
+   *
+   * @param Pointer to the settings manager
+   * @return @true if it succeeds to configure the settings notifications; @c false otherwise.
+   */
+  bool configureSettingsNotifications(std::shared_ptr<settings::DeviceSettingsManager> settingsManager);
+
  private:
   /**
      * Prints the current state of Alexa after checking what the appropriate message to display is based on the current
      * component states. This should only be used within the internal executor.
      */
   void printState();
+
+  /**
+   * Callback function triggered when there is a notification available regarding a boolean setting.
+   *
+   * @param name The setting name that was affected.
+   * @param enable Whether the configuration is currently enabled or disabled.
+   * @param notification The type of notification.
+   */
+  void onBooleanSettingNotification(
+      const std::string& name,
+      bool enable,
+      settings::SettingNotifications notification);
 
   /// The current dialog UX state of the SDK
   DialogUXState dialog_state_;
@@ -196,6 +252,9 @@ class UIManager
 
   // String that holds a failure status message to be displayed when we are in limited mode.
   std::string failure_status_;
+
+  // Object that manages settings notifications.
+  std::shared_ptr<settings::SettingCallbacks<settings::DeviceSettingsManager>> m_callbacks;
 
   //QTI Interfaces for: MediaPlayers, ST Hal and Audio Hal
   std::shared_ptr<voiceUIFramework::wakeword::WakeWordInterface> wakeword_engine_;

@@ -49,7 +49,7 @@ ModularAudioRecorderObserver::~ModularAudioRecorderObserver() {
   syslog(LOG_INFO, "------ModularAudioRecorderObserver Destructor called");
 }
 
-void ModularAudioRecorderObserver::OnNewVoiceBuffer(uint8_t* buf, uint size) {
+void ModularAudioRecorderObserver::OnNewVoiceBuffer(uint8_t* buf, uint32_t size) {
   //syslog(LOG_DEBUG, "ModularAudioRecorderObserver::OnNewVoiceBuffer - Received buffer size =%d\n", size);
   if (asr_client_ != nullptr) {
     asr_client_->ProcessInput(buf, size);

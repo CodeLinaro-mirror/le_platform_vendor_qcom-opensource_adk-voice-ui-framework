@@ -69,7 +69,7 @@ class AVSAudioRecorderObserver : public voiceUIFramework::audioRecorder::AudioRe
   virtual ~AVSAudioRecorderObserver();
 
   /* AudioRecorderCallBackInterface */
-  virtual void OnNewVoiceBuffer(uint8_t* buf, uint size);
+  virtual void OnNewVoiceBuffer(uint8_t* buf, uint32_t size);
   virtual bool InitializeRecognition();
 
   int CreateBufferStream();
