@@ -46,6 +46,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <gst/app/gstappsink.h>
 #include <gst/gst.h>
 #include <stdio.h>
+#include <thread>
 
 #ifdef __cplusplus
 extern "C" {
