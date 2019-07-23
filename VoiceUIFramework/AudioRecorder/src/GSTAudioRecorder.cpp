@@ -57,11 +57,6 @@ static gboolean handle_bus_msgs(GstBus *bus, GstMessage *msg, gpointer user_data
   return ptr->handle_bus_msg(bus, msg);
 }
 
-static void *main_loop_thread(void *tptr) {
-  GSTAudioRecorder *ptr = (GSTAudioRecorder *)tptr;
-  ptr->runMainLoop();
-}
-
 gboolean GSTAudioRecorder::handle_bus_msg(GstBus *bus, GstMessage *msg) {
   switch (GST_MESSAGE_TYPE(msg)) {
     case GST_MESSAGE_ERROR: {
@@ -130,6 +125,7 @@ GSTAudioRecorder::GSTAudioRecorder(gint streamid) {
 }
 
 GSTAudioRecorder::~GSTAudioRecorder() {
+  syslog(LOG_ERR, "GSTAudioRecorder::~GSTAudioRecorder()- Destructor");
 }
 
 gint GSTAudioRecorder::InitRecorder(AudioProp *prop) {
@@ -194,14 +190,14 @@ gint GSTAudioRecorder::InitRecorder(AudioProp *prop) {
 
 gint GSTAudioRecorder::StartRecorder() {
   syslog(LOG_DEBUG, "GSTAudioRecorder::StartRecorder()");
-  pthread_t t_id;
   if (pipeline_) {
     gst_element_set_state(pipeline_, GST_STATE_PLAYING);
     if (gst_element_get_state(pipeline_, NULL, NULL, -1) == GST_STATE_CHANGE_FAILURE) {
       g_error("Failed to go into PLAYING state");
       return -1;
     }
-    pthread_create(&t_id, NULL, main_loop_thread, this);
+    std::thread th1(&GSTAudioRecorder::runMainLoop, this);
+    th1.detach();
     syslog(LOG_DEBUG, "**************GSTAudioRecorder::StartRecorder() - DONE");
     return 0;
   }
@@ -211,10 +207,12 @@ gint GSTAudioRecorder::StartRecorder() {
 gint GSTAudioRecorder::StopRecorder() {
   syslog(LOG_DEBUG, "GSTAudioRecorder::StopRecorder()");
 
-  gst_element_post_message(GST_ELEMENT(pipeline_),
+  bool retval = gst_element_post_message(GST_ELEMENT(pipeline_),
       gst_message_new_application(GST_OBJECT(pipeline_),
           gst_structure_new("StopGSTRecorder",
               "message", G_TYPE_STRING, "Rquest to Stop Recorder", NULL)));
+
+  return retval ? 1 : 0;
 }
 
 gint GSTAudioRecorder::ExecuteStopRecorder() {
