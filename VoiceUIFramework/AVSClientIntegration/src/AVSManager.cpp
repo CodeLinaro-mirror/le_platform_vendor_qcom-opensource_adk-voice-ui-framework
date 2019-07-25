@@ -134,6 +134,13 @@ AVSManager::AVSManager(
   //Read VoiceUI Database
   auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
   if (voice_ui_config) {
+    //delete code and URL result
+    if (voice_ui_config->Write<std::string>("", voiceUIUtils::Keys::k_avs_authorization_code_) && voice_ui_config->Write<std::string>("", voiceUIUtils::Keys::k_avs_authorization_url_)) {
+      syslog(LOG_INFO, "DB is updated  : Delete Authorization code and URL");
+    } else {
+      //TODO:
+      syslog(LOG_ERR, "Fatal Error, Unable to write to DB, Inconsistent");
+    }
     //Read JSON configuration path
     config_path_json_ = voice_ui_config->ReadWithDefault<std::string>("/data/AlexaClientSDKConfig.json", voiceUIUtils::Keys::k_avs_credential_file_);
     //Read CBL Authentication DB configuration path

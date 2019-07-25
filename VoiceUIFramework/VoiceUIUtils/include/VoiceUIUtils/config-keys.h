@@ -71,6 +71,10 @@ class Keys {
 
   /** @brief Define if AVS is enable or disable*/
   static constexpr const char* k_avs_onboarded_ = "voiceui.avs.onboarded";
+  /** @brief AVS AVS Authorization code to be used by end user while on-boarding*/
+  static constexpr const char* k_avs_authorization_code_ = "voiceui.avs.authcode";
+  /** @brief AVS AVS Authorization url to be used by end user while on-boarding*/
+  static constexpr const char* k_avs_authorization_url_ = "voiceui.avs.authurl";
   /** @brief Define local/language value for AVS*/
   static constexpr const char* k_avs_locale_ = "voiceui.avs.locale";
   /** @brief Path for AVS credential file*/
