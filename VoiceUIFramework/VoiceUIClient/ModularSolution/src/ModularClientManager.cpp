@@ -159,7 +159,6 @@ void ModularClientManager::IntentReceived(IntentManagerEvent intent, IntentManag
 
 void ModularClientManager::AppMessageReceived(AppMessage app_message) {
   syslog(LOG_DEBUG, "ModularClientManager::AppMessageReceived() = %s", AppMessageToString(app_message).c_str());
-  //TODO Implement handling for INTERNET UP and DOWN
 }
 
 bool ModularClientManager::Shutdown() {

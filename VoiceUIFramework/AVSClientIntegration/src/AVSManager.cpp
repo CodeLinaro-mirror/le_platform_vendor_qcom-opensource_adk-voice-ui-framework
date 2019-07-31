@@ -120,11 +120,15 @@ const int8_t AVS_SET_VOLUME_MIN = 0;
 
 /// AVS setVolume Maximum.
 const int8_t AVS_SET_VOLUME_MAX = 100;
+
+//Amazon server address
+#define HOST_ADDR_AMAZON "www.developer.amazon.com"
+
 AVSManager::AVSManager(
     VoiceUIClientID client_id,
     bool wake_word_embedded,
     std::shared_ptr<voiceUIFramework::voiceUIClient::ClientObserver> client_observer)
-    : FullClientManager(client_id, wake_word_embedded, client_observer), internet_up_{false}, onboard_requested_{false}, onboard_cancelled_{false}, initialization_lock_released_{false} {
+    : FullClientManager(client_id, wake_word_embedded, client_observer), onboard_requested_{false}, onboard_cancelled_{false}, initialization_lock_released_{false} {
   syslog(LOG_INFO, "AVSManager::AVSManager() - Constructor called for: %s", ClientIDToString(client_id).c_str());
 
   //Read VoiceUI Database
@@ -562,7 +566,7 @@ void AVSManager::IntentReceived(IntentManagerEvent intent, IntentManagerEventExt
     // Check if there is internet, otherwise report error
     if (intent == IntentManagerEvent::ONBOARDING_REQUESTED) {
       // Check for Internet and Proceed
-      if (internet_up_) {
+      if (CheckForInternet()) {
         onboard_requested_ = true;
         onboard_cancelled_ = false;
         syslog(LOG_INFO, "AVSManager::IntentReceived - AVS Onboarding has started");
@@ -646,15 +650,6 @@ void AVSManager::IntentOnVolumeUpdated(double volume) {
 
 void AVSManager::AppMessageReceived(AppMessage app_message) {
   syslog(LOG_DEBUG, "AVSManager::AppMessageReceived() = %s", AppMessageToString(app_message).c_str());
-  //TODO Implement handling for INTERNET UP and DOWN
-  switch (app_message) {
-    case AppMessage::INTERNET_UP:
-      internet_up_ = true;
-      break;
-    case AppMessage::INTERNET_DOWN:
-      internet_up_ = false;
-      break;
-  }
 }
 
 bool AVSManager::setUpSDK() {
@@ -1165,6 +1160,34 @@ bool AVSManager::setUpSDK() {
 
   syslog(LOG_INFO, "AVS Client (Version = %s) is READY!", AVS_VERSION.c_str());
   return true;
+}
+
+bool AVSManager::CheckForInternet() {
+  syslog(LOG_INFO, "AVSManager::CheckForInternet()");
+
+  CURL* curl = NULL;
+  CURLcode ret;
+  bool result = false;
+
+  curl = curl_easy_init();
+  if (curl) {
+    //check AMAZON server
+    curl_easy_setopt(curl, CURLOPT_URL, HOST_ADDR_AMAZON);
+    curl_easy_setopt(curl, CURLOPT_VERBOSE, 0);
+
+    //Do not get the Body
+    //TODO: Add write call back that redirects contents to syslog if there is error
+    curl_easy_setopt(curl, CURLOPT_NOBODY, 1);
+
+    ret = curl_easy_perform(curl);
+    if (ret == CURLE_OK) {
+      result = true;
+    }
+    curl_easy_cleanup(curl);
+  }
+  syslog(LOG_INFO, "AVSManager::CheckForInternet() - Result = %d", ret);
+
+  return result;
 }
 
 std::pair<std::shared_ptr<QTIMediaPlayer>, std::shared_ptr<avsCommon::sdkInterfaces::SpeakerInterface>>
