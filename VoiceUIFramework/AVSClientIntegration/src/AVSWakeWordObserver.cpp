@@ -157,7 +157,14 @@ void AVSWakeWordObserver::OnKeywordDetected(voiceUIFramework::wakeword::KwdDetec
 
     // TODO(ACSDK-1976): We need to take into consideration the keyword duration.
     auto startOfSpeechTimestamp = std::chrono::steady_clock::now();
+
+#ifndef BASEMACHINE_IPQx
     startRecognition = (temp_client->notifyOfWakeWord(wakeWordAudioProvider, aipBegin, aipEnd, "ALEXA", startOfSpeechTimestamp)).get();
+#else/*CYPRESS on OPENWRT*/
+    // Temporary change to bypass keyword indices
+    startRecognition = (temp_client->notifyOfTapToTalk(wakeWordAudioProvider,alexaClientSDK::defaultClient::DefaultClient::INVALID_INDEX , startOfSpeechTimestamp)).get();
+#endif
+
     std::cout << "#@@@@@@@@@@@@@# ############# Indices - Start= " << aipBegin << " - END= " << aipEnd << std::endl;
 
     //Restart ST Hal Keyword Recognition and bring Audio input processor to IDLE state if it fails to send Recognize Event.

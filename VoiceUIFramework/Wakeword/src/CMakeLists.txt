@@ -1,8 +1,12 @@
 cmake_minimum_required(VERSION 3.0 FATAL_ERROR)
 
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(PA_QTI_SOUNDTRIGGER pa-qti-soundtrigger)
 
+if(NOT BASEMACHINE_IPQx)
+pkg_check_modules(PA_QTI_SOUNDTRIGGER pa-qti-soundtrigger)
+else()
+pkg_check_modules(PA_QTI_SOUNDTRIGGER pa_qti_soundtrigger)
+endif()
 
 add_library(Wakeword SHARED
     QSTHWClient.cpp 

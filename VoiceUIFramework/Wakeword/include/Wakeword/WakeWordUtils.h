@@ -39,7 +39,11 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #include <fstream>
 #include <mutex>
+#ifndef BASEMACHINE_IPQx
 #include "mm-audio/pulseaudio/qti_soundtrigger/pa_qti_soundtrigger.h"
+#else /*Cypress*/
+#include "pa-qti-soundtrigger/pa_qti_soundtrigger.h"
+#endif
 
 #ifdef __cplusplus
 extern "C" {

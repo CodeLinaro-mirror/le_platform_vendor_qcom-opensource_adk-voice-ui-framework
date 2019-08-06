@@ -46,7 +46,12 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #include <Wakeword/WakeWordInterface.h>
 #include <Wakeword/WakeWordUtils.h>
+
+#ifndef BASEMACHINE_IPQx
 #include "mm-audio/pulseaudio/qti_soundtrigger/pa_qti_soundtrigger.h"
+#else /*Cypress*/
+#include "pa-qti-soundtrigger/pa_qti_soundtrigger.h"
+#endif
 
 namespace voiceUIFramework {
 namespace wakeword {

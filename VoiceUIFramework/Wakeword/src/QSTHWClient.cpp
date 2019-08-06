@@ -658,8 +658,13 @@ void QSTHWClient::pa_capture_lab_data(SessionDataPtr &session_data) {
   audio_config_t *audio_config = &phrase_event.common.audio_config;
 
   uint32_t sample_rate = audio_config->sample_rate;
+#ifndef BASEMACHINE_IPQx
   uint32_t channels =
       audio_channel_count_from_in_mask(audio_config->channel_mask);
+#else
+  uint32_t channels = audio_config->channel_mask;
+#endif
+
   audio_format_t format = audio_config->format;
   size_t samp_sz = audio_bytes_per_sample(format);
   struct stat st = {0};
@@ -690,13 +695,16 @@ void QSTHWClient::pa_capture_lab_data(SessionDataPtr &session_data) {
 
   // while all bytes are read capture and send lab data to obsever client
   while (session_data->stopcapture != true) {
-    pa_qst_read_buffer(pa_qst_handle, ses_handle, (unsigned char *)buffer,
+    size_t bytes_read = pa_qst_read_buffer(pa_qst_handle, ses_handle, (unsigned char *)buffer,
         bytes);
     // Pass the buffer to the observer client
     // Note Observer client copies the buffer (doesnt free/propagate it)
-    session_data->observer_client->OnNewVoiceBufferReceived(buffer, bytes);
-    cur_bytes_read += bytes;
+    if(bytes_read > 0) {
+        session_data->observer_client->OnNewVoiceBufferReceived(buffer, bytes_read);
+
+    cur_bytes_read += bytes_read;
     memset(buffer, 0, bytes);
+    }
   }
 
   syslog(LOG_INFO, "bytes read %d\n", cur_bytes_read);
