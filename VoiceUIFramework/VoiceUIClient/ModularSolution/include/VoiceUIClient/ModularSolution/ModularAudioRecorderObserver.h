@@ -54,7 +54,7 @@ class ModularAudioRecorderObserver : public voiceUIFramework::audioRecorder::Aud
   virtual ~ModularAudioRecorderObserver();
 
   /* AudioRecorderCallBackInterface */
-  virtual void OnNewVoiceBuffer(uint8_t* buf, uint size);
+  virtual void OnNewVoiceBuffer(uint8_t* buf, uint32_t size);
   virtual bool InitializeRecognition();
 
  private:

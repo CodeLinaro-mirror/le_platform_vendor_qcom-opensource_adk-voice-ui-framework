@@ -34,7 +34,6 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
  *      to configure audio recording session and streaming PCM samples
  ***************************************************************/
 #include <AudioRecorder/GSTAudioRecorder.h>
-#include <stdio.h>
 
 static GstFlowReturn on_new_sample_from_sink(GstElement *elt, gpointer *data) {
   GstSample *sample;
@@ -56,11 +55,6 @@ static GstFlowReturn on_new_sample_from_sink(GstElement *elt, gpointer *data) {
 static gboolean handle_bus_msgs(GstBus *bus, GstMessage *msg, gpointer user_data) {
   GSTAudioRecorder *ptr = (GSTAudioRecorder *)user_data;
   return ptr->handle_bus_msg(bus, msg);
-}
-
-static void *main_loop_thread(void *tptr) {
-  GSTAudioRecorder *ptr = (GSTAudioRecorder *)tptr;
-  ptr->runMainLoop();
 }
 
 gboolean GSTAudioRecorder::handle_bus_msg(GstBus *bus, GstMessage *msg) {
@@ -117,10 +111,21 @@ GSTAudioRecorder::GSTAudioRecorder(gint streamid) {
   get_buffer_event_ = NULL;
   callback_observer_ = NULL;
   log_filename_ = NULL;
-  voicedump_enable_ = false;
+
+  //Read VoiceUI Database
+  auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
+  if (voice_ui_config) {
+    //Read Voice Dump status
+    voicedump_enable_ = voice_ui_config->ReadWithDefault<bool>(true, voiceUIFramework::voiceUIUtils::Keys::k_framework_voice_dump_status_);
+  } else {
+    syslog(LOG_ERR, "VoiceUIConfig not Initialized");
+    voicedump_enable_ = true;
+  }
+  syslog(LOG_INFO, "GSTAudioRecorder::GSTAudioRecorder - Voice Dump Status = %d", voicedump_enable_);
 }
 
 GSTAudioRecorder::~GSTAudioRecorder() {
+  syslog(LOG_ERR, "GSTAudioRecorder::~GSTAudioRecorder()- Destructor");
 }
 
 gint GSTAudioRecorder::InitRecorder(AudioProp *prop) {
@@ -152,7 +157,7 @@ gint GSTAudioRecorder::InitRecorder(AudioProp *prop) {
       NULL);
 
   //set pulsesrc element device property as regular0
-  g_object_set(G_OBJECT(source_), "device", "regular0", NULL);
+  g_object_set(G_OBJECT(source_), "device", "regular-builtin-mic", NULL);
 
   capsfilter = gst_element_factory_make("capsfilter", "filter");
   if (!capsfilter) {
@@ -185,14 +190,14 @@ gint GSTAudioRecorder::InitRecorder(AudioProp *prop) {
 
 gint GSTAudioRecorder::StartRecorder() {
   syslog(LOG_DEBUG, "GSTAudioRecorder::StartRecorder()");
-  pthread_t t_id;
   if (pipeline_) {
     gst_element_set_state(pipeline_, GST_STATE_PLAYING);
     if (gst_element_get_state(pipeline_, NULL, NULL, -1) == GST_STATE_CHANGE_FAILURE) {
       g_error("Failed to go into PLAYING state");
       return -1;
     }
-    pthread_create(&t_id, NULL, main_loop_thread, this);
+    std::thread th1(&GSTAudioRecorder::runMainLoop, this);
+    th1.detach();
     syslog(LOG_DEBUG, "**************GSTAudioRecorder::StartRecorder() - DONE");
     return 0;
   }
@@ -202,10 +207,12 @@ gint GSTAudioRecorder::StartRecorder() {
 gint GSTAudioRecorder::StopRecorder() {
   syslog(LOG_DEBUG, "GSTAudioRecorder::StopRecorder()");
 
-  gst_element_post_message(GST_ELEMENT(pipeline_),
+  bool retval = gst_element_post_message(GST_ELEMENT(pipeline_),
       gst_message_new_application(GST_OBJECT(pipeline_),
           gst_structure_new("StopGSTRecorder",
               "message", G_TYPE_STRING, "Rquest to Stop Recorder", NULL)));
+
+  return retval ? 1 : 0;
 }
 
 gint GSTAudioRecorder::ExecuteStopRecorder() {

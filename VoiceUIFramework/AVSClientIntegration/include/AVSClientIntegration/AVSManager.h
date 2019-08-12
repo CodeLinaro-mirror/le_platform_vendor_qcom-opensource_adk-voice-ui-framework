@@ -37,6 +37,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #define AVSMANAGER_INCLUDE_AVSMANAGER_QTIAVSAPP_H_
 
 #include <arpa/inet.h>
+#include <curl/curl.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <ifaddrs.h>
@@ -87,6 +88,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <Notifications/SQLiteNotificationsStorage.h>
 #include <SQLiteStorage/SQLiteMiscStorage.h>
 #include <Settings/SQLiteSettingStorage.h>
+#include <Settings/Storage/SQLiteDeviceSettingStorage.h>
 
 #ifdef ENABLE_ESP
 #include <ESP/ESPDataProvider.h>
@@ -118,6 +120,7 @@ using namespace alexaClientSDK::avsCommon::utils::mediaPlayer;
 using namespace alexaClientSDK::mediaPlayer;
 using namespace voiceUIFramework::audioRecorder;
 using namespace voiceUIFramework::voiceUIClient;
+using namespace alexaClientSDK::settings;
 
 class AVSManager : public FullClientManager {
  public:
@@ -156,20 +159,6 @@ class AVSManager : public FullClientManager {
   };
 
   /**
-     * Signature of functions to create a MediaPlayer.
-     *
-     * @param httpContentFetcherFactory The HTTPContentFetcherFactory to be used while creating the mediaPlayers.
-     * @param type The type of the SpeakerInterface.
-     * @param name The name of the MediaPlayer instance.
-     * @return Return shared pointer to the created MediaPlayer instance.
-     */
-  using MediaPlayerCreateFunction = std::shared_ptr<QTIMediaPlayer> (*)(
-      std::shared_ptr<avsCommon::sdkInterfaces::HTTPContentFetcherInterfaceFactoryInterface> contentFetcherFactory,
-      bool enableEqualizer,
-      avsCommon::sdkInterfaces::SpeakerInterface::Type type,
-      std::string name);
-
-  /**
      * Instances of this class register MediaPlayers to be created. Each third-party adapter registers a mediaPlayer
      * for itself by instantiating a static instance of the below class supplying their business name, speaker interface
      * type and creator method.
@@ -180,13 +169,11 @@ class AVSManager : public FullClientManager {
          * Register a @c MediaPlayer for use by a music provider adapter.
          *
          * @param playerId The @c playerId identifying the @c ExternalMediaAdapter to register.
-         * @speakerType The SpeakerType of the mediaPlayer to be created.
-         * @param createFunction The function to use to create instances of the mediaPlayer to use for the player.
+         * @param speakerType The SpeakerType of the mediaPlayer to be created.
          */
     MediaPlayerRegistration(
         const std::string& playerId,
-        avsCommon::sdkInterfaces::SpeakerInterface::Type speakerType,
-        MediaPlayerCreateFunction createFunction);
+        avsCommon::sdkInterfaces::SpeakerInterface::Type speakerType);
   };
 
   /* FullClientManager class */
@@ -208,6 +195,9 @@ class AVSManager : public FullClientManager {
   //Setup AVS SDK
   bool setUpSDK();
 
+  //Verify if there is internet connectivity
+  bool CheckForInternet();
+
   /**
    * Create an application media player.
    *
@@ -215,6 +205,7 @@ class AVSManager : public FullClientManager {
    * @param enableEqualizer Flag indicating if equalizer should be enabled for this media player.
    * @param type The type used to categorize the speaker for volume control.
    * @param name The media player instance name used for logging purpose.
+     * @param enableLiveMode Flag, indicating if the player is in live mode.
    * @return A pointer to the @c QTIMediaPlayer and to its speaker if it succeeds; otherwise, return @c
    * nullptr.
    */
@@ -223,9 +214,8 @@ class AVSManager : public FullClientManager {
       std::shared_ptr<avsCommon::utils::libcurlUtils::HTTPContentFetcherFactory> httpContentFetcherFactory,
       bool enableEqualizer,
       avsCommon::sdkInterfaces::SpeakerInterface::Type type,
-      const std::string& name);
-
-  //std::unique_ptr<authorization::cblAuthDelegate::SQLiteCBLAuthDelegateStorage> authDelegateStorage;
+      const std::string& name,
+      bool enableLiveMode = false);
 
   /// The map of the adapters and their mediaPlayers.
   std::unordered_map<std::string, std::shared_ptr<avsCommon::utils::mediaPlayer::MediaPlayerInterface>> external_music_provider_mediaplayers_map_;
@@ -233,14 +223,6 @@ class AVSManager : public FullClientManager {
   std::vector<std::shared_ptr<mediaPlayer::QTIMediaPlayer>> adapter_mediaplayers_;
 
   //AVS MediaPlayers
-#if 0
-  std::shared_ptr<MediaPlayer> speaker_mediaplayer_;
-  std::shared_ptr<MediaPlayer> audioplayer_mediaplayer_;
-  std::shared_ptr<MediaPlayer> alerts_mediaplayer_;
-  std::shared_ptr<MediaPlayer> notifications_mediaplayer_;
-  std::shared_ptr<MediaPlayer> bluetooth_mediaplayer_;
-  std::shared_ptr<MediaPlayer> ringtone_mediaplayer_;
-#endif
   std::shared_ptr<QTIMediaPlayer> speaker_mediaplayer_;
   std::shared_ptr<QTIMediaPlayer> audioplayer_mediaplayer_;
 
@@ -273,10 +255,8 @@ class AVSManager : public FullClientManager {
   /// The @c GuiRender which provides an abstraction to visual rendering
   std::shared_ptr<GuiRenderer> guiRenderer_;
 
-  using SpeakerTypeAndCreateFunc =
-      std::pair<avsCommon::sdkInterfaces::SpeakerInterface::Type, MediaPlayerCreateFunction>;
-  /// The singleton map from @c playerId to @c MediaPlayerCreateFunction.
-  static std::unordered_map<std::string, SpeakerTypeAndCreateFunc> player_to_media_player_map_;
+  /// The singleton map from @c playerId to @c SpeakerInterface::Type.
+  static std::unordered_map<std::string, avsCommon::sdkInterfaces::SpeakerInterface::Type> player_to_speaker_type_map_;
   /// The singleton map from @c playerId to @c ExternalMediaAdapter creation functions.
   static capabilityAgents::externalMediaPlayer::ExternalMediaPlayer::AdapterCreationMap adapter_to_create_func_map_;
 
@@ -291,8 +271,8 @@ class AVSManager : public FullClientManager {
   //AVS onboarding cancel
   bool onboard_cancelled_;
 
-  //Internet status
-  bool internet_up_;
+  //initialization lock
+  bool initialization_lock_released_;
 };
 
 }  // namespace avsManager

@@ -37,24 +37,37 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #define CODE_VOICEUIFRAMEWORK_QTIMediaPlayer_INCLUDE_QTIMediaPlayer_QTIMediaPlayer_H_
 
 #include <chrono>
+#include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <functional>
 #include <future>
 #include <memory>
 #include <string>
 #include <thread>
+#include <unordered_map>
 
+#include <AVSCommon/AVS/Attachment/AttachmentReader.h>
+#include <AVSCommon/AVS/SpeakerConstants/SpeakerConstants.h>
 #include <AVSCommon/SDKInterfaces/Audio/EqualizerInterface.h>
 #include <AVSCommon/SDKInterfaces/HTTPContentFetcherInterfaceFactoryInterface.h>
 #include <AVSCommon/SDKInterfaces/SpeakerInterface.h>
 #include <AVSCommon/Utils/MediaPlayer/MediaPlayerInterface.h>
 #include <AVSCommon/Utils/MediaPlayer/MediaPlayerObserverInterface.h>
+#include <AVSCommon/Utils/Memory/Memory.h>
+#include <MediaPlayer/AttachmentReaderSource.h>
+#include <MediaPlayer/ErrorTypeConversion.h>
+#include <MediaPlayer/IStreamSource.h>
+#include <MediaPlayer/Normalizer.h>
 #include <MediaPlayer/OffsetManager.h>
+#include <PlaylistParser/PlaylistParser.h>
 #include <PlaylistParser/UrlContentToAttachmentConverter.h>
 
-#include <adk/mediaplayer.h>
-#include <syslog.h>
+#include <VoiceUIUtils/GlobalValues.h>
 
+#include <adk/mediaplayer.h>
+#include <adk/wakelock.h>
+#include <syslog.h>
 //serialisation using Gobject queueCallback
 #include <glib.h>
 
@@ -75,11 +88,14 @@ class QTIMediaPlayer
       public std::enable_shared_from_this<QTIMediaPlayer> {
  public:
   /**
-     * Creates an instance of the @c QTIMediaPlayer.
+     * Creates an instance of the @c MediaPlayer.
      *
      * @param contentFetcherFactory Used to create objects that can fetch remote HTTP content.
+     * @param enableEqualizer Flag, indicating whether equalizer should be enabled for this instance.
      * @param type The type used to categorize the speaker for volume control.
-     * @return An instance of the @c QTIMediaPlayer if successful else a @c nullptr.
+     * @param name Readable name for the new instance.
+     * @param enableLiveMode Flag, indicating if the player is in live mode.
+     * @return An instance of the @c MediaPlayer if successful else a @c nullptr.
      */
   static std::shared_ptr<QTIMediaPlayer> create(
       std::shared_ptr<avsCommon::sdkInterfaces::HTTPContentFetcherInterfaceFactoryInterface> contentFetcherFactory =
@@ -87,7 +103,8 @@ class QTIMediaPlayer
       bool enableEqualizer = false,
       avsCommon::sdkInterfaces::SpeakerInterface::Type type =
           avsCommon::sdkInterfaces::SpeakerInterface::Type::AVS_SPEAKER_VOLUME,
-      std::string name = "");
+      std::string name = "",
+      bool enableLiveMode = false);
 
   //Destructor
   ~QTIMediaPlayer();
@@ -105,7 +122,7 @@ class QTIMediaPlayer
       std::shared_ptr<avsCommon::avs::attachment::AttachmentReader> attachmentReader,
       const avsCommon::utils::AudioFormat* format = nullptr) override;
   SourceId setSource(std::shared_ptr<std::istream> stream, bool repeat) override;
-  SourceId setSource(const std::string& url, std::chrono::milliseconds offset = std::chrono::milliseconds::zero())
+  SourceId setSource(const std::string& url, std::chrono::milliseconds offset = std::chrono::milliseconds::zero(), bool repeat = false)
       override;
 
   bool play(SourceId id) override;
@@ -151,16 +168,20 @@ class QTIMediaPlayer
 
  private:
   /**
-     * Constructor.
-     *
-     * @param contentFetcherFactory Used to create objects that can fetch remote HTTP content.
-     * @param type The type used to categorize the speaker for volume control.
-     */
+   * Constructor.
+   *
+   * @param contentFetcherFactory Used to create objects that can fetch remote HTTP content.
+   * @param enableEqualizer Flag, indicating whether equalizer should be enabled for this instance.
+   * @param type The type used to categorize the speaker for volume control.
+   * @param name Readable name of this instance.
+   * @param enableLiveMode Flag, indicating the player is in live mode
+   */
   QTIMediaPlayer(
       std::shared_ptr<avsCommon::sdkInterfaces::HTTPContentFetcherInterfaceFactoryInterface> contentFetcherFactory,
       bool enableEqualizer,
       avsCommon::sdkInterfaces::SpeakerInterface::Type type,
-      std::string name);
+      std::string name,
+      bool enableLiveMode);
 
   /**
      * Initializes GStreamer and starts a main event loop on a new thread.
@@ -183,22 +204,24 @@ class QTIMediaPlayer
   void sendStreamTagsToObserver(std::unique_ptr<const VectorOfTags> vectorOfTags);
 
   /**
-     * Worker thread handler for setting the source of audio to play.
-     *
-     * @param reader The @c AttachmentReader with which to receive the audio to play.
-     * @param promise A promise to fulfill with a @c SourceId value once the source has been set.
-     * @param audioFormat The audioFormat to be used to interpret raw audio data.
-     */
-  void handleSetAttachmentReaderSource(std::shared_ptr<avsCommon::avs::attachment::AttachmentReader> reader, std::promise<SourceId>* promise, const avsCommon::utils::AudioFormat* audioFormat = nullptr);
+   * Worker thread handler for setting the source of audio to play.
+   *
+   * @param reader The @c AttachmentReader with which to receive the audio to play.
+   * @param promise A promise to fulfill with a @c SourceId value once the source has been set.
+   * @param audioFormat The audioFormat to be used to interpret raw audio data.
+   * @param repeat An optional parameter to indicate whether to play from the source in a loop.
+   */
+  void handleSetAttachmentReaderSource(std::shared_ptr<avsCommon::avs::attachment::AttachmentReader> reader, std::promise<SourceId>* promise, const avsCommon::utils::AudioFormat* audioFormat = nullptr, bool repeat = false);
 
   /**
-     * Worker thread handler for setting the source of audio to play.
-     *
-     * @param url The url to set as the source.
-     * @param offset The offset from which to start streaming from.
-     * @param promise A promise to fulfill with a @c SourceId value once the source has been set.
-     */
-  void handleSetUrlSource(const std::string& url, std::chrono::milliseconds offset, std::promise<SourceId>* promise);
+   * Worker thread handler for setting the source of audio to play.
+   *
+   * @param url The url to set as the source.
+   * @param offset The offset from which to start streaming from.
+   * @param promise A promise to fulfill with a @c SourceId value once the source has been set.
+   * @param repeat A parameter to indicate whether to play from the url source in a loop.
+   */
+  void handleSetUrlSource(const std::string& url, std::chrono::milliseconds offset, std::promise<SourceId>* promise, bool repeat);
 
   /**
      * Worker thread handler for setting the source of audio to play.
@@ -378,9 +401,11 @@ class QTIMediaPlayer
   bool validateSourceAndId(SourceId id);
 
   /**
-     * Save offset of stream before we teardown the pipeline.
-     */
-  void saveOffsetBeforeTeardown();
+   * Get the current offset of the stream.
+   *
+   * @return The current stream offset in milliseconds.
+   */
+  std::chrono::milliseconds getCurrentStreamOffset();
 
   /**
      * Destructs the @c m_source with proper steps.
@@ -435,6 +460,11 @@ class QTIMediaPlayer
   // Stream offset before we teardown the pipeline
   std::chrono::milliseconds m_offsetBeforeTeardown;
 
+  /// Flag to indicate if the player is in live mode.
+  const bool m_isLiveMode;
+
+  bool m_pauseonBuffering;
+
   //*********************************************************************************************************************************//
 
   /// ADK-MediaPlayer instance
@@ -456,8 +486,11 @@ class QTIMediaPlayer
   /// read the data from istream reader, put it in a buffer and push that buffer to ADK-Mediaplayer in needdatacallback()
   void ReadDataFromIstreamReader(size_t size_needed);
 
-  /// Flag to indicate whether the stream is repeat
+  /// Flag to indicate whether the Istream is repeat
   bool m_IstreamRepeat;
+
+  /// Flag to indicate whether the Attchmentstream is repeat
+  bool m_AttachmentRepeat;
 
   /// to indicate AVS Mediaplayer Type
   std::string m_MediaplayerType;
@@ -504,6 +537,8 @@ class QTIMediaPlayer
 
   /// A value to indicate an unqueued callback. g_idle_add() only returns ids >= 0.
   static const guint UNQUEUED_CALLBACK = guint(0);
+
+  std::function<void(void)> pauseCbIntoInteractionManager;
 };
 
 }  // namespace mediaPlayer

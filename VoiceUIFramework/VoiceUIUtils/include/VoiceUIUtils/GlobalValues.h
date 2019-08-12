@@ -59,17 +59,17 @@ inline const std::string ClientIDToString(VoiceUIClientID client) {
     case VoiceUIClientID::UNKNOWN_CLIENT:
       return "Unknown Client Solution";
     case VoiceUIClientID::AVS_SOLUTION:
-      return "AVS Client";
+      return "AVS";
     case VoiceUIClientID::CORTANA_SOLUTION:
-      return "Cortana Client";
+      return "CORTANA";
     case VoiceUIClientID::GVA_SOLUTION:
-      return "Google Voice Assistant Client";
+      return "GVA";
     case VoiceUIClientID::MODULAR_SOLUTION:
-      return "ASR/NLU/TTS Modular Client";
+      return "MODULAR";
     case VoiceUIClientID::MOCK_FULL_SOLUTION:
-      return "Mock Full Solution";
+      return "MOCK_FULL";
     case VoiceUIClientID::MOCK_MODULAR_SOLUTION:
-      return "Mock Modular Solution";
+      return "MOCK_MODULAR";
   }
   return "Unknown Client ID";
 }
@@ -111,6 +111,19 @@ inline VoiceUIClientID StringToClientID(std::string client) {
 inline bool IsNumber(const std::string &str) {
   return std::regex_match(str, std::regex("(\\+|-)?[0-9]*(\\.?([0-9]+))$"));
 }
+
+/* VoiceUI WakeLock definitions*/
+#define WAKELOCK_AVS_TIMEOUT 30000
+#define WAKELOCK_AVS_CONNECTION_TIMEOUT 3000
+#define WAKELOCK_INTENT_MANAGER_TIMEOUT 2000
+#define WAKELOCK_AVS_MEDIAPLAYER_SETUP_TIMEOUT 5000
+#define WAKELOCK_MODULAR_CLIENT_TIMEOUT 15000
+
+#define WAKELOCK_VUI_INIT_NAME "VOICE_UI_INIT"
+#define WAKELOCK_AVS_NAME "AVS"
+#define WAKELOCK_INTENTMANAGER_NAME "VoiceUi_Intent_Manager"
+#define WAKELOCK_AVS_CONNECTION_NAME "AVS_CONNECTION"
+#define WAKELOCK_MODULAR_CLIENT_NAME "MODULAR_CLIENT"
 
 }  // namespace voiceUIUtils
 }  // namespace voiceUIFramework

@@ -38,7 +38,6 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #ifndef VOICEUIFRAMEWORK_VOICEUIMANAGER_INCLUDE_VOICEUIMANAGER_H_
 #define VOICEUIFRAMEWORK_VOICEUIMANAGER_INCLUDE_VOICEUIMANAGER_H_
 
-#include <curl/curl.h>
 #include <iostream>
 #include <memory>
 #include <mutex>
@@ -151,6 +150,12 @@ class VoiceUIManager : public voiceUIFramework::voiceUIClient::ClientObserver, p
  protected:
   //Interval to check for Internet availability
   int internet_check_interval_;
+
+  //initialization lock
+  bool initialization_lock_released_;
+
+  //Mic Mute update
+  bool mic_mute;
 };
 
 }  // namespace voiceUIManager

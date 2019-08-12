@@ -34,7 +34,6 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
  ***************************************************************/
 
 #include <AVSClientIntegration/AVSWakeWordObserver.h>
-#include <cmath>
 
 namespace voiceUIFramework {
 namespace avsManager {
@@ -119,7 +118,11 @@ void AVSWakeWordObserver::OnNewVoiceBufferReceived(void* buf, size_t size) {
 }
 
 void AVSWakeWordObserver::OnKeywordDetected(voiceUIFramework::wakeword::KwdDetectionResults res) {
-  syslog(LOG_DEBUG, "AVSWakeWordObserver::OnKeywordDetected - ********* WAKEWORD TEST **************");
+  syslog(LOG_DEBUG, "AVSWakeWordObserver::OnKeywordDetected - *** ALEXA WAKEWORD ***");
+
+  //Acquire AVS lock
+  int delay = WAKELOCK_AVS_TIMEOUT;
+  system_wake_lock_toggle(true, WAKELOCK_AVS_NAME, delay);
 
   // restart Audio Stream
   if (create_kw_lab_stream() != 0) {

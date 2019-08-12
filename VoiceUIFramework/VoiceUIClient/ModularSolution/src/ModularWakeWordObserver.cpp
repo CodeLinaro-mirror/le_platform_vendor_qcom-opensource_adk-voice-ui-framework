@@ -79,6 +79,11 @@ void ModularWakewordObserver::OnNewVoiceBufferReceived(void* buf, size_t size) {
 
 void ModularWakewordObserver::OnKeywordDetected(voiceUIFramework::wakeword::KwdDetectionResults res) {
   syslog(LOG_DEBUG, "ModularWakeWordObserver::OnKeywordDetected\n");
+
+  //Acquire wakelock
+  int delay = WAKELOCK_MODULAR_CLIENT_TIMEOUT;
+  system_wake_lock_toggle(true, WAKELOCK_MODULAR_CLIENT_NAME, delay);
+
   //SetClientState(ModularClientState::SVA_DETECTED); //TODO: CHECK HOW TO ENABLE THIS
   // Start Local ASR
   asr_client_->Start();

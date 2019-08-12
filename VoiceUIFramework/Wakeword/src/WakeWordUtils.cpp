@@ -100,20 +100,3 @@ const char *handle_set_parameters(const char *kv_pair) {
   }
   return NULL;
 }
-
-void system_wake_lock_toggle(bool lock) {
-  int ret;
-  if (lock) {
-    ret = system("echo qti_services > /sys/power/wake_lock");
-    if (ret < 0)
-      syslog(LOG_INFO, "%s: Failed to acquire qti lock\n", __func__);
-    else
-      syslog(LOG_INFO, "%s: Success to acquire qti lock\n", __func__);
-  } else {
-    ret = system("echo qti_services > /sys/power/wake_unlock");
-    if (ret < 0)
-      syslog(LOG_INFO, "%s: Failed to release qti lock\n", __func__);
-    else
-      syslog(LOG_INFO, "%s: Success to release qti lock\n", __func__);
-  }
-}

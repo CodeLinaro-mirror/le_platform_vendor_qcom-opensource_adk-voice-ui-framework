@@ -40,6 +40,7 @@ namespace voiceUIUtils {
 
 // Path to database file containing configuration (provided by cmake)
 const char kConfigVoiceUIDatabaseFilePath[] = VOICEUI_DB_PATH;
+const char *kConfigAudioMangerDatabaseFilePath = AUDIOMANGER_DB_PATH;
 
 std::shared_ptr<VoiceUIConfig> VoiceUIConfig::voice_ui_config_ = nullptr;
 bool VoiceUIConfig::instance_flag_ = false;

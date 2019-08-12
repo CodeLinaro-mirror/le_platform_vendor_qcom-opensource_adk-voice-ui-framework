@@ -45,6 +45,9 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <VoiceUIClient/ModularSolution/ASR/ASRInterface.h>
 #include <Wakeword/WakeWordCallBackInterface.h>
 
+
+#include <adk/wakelock.h>
+
 namespace voiceUIFramework {
 namespace voiceUIClient {
 

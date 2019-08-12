@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.0 FATAL_ERROR)
 
-add_definitions(-DVOICEUI_DB_PATH="${CONFIG_VOICEUI_DB_PATH}") 
+add_definitions(-DVOICEUI_DB_PATH="${CONFIG_VOICEUI_DB_PATH}")
+add_definitions(-DAUDIOMANGER_DB_PATH="${CONFIG_AUDIOMANAGER_DB_PATH}")
 
 add_library(VoiceUIUtils SHARED
     VoiceUIConfig.cpp)

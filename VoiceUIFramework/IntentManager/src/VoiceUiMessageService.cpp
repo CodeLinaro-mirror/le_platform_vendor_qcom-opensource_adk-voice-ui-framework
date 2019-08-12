@@ -136,13 +136,17 @@ VoiceUIMessageService::VoiceUIMessageService()
   voice_ui_messages_.emplace(AdkMessage::kVoiceuiTapQcasr, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleVoiceUIIntent);
   voice_ui_messages_.emplace(AdkMessage::kVoiceuiStartOnboarding, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleVoiceUIIntent);
   voice_ui_messages_.emplace(AdkMessage::kVoiceuiDeleteCredential, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleVoiceUIIntent);
-
+  voice_ui_messages_.emplace(AdkMessage::kVoiceuiStatus, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleVoiceUIIntent);
+  voice_ui_messages_.emplace(AdkMessage::kVoiceuiSetDefaultClient, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleVoiceUIIntent);
+  voice_ui_messages_.emplace(AdkMessage::kVoiceuiSetAvsLocale, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleVoiceUIIntent);
+  voice_ui_messages_.emplace(AdkMessage::kVoiceuiSetModularClientProps, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleVoiceUIIntent);
   // Message Signals of Intrest from IPC Message Bus
   // TODO (kshriniv) Ascertain if there are enough messages to keep this
 
   other_adk_messages_.emplace(AdkMessage::kButtonPressed, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleOtherAdkMessageSignal);
   other_adk_messages_.emplace(AdkMessage::kAudioVolumeUpdated, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleOtherAdkMessageSignal);
   other_adk_messages_.emplace(AdkMessage::kAudioMuteUpdated, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleOtherAdkMessageSignal);
+  other_adk_messages_.emplace(AdkMessage::kAudioMicMuteUpdated, &voiceUIFramework::voiceUIIntentManager::VoiceUIMessageService::HandleOtherAdkMessageSignal);
 
   // Create MAP of ADK message Signals to Intents
   // TODO (kshriniv) Do we need to handle Voulme Up event from Button Manager
@@ -158,11 +162,17 @@ VoiceUIMessageService::VoiceUIMessageService()
   adk_message_to_intent_map_[AdkMessage::kVoiceuiTapQcasr] = IntentManagerEvent::TAP_BUTTON_COMMAND_QCASR;
   adk_message_to_intent_map_[AdkMessage::kVoiceuiStartOnboarding] = IntentManagerEvent::ONBOARDING_REQUESTED;
   adk_message_to_intent_map_[AdkMessage::kVoiceuiDeleteCredential] = IntentManagerEvent::DELETE_CREDENTIAL;
+  adk_message_to_intent_map_[AdkMessage::kVoiceuiStatus] = IntentManagerEvent::VOICEUI_STATUS;
+  adk_message_to_intent_map_[AdkMessage::kVoiceuiSetDefaultClient] = IntentManagerEvent::SET_DEFAULT_CLIENT;
+  adk_message_to_intent_map_[AdkMessage::kVoiceuiSetAvsLocale] = IntentManagerEvent::SET_AVS_LOCALE;
+  adk_message_to_intent_map_[AdkMessage::kVoiceuiSetModularClientProps] = IntentManagerEvent::SET_MODULAR_CLIENT_PROPS;
+
   //For DEMO Integration
 
   // Events from Audio Manager
   adk_message_to_intent_map_[AdkMessage::kAudioVolumeUpdated] = IntentManagerEvent::VOL_UPDATED_EVENT;
   adk_message_to_intent_map_[AdkMessage::kAudioMuteUpdated] = IntentManagerEvent::MUTE_UPDATED_EVENT;
+  adk_message_to_intent_map_[AdkMessage::kAudioMicMuteUpdated] = IntentManagerEvent::MIC_MUTE_UPDATED_EVENT;
 }
 VoiceUIMessageService::~VoiceUIMessageService() {
   syslog(LOG_INFO, "VoiceUIMessageService::~VoiceUIMessageService");
@@ -280,20 +290,20 @@ int VoiceUIMessageService::SendIntent(IntentManagerEvent intent,
       case IntentManagerEvent::SET_LIGHT_STATE: {
         auto message_case = message.mutable_connectivity_zigbee_set_group_on_off_state();
         message_case->set_group(intent_ext.ts.target);
-        message_case->set_state((intent_ext.ts.state=="on")?true:false);
+        message_case->set_state((intent_ext.ts.state == "on") ? true : false);
         break;
       }
       case IntentManagerEvent::SET_CONTROL_DEVICE_STATE: {
         auto message_case = message.mutable_connectivity_zigbee_set_device_on_off_state();
         message_case->set_name(intent_ext.ts.target);
-        message_case->set_state((intent_ext.ts.state=="on")?true:false);
+        message_case->set_state((intent_ext.ts.state == "on") ? true : false);
         break;
       }
       case IntentManagerEvent::SET_THERMOSTAT_STATE_ABSOLUTE: {
         auto message_case = message.mutable_connectivity_zigbee_set_device_temperature();
         message_case->set_name("thermostat");
         // The change in temperature in 0.01C. This value will be concatenated to an int16
-        message_case->set_temperature(intent_ext.value_uint*100);
+        message_case->set_temperature(intent_ext.value_uint * 100);
         break;
       }
       case IntentManagerEvent::SET_SECURITY_STATE: {
@@ -425,6 +435,10 @@ bool VoiceUIMessageService::Start() {
 }
 
 void VoiceUIMessageService::HandleVoiceUIIntent(adk::msg::AdkMessage &msg) {
+  //Acquire VoiceUI Intent Manger lock
+  int delay = WAKELOCK_INTENT_MANAGER_TIMEOUT;
+  system_wake_lock_toggle(true, WAKELOCK_INTENTMANAGER_NAME, delay);
+
   syslog(LOG_INFO, "IPCReceiver::HandleVoiceUIIntent");
 
   auto dbus_arguments = adk::msg::oneof_id_to_dbus_args.at(msg.adk_msg_case());
@@ -563,6 +577,10 @@ void VoiceUIMessageService::HandleVoiceUIIntent(adk::msg::AdkMessage &msg) {
 }
 
 void VoiceUIMessageService::HandleOtherAdkMessageSignal(adk::msg::AdkMessage &msg) {
+  //Acquire VoiceUI Intent Manger lock
+  int delay = WAKELOCK_INTENT_MANAGER_TIMEOUT;
+  system_wake_lock_toggle(true, WAKELOCK_INTENTMANAGER_NAME, delay);
+
   syslog(LOG_INFO, "IPCReceiver::HandleOtherAdkMessageSignal");
 
   auto dbus_arguments = adk::msg::oneof_id_to_dbus_args.at(msg.adk_msg_case());
@@ -593,6 +611,15 @@ void VoiceUIMessageService::HandleOtherAdkMessageSignal(adk::msg::AdkMessage &ms
       case AdkMessage::kAudioMuteUpdated:
         intent_ = it->second;
         intent_ext_.bool_state_1 = msg.audio_mute_updated().mute();
+        if (intent_observer_) {
+          intent_observer_->IntentReceived(intent_, intent_ext_);
+        } else {
+          syslog(LOG_ERR, "No Intent Observer Registered");
+        }
+        break;
+      case AdkMessage::kAudioMicMuteUpdated:
+        intent_ = it->second;
+        intent_ext_.bool_state_1 = msg.audio_mic_mute_updated().mute();
         if (intent_observer_) {
           intent_observer_->IntentReceived(intent_, intent_ext_);
         } else {

@@ -65,7 +65,7 @@ AVSAudioRecorderObserver::~AVSAudioRecorderObserver() {
   syslog(LOG_INFO, "------AVSAudioRecorderObserver Destructor called");
 }
 
-void AVSAudioRecorderObserver::OnNewVoiceBuffer(uint8_t* buf, uint size) {
+void AVSAudioRecorderObserver::OnNewVoiceBuffer(uint8_t* buf, uint32_t size) {
   //syslog(LOG_DEBUG, "AVSAudioRecorderObserver::OnNewVoiceBuffer - Received buffer size =%d\n", size);
   audio_buffer_writer_->write(buf, size / 2);
 }

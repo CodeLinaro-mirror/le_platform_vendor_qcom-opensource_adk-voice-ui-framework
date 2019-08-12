@@ -37,8 +37,6 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #include <VoiceUIManager/VoiceUIManager.h>
 
-#define HOST_ADDR_AMAZON "www.developer.amazon.com"
-
 //TODO: Orignally need to around 5sec
 //Decreased to make unit tests faster
 //TODO: Need to use compile flags to distinguish settngs for unit tests and application
@@ -57,11 +55,18 @@ using namespace voiceUIFramework::avsManager;
 #endif
 
 VoiceUIManager::VoiceUIManager()
-    : disable_adk_ipc_{false}, internet_monitor_thread_(), internet_check_interval_(INTERNET_CHECK_PERIODICITY_MILLISEC) {
+    : disable_adk_ipc_{false}, internet_monitor_thread_(), internet_check_interval_(INTERNET_CHECK_PERIODICITY_MILLISEC), initialization_lock_released_{false}, mic_mute{false} {
+  //Acquire VoiceUI Initialization LOCK.
+  int delay = WAKELOCK_NO_TIMEOUT;
+  system_wake_lock_toggle(true, WAKELOCK_VUI_INIT_NAME, delay);
+
   syslog(LOG_INFO, "+++VoiceUIManager::VoiceUIManager - VoiceUIManager Built!");
 
   //Voice UI Intent Manager
   voice_ui_intent_manager_ = std::make_shared<VoiceUIIntentManagerIPC>();
+
+  //Read Mic Mute status from audio-manager Database
+  mic_mute = voiceUIFramework::voiceUIUtils::ReadNonVoiceUIDbWithDefault<bool>(false, voiceUIUtils::Keys::k_mic_mute_staus_);
 
   //Read VoiceUI Database
   auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
@@ -78,13 +83,13 @@ VoiceUIManager::VoiceUIManager()
   }
   syslog(LOG_INFO, "VoiceUIManager::VoiceUIManager() - Default Client = %s", ClientIDToString(default_client_id_).c_str());
   syslog(LOG_INFO, "VoiceUIManager::VoiceUIManager() - VoiceUI Status = %d", voice_ui_enabled_);
+  syslog(LOG_INFO, "VoiceUIManager::VoiceUIManager() - Mic Mute Status = %d", mic_mute);
 }
 
 //Thread object is initialised in constructor,But started here
 //This is to allow complete construction of VUI Manager object
 void VoiceUIManager::Start() {
-  //Start the  wait for network thread
-  internet_monitor_thread_ = std::thread(&VoiceUIManager::CheckForInternetLoop, this);
+  syslog(LOG_INFO, "VoiceUIManager::Start()");
 }
 
 VoiceUIManager::~VoiceUIManager() {
@@ -98,6 +103,30 @@ void VoiceUIManager::NewSolutionStatus(VoiceUIClientID client_id, VUISolutionSta
   for (auto observer : notification_observer_list_) {
     std::string playback_notification_ = " NewSolutionStatus: " + VUISolutionStatusToString(status);
     observer->NotificationReceived(client_id, playback_notification_);
+
+    //If AVS is connected for first time release VoiceUI Initialization wakelock
+    if (!initialization_lock_released_ && client_id == VoiceUIClientID::AVS_SOLUTION && status == VUISolutionStatus::IDLE) {
+      syslog(LOG_INFO, "VoiceUIManager::NewSolutionStatus - AVS in Idle after initialization - Release VoiceUI Initialization wakelock");
+      //Release VoiceUI Initialization LOCK.
+      system_wake_lock_toggle(false, WAKELOCK_VUI_INIT_NAME, WAKELOCK_NO_TIMEOUT);
+
+      //Set system to suspend mode - TODO: MOVE LOGIC TO SYSTEM-MANAGER
+      const std::string power_auto_sleep_filename = "/sys/power/autosleep";
+
+      std::ofstream power_auto_sleep_file;
+      power_auto_sleep_file.open(power_auto_sleep_filename);
+      power_auto_sleep_file << "mem" << std::endl;
+
+      if (power_auto_sleep_file.bad())
+        syslog(LOG_INFO, "VoiceUIManager::NewSolutionStatus Failed to Set Autosleep");
+      else
+        syslog(LOG_INFO, "VoiceUIManager::NewSolutionStatus Success to Set Autosleep");
+
+      power_auto_sleep_file.close();
+      //Set system to suspend mode - TODO: MOVE LOGIC TO SYSTEM-MANAGER
+
+      initialization_lock_released_ = true;
+    }
   }
 }
 
@@ -141,22 +170,22 @@ void VoiceUIManager::ActiveStatus(VoiceUIClientID client_id, bool state) {
     // update active state to the database
     switch (client_id) {
       case VoiceUIClientID::AVS_SOLUTION: {
-        if (voice_ui_config->Write<bool>(state, voiceUIUtils::Keys::k_avs_status_)) {
+        if (voice_ui_config->Write<bool>(state, voiceUIUtils::Keys::k_avs_wakeword_status_)) {
           // Send database Updated
           IntentManagerEvent intent;
           IntentManagerEventExtended intent_ext;
           intent = IntentManagerEvent::DB_FILE_UPDATED;
-          intent_ext.str_1 = voiceUIUtils::Keys::k_avs_status_;
+          intent_ext.str_1 = voiceUIUtils::Keys::k_avs_wakeword_status_;
           voice_ui_intent_manager_->SendIntent(intent, intent_ext);
         }
       } break;
       case VoiceUIClientID::MODULAR_SOLUTION: {
-        if (voice_ui_config->Write<bool>(state, voiceUIUtils::Keys::k_modular_status_)) {
+        if (voice_ui_config->Write<bool>(state, voiceUIUtils::Keys::k_modular_wakeword_status_)) {
           // Send database Updated
           IntentManagerEvent intent;
           IntentManagerEventExtended intent_ext;
           intent = IntentManagerEvent::DB_FILE_UPDATED;
-          intent_ext.str_1 = voiceUIUtils::Keys::k_modular_status_;
+          intent_ext.str_1 = voiceUIUtils::Keys::k_modular_wakeword_status_;
           voice_ui_intent_manager_->SendIntent(intent, intent_ext);
         }
       } break;
@@ -245,13 +274,18 @@ void VoiceUIManager::IntentReceived(IntentManagerEvent &intent) {
   //Process VOL UP and VOl DOWN events - KEYBOARD INPUT may be removed later
 
   //Send Intent just to default Voice UI Client
-  else if (intent == IntentManagerEvent::TAP_BUTTON_COMMAND) {  //TODO: ADD more events that only default client should receive
-    syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - Send intent for DEFAULT Client : %s", ClientIDToString(default_client_id_).c_str());
-    auto default_client = client_map_.find(ClientIDToIndex(default_client_id_));
-    if (default_client != client_map_.end()) {
-      default_client->second->IntentReceived(intent);
+  else if (intent == IntentManagerEvent::TAP_BUTTON_COMMAND) {
+    //TODO: ADD more events that only default client should receive
+    if (!mic_mute) {
+      syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - Send intent for DEFAULT Client : %s", ClientIDToString(default_client_id_).c_str());
+      auto default_client = client_map_.find(ClientIDToIndex(default_client_id_));
+      if (default_client != client_map_.end()) {
+        default_client->second->IntentReceived(intent);
+      } else {
+        syslog(LOG_ERR, "VoiceUIManager::IntentReceived - Default Client configured does not exist : ", ClientIDToString(default_client_id_).c_str());
+      }
     } else {
-      syslog(LOG_ERR, "VoiceUIManager::IntentReceived - Default Client configured does not exist : ", ClientIDToString(default_client_id_).c_str());
+      syslog(LOG_ERR, "VoiceUIManager::IntentReceived - TAP_BUTTON_COMMAND - FAIL  reason:MicMuteStatus=%d ", mic_mute);
     }
   }
   //Send Intent for all Voice UI Clients
@@ -294,6 +328,28 @@ void VoiceUIManager::IntentReceived(IntentManagerEvent &intent, IntentManagerEve
     auto clientid = StringToClientID(intent_ext.str_1);
     syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - SET_DEFAULT_CLIENT %s", ClientIDToString(clientid).c_str());
     default_client_id_ = clientid;
+
+    auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
+    IntentManagerEvent intent;
+
+    //Update the database
+    if (voice_ui_config) {
+      //write locale result
+      if (voice_ui_config->Write<std::string>(intent_ext.str_1, voiceUIUtils::Keys::k_framework_default_client_)) {
+        // Send database Updated
+        intent = IntentManagerEvent::DB_FILE_UPDATED;
+        IntentManagerEventExtended intent_ext;
+        intent_ext.str_1 = voiceUIUtils::Keys::k_framework_default_client_;
+        if (voice_ui_intent_manager_)
+          voice_ui_intent_manager_->SendIntent(intent, intent_ext);
+
+      } else {
+        //TODO:
+        ConsolePrinter::prettyPrint("Fatal Error, Unable to write to DB, Inconsistent");
+      }
+    } else {
+      ConsolePrinter::prettyPrint("Fatal Error, Unable to access Database");
+    }
   }
   //Delete Specific Client Credentials
   else if (intent == IntentManagerEvent::DELETE_CREDENTIAL) {
@@ -322,6 +378,11 @@ void VoiceUIManager::IntentReceived(IntentManagerEvent &intent, IntentManagerEve
     } else {
       syslog(LOG_DEBUG, "VoiceUIManager::IntentReceived - ONBOARDING_REQUESTED- Client Not Found");
     }
+  }
+  //Mic Mute Update event
+  else if (intent == IntentManagerEvent::MIC_MUTE_UPDATED_EVENT) {
+    syslog(LOG_INFO, "VoiceUIManager::IntentReceived - MIC_MUTE_UPDATED_EVENT -  MicMuteStatus=%d", intent_ext.bool_state_1);
+    mic_mute = intent_ext.bool_state_1;
   }
   //Events for all clients
   else {
@@ -440,46 +501,6 @@ void VoiceUIManager::AddNotificationObserver(std::shared_ptr<NotificationObserve
   if (!notification_observer_list_.insert(notification_observer).second) {
     syslog(LOG_ERR, "VoiceUIManager::AddNotificationObserver - duplicate notification Observer - FAIL.");
   }
-}
-
-//Regularly updates the client on Intenet status
-
-void VoiceUIManager::CheckForInternetLoop() {
-  syslog(LOG_INFO, "VoiceUIManager::CheckForInternetLoop Thread Entry");
-
-  CURL *curl = NULL;
-  CURLcode ret;
-
-  curl = curl_easy_init();
-  if (curl) {
-    //TODO: Imagine if Amazon Server is down, but all others working :-)
-    curl_easy_setopt(curl, CURLOPT_URL, HOST_ADDR_AMAZON);
-    curl_easy_setopt(curl, CURLOPT_VERBOSE, 0);
-
-    //Do not get the Body
-    //TODO: Add write call back that redirects contents to syslog if there is error
-    curl_easy_setopt(curl, CURLOPT_NOBODY, 1);
-
-    //Check periodically
-    do {
-      //Check every 5 seconds - Customizable for Unit tests
-      std::this_thread::sleep_for(std::chrono::milliseconds(internet_check_interval_));
-
-      ret = curl_easy_perform(curl);
-      if (ret == CURLE_OK) {
-        //Send INTERNET_UP
-        this->SendMessageToClient(AppMessage::INTERNET_UP);
-      } else {
-        //Send INTERNET_DOWN
-        this->SendMessageToClient(AppMessage::INTERNET_DOWN);
-      }
-
-    } while (!this->stop_internet_monitor_thread);
-
-    curl_easy_cleanup(curl);
-  }
-
-  syslog(LOG_INFO, "VoiceUIManager::CheckForInternetLoop Thread Exit");
 }
 
 void VoiceUIManager::Shutdown() {

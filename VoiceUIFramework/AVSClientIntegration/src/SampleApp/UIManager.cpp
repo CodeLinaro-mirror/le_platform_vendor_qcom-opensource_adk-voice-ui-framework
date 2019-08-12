@@ -26,12 +26,23 @@
 #include <AVSClientIntegration/SampleApp/UIManager.h>
 #include <VoiceUIUtils/VoiceUIConfig.h>
 
+/// String to identify log entries originating from this file.
+static const std::string TAG("UIManager");
+
+/**
+ * Create a LogEntry using this file's TAG and the specified event string.
+ *
+ * @param The event string for this @c LogEntry.
+ */
+#define LX(event) alexaClientSDK::avsCommon::utils::logger::LogEntry(TAG, event)
+
 namespace voiceUIFramework {
 namespace avsManager {
 
 using namespace alexaClientSDK;
 using namespace alexaClientSDK::avsCommon::sdkInterfaces;
 using namespace alexaClientSDK::capabilityAgents::alerts;
+using namespace alexaClientSDK::settings;
 
 static const std::string ENTER_LIMITED = "Entering limited interaction mode.";
 
@@ -49,6 +60,9 @@ static const std::string REAUTHORIZE_CONFIRMATION =
 static const std::string RESET_WARNING =
     "Device was reset! Please don't forget to deregister it. For more details "
     "visit https://www.amazon.com/gp/help/customer/display.html?nodeId=201357520";
+
+/// The name of the do not disturb confirmation setting.
+static const std::string DO_NOT_DISTURB_NAME = "DoNotDisturb";
 
 UIManager::UIManager()
     : dialog_state_{DialogUXState::IDLE}, capabilities_state_{CapabilitiesObserverInterface::State::UNINITIALIZED}, capabilities_error_{CapabilitiesObserverInterface::Error::UNINITIALIZED}, auth_state_{AuthObserverInterface::State::UNINITIALIZED}, auth_check_counter_{0}, connection_status_{avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::Status::DISCONNECTED}, speech_done_{false} {
@@ -82,6 +96,11 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       if (client_observer_)
         client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::IDLE);
 
+      //Send message for IDLE LED state
+      IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
+      if (client_observer_)
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+
       if (speech_done_) {
         //Send message for SPEECH DONE state
         IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_SPEECH_DONE;
@@ -90,12 +109,10 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
 
         //reset speech_done boolean
         speech_done_ = false;
-      } else {
-        //Send message for IDLE LED state
-        IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
-        if (client_observer_)
-          client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
       }
+
+      //Release the wakelock
+      system_wake_lock_toggle(false, WAKELOCK_AVS_NAME, 0);
     }
 
     if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::LISTENING == state) {
@@ -169,6 +186,10 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
 
     //Start Recording on Audio Hal when in EXPECTING_SPEECH state
     if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::EXPECTING == state) {
+      //Renew wakelock for AVS in case of multiturn conversation
+      int delay = WAKELOCK_AVS_TIMEOUT;
+      system_wake_lock_toggle(true, WAKELOCK_AVS_NAME, delay);
+
       std::cout << "InteractionManager::onDialogUXStateChanged to EXPECTING " << std::endl;
       syslog(LOG_INFO, " InteractionManager::onDialogUXStateChanged to EXPECTING ");
       //Stop ST Hal recognition
@@ -192,12 +213,23 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
 }
 
 void UIManager::onConnectionStatusChanged(const Status status, const ChangedReason reason) {
+  //Acquire log for AVS use case
+  int delay = WAKELOCK_AVS_CONNECTION_TIMEOUT;
+  system_wake_lock_toggle(true, WAKELOCK_AVS_CONNECTION_NAME, delay);
+
   executor_.submit([this, status]() {
     if (connection_status_ == status) {
       return;
     }
     connection_status_ = status;
     printState();
+
+    //Notify VoiceUiManager about CONNECTED state to release VoiceUI Initialization wakelock
+    if (status == Status::CONNECTED) {
+      //Notify VoiceUI Manager new Solution Status
+      if (client_observer_)
+        client_observer_->NewSolutionStatus(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::voiceUIClient::VUISolutionStatus::IDLE);
+    }
   });
 }
 
@@ -229,7 +261,8 @@ void UIManager::onRequestAuthorization(const std::string& url, const std::string
 
     //Set LEDS to ONBOARDING PATTERN to indicate that onboarding procedure is needed.
     intent = IntentManagerEvent::LED_PATTERN_ONBOARDING;
-    client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+    if (client_observer_)
+      client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
 
     std::ostringstream oss;
     oss << "To authorize, browse to: '" << url << "' and enter the code: " << code;
@@ -278,7 +311,6 @@ void UIManager::onAuthStateChange(AuthObserverInterface::State newState, AuthObs
           ConsolePrinter::prettyPrint("Authorized!");
 
           //Set LEDS to IDLE PATTERN to indicate that onboarding procedure is DONE.
-
           IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
           if (client_observer_)
             client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
@@ -392,11 +424,8 @@ void UIManager::onSetIndicator(avsCommon::avs::IndicatorState state) {
   });
 }
 
-void UIManager::onAlertStateChange(
-    const std::string& alertToken,
-    AlertObserverInterface::State state,
-    const std::string& reason) {
-  ACSDK_DEBUG9(LX("onAlertStateChange").d("alertToken", alertToken).d("state", state).d("reason", reason));
+void UIManager::onAlertStateChange(const std::string& alertToken, const std::string& Alerttype, AlertObserverInterface::State state, const std::string& reason) {
+  ACSDK_DEBUG9(LX("onAlertStateChange").d("alertToken", alertToken).d("alertTyoe", Alerttype).d("state", state).d("reason", reason));
 
   IntentManagerEvent intent;
 
@@ -474,6 +503,18 @@ void UIManager::microphoneOn() {
   executor_.submit([this]() { printState(); });
 }
 
+void UIManager::onBooleanSettingNotification(
+    const std::string& name,
+    bool state,
+    settings::SettingNotifications notification) {
+  std::string msg;
+  if (settings::SettingNotifications::LOCAL_CHANGE_FAILED == notification || settings::SettingNotifications::AVS_CHANGE_FAILED == notification) {
+    msg = "ERROR: Failed to set " + name + ". ";
+  }
+  msg += name + " is " + std::string(state ? "ON" : "OFF");
+  executor_.submit([msg]() { ConsolePrinter::prettyPrint(msg); });
+}
+
 void UIManager::printResetWarning() {
   executor_.submit([]() { ConsolePrinter::prettyPrint(RESET_WARNING); });
 }
@@ -516,6 +557,10 @@ void UIManager::printState() {
   }
 }
 
+void UIManager::printCommsNotSupported() {
+  executor_.submit([]() { ConsolePrinter::simplePrint("Comms is not supported in this device."); });
+}
+
 void UIManager::addQTIInterfaces(
     std::shared_ptr<voiceUIFramework::wakeword::WakeWordInterface> wake_word,
     std::shared_ptr<voiceUIFramework::audioRecorder::AudioRecorderInterface> audio_recorder,
@@ -554,6 +599,45 @@ void UIManager::onLogout() {
   //Restart Client
   if (client_observer_)
     client_observer_->RequestRestartClient(VoiceUIClientID::AVS_SOLUTION);
+}
+
+bool UIManager::configureSettingsNotifications(std::shared_ptr<settings::DeviceSettingsManager> settingsManager) {
+  m_callbacks = SettingCallbacks<DeviceSettingsManager>::create(settingsManager);
+  if (!m_callbacks) {
+    ACSDK_ERROR(LX("configureSettingsNotificationsFailed").d("reason", "createCallbacksFailed"));
+    return false;
+  }
+  bool ok =
+      m_callbacks->add<DeviceSettingsIndex::DO_NOT_DISTURB>([this](bool enable, SettingNotifications notifications) {
+        onBooleanSettingNotification(DO_NOT_DISTURB_NAME, enable, notifications);
+      });
+  return ok;
+}
+
+void UIManager::onActiveDeviceConnected(const DeviceAttributes& deviceAttributes) {
+  executor_.submit([deviceAttributes]() {
+    std::ostringstream oss;
+    oss << "SUPPORTED SERVICES: ";
+    std::string separator = "";
+    for (const auto& supportService : deviceAttributes.supportedServices) {
+      oss << separator << supportService;
+      separator = ", ";
+    }
+    ConsolePrinter::prettyPrint({"BLUETOOTH DEVICE CONNECTED", "Name: " + deviceAttributes.name, oss.str()});
+  });
+}
+
+void UIManager::onActiveDeviceDisconnected(const DeviceAttributes& deviceAttributes) {
+  executor_.submit([deviceAttributes]() {
+    std::ostringstream oss;
+    oss << "SUPPORTED SERVICES: ";
+    std::string separator = "";
+    for (const auto& supportedService : deviceAttributes.supportedServices) {
+      oss << separator << supportedService;
+      separator = ", ";
+    }
+    ConsolePrinter::prettyPrint({"BLUETOOTH DEVICE DISCONNECTED", "Name: " + deviceAttributes.name, oss.str()});
+  });
 }
 
 }  // namespace avsManager

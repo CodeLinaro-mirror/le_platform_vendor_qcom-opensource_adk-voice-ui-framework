@@ -47,6 +47,9 @@ using adk::config::Config;
 namespace voiceUIFramework {
 namespace voiceUIUtils {
 
+// Path to database file containing configuration (provided by cmake)
+extern const char* kConfigAudioMangerDatabaseFilePath;
+
 class VoiceUIConfig {
  private:
   static bool instance_flag_;
@@ -131,6 +134,19 @@ T VoiceUIConfig::ReadWithDefault(const T& default_value,
   return result;
 }
 
+// Template function to read a audio-manager config item of type T and return its value,
+// automatically returning a given default value if the read fails.
+template <typename T>
+T ReadNonVoiceUIDbWithDefault(const T& default_value,
+    const std::string& key) {
+  std::unique_ptr<Config> config_db_ = adk::config::Config::Create(kConfigAudioMangerDatabaseFilePath);
+  T result;
+  if (!config_db_->Read(&result, key)) {
+    syslog(LOG_ERR, "VoiceUIConfig::ReadWithDefault - Error Reading Database %s", key.c_str());
+    result = default_value;
+  }
+  return result;
+}
 // TODO: (kshriniv) write and restore database when needed
 
 }  // namespace voiceUIUtils

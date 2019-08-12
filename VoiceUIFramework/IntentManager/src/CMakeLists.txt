@@ -23,6 +23,6 @@ target_link_libraries(VoiceUIIntentManager
     ${DBUSCPP_LIBRARIES}
     ${CMAKE_THREAD_LIBS_INIT}
     ${ADK_MESSAGE_SERVICE_LIBRARIES}
-    VoiceUIUtils)
+    VoiceUIUtils Wakeword)
 
 INSTALL(TARGETS VoiceUIIntentManager DESTINATION ${CMAKE_INSTALL_LIBDIR})
