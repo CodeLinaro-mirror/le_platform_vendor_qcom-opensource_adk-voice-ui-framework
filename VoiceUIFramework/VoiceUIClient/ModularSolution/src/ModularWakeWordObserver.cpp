@@ -47,24 +47,26 @@ ModularWakewordObserver::~ModularWakewordObserver() {
   syslog(LOG_INFO, "------ModularWakeWordObserver Destructor called");
 }
 
-void ModularWakewordObserver::ObserverAdded() {
+WakewordCallbackRc ModularWakewordObserver::ObserverAdded() {
   syslog(LOG_DEBUG, "ModularWakeWordObserver::ObserverAdded\n");
   //Start Recognition
   //wake_word_->StartRecognition(client_id_);
-  return;
+    return WakewordCallbackRc::WW_CB_OK;
 }
 
-void ModularWakewordObserver::ObserverRemoved() {
+WakewordCallbackRc ModularWakewordObserver::ObserverRemoved() {
   syslog(LOG_DEBUG, "ModularWakeWordObserver::ObserverRemoved\n");
-  return;
+    return WakewordCallbackRc::WW_CB_OK;
 }
 
-void ModularWakewordObserver::StartRecognitionComplete() {
+WakewordCallbackRc ModularWakewordObserver::StartRecognitionComplete() {
   syslog(LOG_DEBUG, "ModularWakeWordObserver::StartRecognitionComplete\n");
-  return;
+    return WakewordCallbackRc::WW_CB_OK;
 }
 
-void ModularWakewordObserver::OnNewVoiceBufferReceived(void* buf, size_t size) {
+WakewordCallbackRc ModularWakewordObserver::OnNewVoiceBufferReceived(
+        void* buf,
+        size_t size) {
   //TODO: Platform Independent size_t conversion to uint - loss less
   syslog(LOG_DEBUG, "ModularWakeWordObserver::OnNewVoiceBuffer - Received buffer size =%d\n", size);
   //Should be running always
@@ -75,9 +77,11 @@ void ModularWakewordObserver::OnNewVoiceBufferReceived(void* buf, size_t size) {
     syslog(LOG_ERR, "ModularWakeWordObserver::FATAL Error, ASR is not Running\n");
     // wake_word_->StopAudioCapture(client_id_);
   }
+    return WakewordCallbackRc::WW_CB_OK;
 }
 
-void ModularWakewordObserver::OnKeywordDetected(voiceUIFramework::wakeword::KwdDetectionResults res) {
+WakewordCallbackRc ModularWakewordObserver::OnKeywordDetected(
+        voiceUIFramework::wakeword::KwdDetectionResults res) {
   syslog(LOG_DEBUG, "ModularWakeWordObserver::OnKeywordDetected\n");
 
   //Acquire wakelock
@@ -87,22 +91,24 @@ void ModularWakewordObserver::OnKeywordDetected(voiceUIFramework::wakeword::KwdD
   //SetClientState(ModularClientState::SVA_DETECTED); //TODO: CHECK HOW TO ENABLE THIS
   // Start Local ASR
   asr_client_->Start();
-  return;
+    return WakewordCallbackRc::WW_CB_OK;
 }
 
-void ModularWakewordObserver::StopRecognitionComplete() {
+WakewordCallbackRc ModularWakewordObserver::StopRecognitionComplete() {
   syslog(LOG_DEBUG, "ModularWakeWordObserver::StopRecognitionComplete\n");
-  return;
+    return WakewordCallbackRc::WW_CB_OK;
 }
 
-void ModularWakewordObserver::StopAudioCaptureComplete() {
+WakewordCallbackRc ModularWakewordObserver::StopAudioCaptureComplete() {
   syslog(LOG_DEBUG, "ModularWakeWordObserver::StopAudioCaptureComplete\n");
-  return;
+    return WakewordCallbackRc::WW_CB_OK;
 }
 
-void ModularWakewordObserver::SoundTriggerDataReceived(voiceUIFramework::wakeword::SoundTriggerData type, int value) {
+WakewordCallbackRc ModularWakewordObserver::SoundTriggerDataReceived(
+        voiceUIFramework::wakeword::SoundTriggerData type,
+        int value) {
   syslog(LOG_DEBUG, "ModularWakeWordObserver::SoundTriggerDataReceived %s  : %d\n", SoundTriggerDataToString(type).c_str(), value);
-  return;
+    return WakewordCallbackRc::WW_CB_OK;
 }
 
 }  // namespace voiceUIClient

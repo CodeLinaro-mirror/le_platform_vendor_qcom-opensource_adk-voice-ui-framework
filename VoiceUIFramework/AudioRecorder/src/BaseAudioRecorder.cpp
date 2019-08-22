@@ -62,9 +62,11 @@ int BaseAudioRecorder::StartRecording(int channelIndex) {
       return -1;
   }
   if (!always_on_) {
-    err = wakeword_engine_->StopRecognition();
-    if (err != 0)
-      return err;
+    if (wakeword_engine_ != nullptr) {
+      err = wakeword_engine_->StopRecognition();
+      if (err != 0)
+        return err;
+    }
   }
 
   if (recording_ == false) {
@@ -87,7 +89,9 @@ int BaseAudioRecorder::StopRecording() {
 
     if (!always_on_) {
       syslog(LOG_INFO, "BaseAudioRecorder::StopRecording() - always_on_ = TRUE - RESTARTING KeyWord detection");
-      err = wakeword_engine_->StartRecognition();
+      if (wakeword_engine_ != nullptr) {
+        err = wakeword_engine_->StartRecognition();
+      }
     } else {
       syslog(LOG_WARNING, "BaseAudioRecorder::StopRecording() - Warning: Audio recording NOT running");
     }

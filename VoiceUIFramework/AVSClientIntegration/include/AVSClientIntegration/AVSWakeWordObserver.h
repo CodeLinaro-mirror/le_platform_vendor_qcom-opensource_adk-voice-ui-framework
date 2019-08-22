@@ -54,13 +54,13 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <Wakeword/WakeWordCallBackInterface.h>
 #include <Wakeword/WakeWordInterface.h>
 
-
 #include <adk/wakelock.h>
 
 namespace voiceUIFramework {
 namespace avsManager {
 
 using namespace alexaClientSDK;
+using namespace voiceUIFramework::wakeword;
 
 class AVSWakeWordObserver : public voiceUIFramework::wakeword::WakeWordCallBackInterface {
  public:
@@ -70,22 +70,24 @@ class AVSWakeWordObserver : public voiceUIFramework::wakeword::WakeWordCallBackI
 
   /* WakeWordCallBackInterface */
   // Observer client is added Successfully (Sound model Loaded Successfully)
-  void ObserverAdded();
+  WakewordCallbackRc ObserverAdded();
   // Observer client is removed Successfully (Sound model Unloaded Successfully)
-  void ObserverRemoved();
-  // Recognition is scheduled, STHAL is recognising keywords of this client
-  void StartRecognitionComplete();
+  WakewordCallbackRc ObserverRemoved();
+  // Recognition is scheduled, STHAL is recognizing keywords of this client
+  WakewordCallbackRc StartRecognitionComplete();
   // Callback to transfer LAB Data from Buffers in WakeWord to the client
-  void OnNewVoiceBufferReceived(void* buf, size_t size);
+  WakewordCallbackRc OnNewVoiceBufferReceived(void* buf, size_t size);
   // Callback to notify detection of keyword
-  void OnKeywordDetected(voiceUIFramework::wakeword::KwdDetectionResults res);
+  WakewordCallbackRc OnKeywordDetected(voiceUIFramework::wakeword::KwdDetectionResults res);
   // Callback to notify Stop Recognition
-  void StopRecognitionComplete();
+  WakewordCallbackRc StopRecognitionComplete();
   // Callback to notify Stop Audio Capture
-  void StopAudioCaptureComplete();
+  WakewordCallbackRc StopAudioCaptureComplete();
 
   // Call back to notify doa or channel Index
-  void SoundTriggerDataReceived(voiceUIFramework::wakeword::SoundTriggerData type, int value);
+  WakewordCallbackRc SoundTriggerDataReceived(
+      voiceUIFramework::wakeword::SoundTriggerData type,
+      int value);
 
  private:
   int create_kw_lab_stream();

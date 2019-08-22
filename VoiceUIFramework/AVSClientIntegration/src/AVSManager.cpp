@@ -289,7 +289,7 @@ bool AVSManager::Initialize() {
   //setup AVS SDK
   //TODO: EXIT APP if SDK SetUp Fails
   if (!setUpSDK()) {
-    syslog(LOG_ERR, "############ ERROR During SDK Initialization - Exiting Application #########");
+    syslog(LOG_ERR, "AVSManager::Initialize() - ERROR During SDK Initialization - Exiting AVS Initialization");
     return false;
   }
 
@@ -1129,7 +1129,6 @@ bool AVSManager::setUpSDK() {
   avs_wakeword_observer_ = std::make_shared<voiceUIFramework::avsManager::AVSWakeWordObserver>(aip_stream, default_client_, wake_word_);
   if (!wake_word_ || !wake_word_->AddObserver(client_id_, avs_wakeword_observer_)) {
     syslog(LOG_ERR, "AVSManager::setUpSDK() - Wakeword fail to initialize");
-    return false;
   }
 
   interaction_manager_ = std::make_shared<voiceUIFramework::avsManager::InteractionManager>(
@@ -1192,7 +1191,7 @@ bool AVSManager::CheckForInternet() {
     }
     curl_easy_cleanup(curl);
   }
-  syslog(LOG_INFO, "AVSManager::CheckForInternet() - Result = %d", ret);
+  syslog(LOG_INFO, "AVSManager::CheckForInternet() - Result = %d", result);
 
   return result;
 }

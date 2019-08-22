@@ -53,6 +53,10 @@ class Keys {
   static constexpr const char* k_ffv_sva_streaming_threshold_ = "voiceui.ffv.sva.streamingthreshold";
   /** @brief Sets the threshold for SVA while voice call*/
   static constexpr const char* k_ffv_sva_call_threshold_ = "voiceui.ffv.sva.callthreshould";
+  /** @brief Sets the default number of microphones */
+  static constexpr const char* k_framework_num_of_mics_ = "voiceui.ffv.num.of.mics";
+  /** @brief Sets the default number of EC channels*/
+  static constexpr const char* k_framework_num_of_ec_channels_ = "voiceui.ffv.num.of.ec.channels";
   /** @brief Sets the default voice interface client for platform*/
   static constexpr const char* k_framework_default_client_ = "voiceui.ffv.default.client";
   /** @brief Define is Voice UI framework is enable or disable*/
@@ -87,10 +91,18 @@ class Keys {
   static constexpr const char* k_avs_cblauth_db_ = "voiceui.avs.cblauthdb";
   /** @brief AVS sound model for wakeword engine*/
   static constexpr const char* k_avs_sound_model_ = "voiceui.avs.soundmodel";
+  /** @brief AVS sound model for AVS wakeword engine*/
+  static constexpr const char* k_avs_wwe_sound_model_ = "voiceui.avs.wwe.soundmodel";
   /** @brief AVS keyword confidence level for stage 1 SVA for wakeword engine*/
   static constexpr const char* k_avs_stage1_confidence_ = "voiceui.avs.stage1.confidence";
   /** @brief AVS keyword confidence level for stage 2 SVA for wakeword engine*/
   static constexpr const char* k_avs_stage2_confidence_ = "voiceui.avs.stage2.confidence";
+  /** @brief Indicates if AVS keyword detection has a second stage running on ARM*/
+  static constexpr const char* k_avs_has_arm_second_stage_ = "voiceui.avs.has_arm_stage2";
+  /** @brief AVS keyword confidence level for stage 2 Amazon WWE running on ARM*/
+  static constexpr const char* k_avs_stage2_avs_wwe_confidence_ = "voiceui.avs.wwe.stage2.confidence";
+  /** @brief AVS timeout for Amazon WWE voice input validation*/
+  static constexpr const char* k_avs_stage2_avs_wwe_timeout_ = "voiceui.avs.wwe.stage2.timeout";
   /** @brief Define if Modular Client is enable or disable*/
   static constexpr const char* k_modular_status_ = "voiceui.modular.enabled";
   /** @brief Define if Modular Client Wakeword is enable or disable*/

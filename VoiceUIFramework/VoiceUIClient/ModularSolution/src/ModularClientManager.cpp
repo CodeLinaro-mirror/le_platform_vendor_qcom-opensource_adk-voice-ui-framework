@@ -224,7 +224,8 @@ void ModularClientManager::ASRCompleteResults(std::string result) {
 
   if (!wake_word_embedded_) {
     syslog(LOG_INFO, "ModularClientManager::ASRCompleteResults::STOP LAB CAPTURE");
-    wake_word_->StopAudioCapture(client_id_);
+        wake_word_->StopAudioCapture(client_id_,
+                voiceUIFramework::wakeword::StopCaptureResult::STOPCAPTURE_OK);
   }
 
   //stop recording from Audio Hal
@@ -254,7 +255,8 @@ void ModularClientManager::ASRError(std::string error) {
 
   if (!wake_word_embedded_) {
     syslog(LOG_INFO, "ModularClientManager::ASRError::STOP LAB CAPTURE");
-    wake_word_->StopAudioCapture(client_id_);
+        wake_word_->StopAudioCapture(client_id_,
+                voiceUIFramework::wakeword::StopCaptureResult::STOPCAPTURE_OK);
   }
 
   //stop recording from Audio Hal

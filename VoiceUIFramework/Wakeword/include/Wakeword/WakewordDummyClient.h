@@ -65,11 +65,15 @@ class WakewordDummyClient : public WakeWordInterface {
   //keyword detected notification
   virtual void KeywordRecognized();
   //Stops audio capture (LAB) once keyword is detected
-  virtual void StopAudioCapture(VoiceUIClientID client_id);
+  virtual void StopAudioCapture(
+      VoiceUIClientID client_id,
+      StopCaptureResult stop_capture);
   // Add Observer
   bool AddObserver(VoiceUIClientID client, std::shared_ptr<WakeWordCallBackInterface> observer);
   // Remove observer
   virtual bool RemoveObserver(VoiceUIClientID client);
+
+  virtual bool Feed(const std::vector<int> in);
 
   //shutdown wake word engine
   //virtual void Shutdown();

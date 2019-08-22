@@ -44,9 +44,12 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <string>
 #include <unordered_map>
 
+#ifdef BUILD_AVS_WWE
+#include <Wakeword/AVS_WWE/AVSWWEStage2.h>
+#endif
+#include <Wakeword/WakeWord3PInterface.h>
 #include <Wakeword/WakeWordInterface.h>
 #include <Wakeword/WakeWordUtils.h>
-
 #ifndef BASEMACHINE_IPQx
 #include "mm-audio/pulseaudio/qti_soundtrigger/pa_qti_soundtrigger.h"
 #else /*Cypress*/
@@ -77,11 +80,19 @@ typedef struct pa_qst_session_data {
   // LAB data capture variable
   // STHAL data is captured till stopcapture is true
   bool stopcapture;
+  //Stop LAB capture is being processed
+  bool request_stop_in_progress_;
+  //Second Stage on ARM available for sessions
+  bool has_second_stage_;
+
+  //wakeword observer client
+  std::shared_ptr<WakeWordCallBackInterface> observer_client;
+  //Amazon WWE client to run as Stage 2
+  std::shared_ptr<WakeWord3PInterface> wwe_stage2_client_;
 
   unsigned int counter;
   struct sound_trigger_recognition_config *rc_config;
   struct pa_qst_phrase_recognition_event *pa_qst_event;
-  std::shared_ptr<WakeWordCallBackInterface> observer_client;
   // thread object that handles a pa_event_callback
   std::thread pa_event_cb_thread_;
   // Handles concurrency on callbacks
@@ -111,7 +122,7 @@ typedef struct pa_qst_session_data {
 
 typedef std::unique_ptr<pa_qst_session_data_t> SessionDataPtr;
 
-class QSTHWClient : public WakeWordInterface {
+class QSTHWClient : public WakeWordInterface, public std::enable_shared_from_this<QSTHWClient> {
  public:
   ~QSTHWClient();
 
@@ -128,9 +139,12 @@ class QSTHWClient : public WakeWordInterface {
   //Stops wakeword engine
   virtual int StopRecognition();
   virtual int StopRecognition(VoiceUIClientID client_id);
+  virtual bool Feed(const std::vector<int> in);
 
   //Stops audio capture (LAB) once keyword is detected
-  virtual void StopAudioCapture(VoiceUIClientID client_id);
+  virtual void StopAudioCapture(
+      VoiceUIClientID client_id,
+      StopCaptureResult stop_capture);
   // Remove observer
   virtual bool RemoveObserver(VoiceUIClientID client);
 
@@ -150,7 +164,6 @@ class QSTHWClient : public WakeWordInterface {
 
   // session specific thread call back
   void pa_event_handler_thread(int index);
-
 
   // Map stores the global (applied as whole on STHAL irrespective of client) wakeword params from the database
   // Applied at Initiaize to set paramters on STHAL

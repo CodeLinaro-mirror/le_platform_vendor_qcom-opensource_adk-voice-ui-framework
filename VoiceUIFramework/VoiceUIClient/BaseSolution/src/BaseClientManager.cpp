@@ -81,7 +81,9 @@ bool BaseClientManager::SetActive(bool state) {
     }
 
     if (result != 0) {
-      return false;
+      syslog(LOG_DEBUG, "BaseClientManager::ClientID = %s - Wakeword component fail to Start/Stop ", ClientIDToString(client_id_).c_str());
+      //do not return false, cause client can still be used as TAP profile
+      //return false;
     }
   } else {
     //TODO - VOICE UI Solutions with their own wakeword engine
@@ -91,6 +93,8 @@ bool BaseClientManager::SetActive(bool state) {
   if (client_observer_) {
     client_observer_->ActiveStatus(GetClientID(), active_);
   }
+
+  syslog(LOG_DEBUG, "BaseClientManager::ClientID = %s -   active_= %d", ClientIDToString(client_id_).c_str(), active_);
 
   return true;
 }

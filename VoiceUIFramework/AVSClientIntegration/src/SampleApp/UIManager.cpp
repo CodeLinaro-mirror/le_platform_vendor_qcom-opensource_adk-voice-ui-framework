@@ -87,7 +87,7 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       syslog(LOG_INFO, " InteractionManager::onDialogUXStateChanged to IDLE ");
       //stop recording form ST Hal
       if (wakeword_engine_)
-        wakeword_engine_->StopAudioCapture(VoiceUIClientID::AVS_SOLUTION);
+        wakeword_engine_->StopAudioCapture(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::wakeword::StopCaptureResult::STOPCAPTURE_OK);
       //stop recording form Audio Hal
       if (audio_recorder_)
         audio_recorder_->StopRecording();
@@ -121,10 +121,16 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       std::cout << "InteractionManager::onDialogUXStateChanged to LISTENING " << std::endl;
       syslog(LOG_INFO, "InteractionManager::onDialogUXStateChanged to LISTENING ");
 
+      auto startOfSpeechTimestamp = std::chrono::steady_clock::now();
+
       //Get DOA information form ST HAL - Function not part of QSTHWInterface
       if (!(doaAngle = wakeword_engine_->GetDOADirection(VoiceUIClientID::AVS_SOLUTION))) {
         syslog(LOG_INFO, "InteractionManager::onDialogUXStateChanged Unable to get DOA, Default to 0");
       }
+
+      auto startOfSpeechTimestamp2 = std::chrono::steady_clock::now();
+      double elaspedTimeMs = std::chrono::duration<double, std::milli>(startOfSpeechTimestamp2 - startOfSpeechTimestamp).count();
+      syslog(LOG_DEBUG, "@@@@@@@@@@ InteractionManager::onDialogUXStateChanged() -  TIME (to read DOA) in MS =%lf", elaspedTimeMs);
 
       //Notify VoiceUI Manager new Solution Status
       if (client_observer_)
@@ -143,6 +149,10 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       if (client_observer_) {
         client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent_2, intent_ext);
       }
+
+      auto startOfSpeechTimestamp3 = std::chrono::steady_clock::now();
+      double elaspedTotalTimeMs = std::chrono::duration<double, std::milli>(startOfSpeechTimestamp3 - startOfSpeechTimestamp).count();
+      syslog(LOG_DEBUG, "@@@@@@@@@@ InteractionManager::onDialogUXStateChanged() - TOTAL TIME (for ALL LED notification) in MS =%lf", elaspedTotalTimeMs);
     }
 
     if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::SPEAKING == state) {
@@ -169,7 +179,7 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
 
       //stop recording form ST Hal
       if (wakeword_engine_)
-        wakeword_engine_->StopAudioCapture(VoiceUIClientID::AVS_SOLUTION);
+        wakeword_engine_->StopAudioCapture(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::wakeword::StopCaptureResult::STOPCAPTURE_OK);
       //stop recording form Audio Hal
       if (audio_recorder_)
         audio_recorder_->StopRecording();
@@ -637,6 +647,13 @@ void UIManager::tap() {
   //start recording from Audio Hal using ChannelIndex from STHAL
   if (audio_recorder_)
     audio_recorder_->StartRecording(0);
+}
+
+bool UIManager::checkConnectivity() {
+  if (connection_status_ == Status::CONNECTED)
+    return true;
+  else
+    return false;
 }
 
 void UIManager::restartSVA() {
