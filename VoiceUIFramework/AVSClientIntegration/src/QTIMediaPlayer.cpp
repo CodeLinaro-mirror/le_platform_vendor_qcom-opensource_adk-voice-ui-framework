@@ -1131,7 +1131,15 @@ void QTIMediaPlayer::handleStop(QTIMediaPlayer::SourceId id, std::promise<bool>*
 
     if (std::get<0>(ret) == adk::MediaPlayer::State::Stopped) {
       syslog(LOG_WARNING, "QTIMediaPlayer-%s : handleStop() : failed reason:alreadyStopped", m_MediaplayerType.c_str());
-      promise->set_value(false);
+
+      //Return true if ALERTS Mediaplayer.
+      if (!m_MediaplayerType.compare("AlertsMediaPlayer")) {
+        syslog(LOG_INFO, "QTIMediaPlayer-%s : handleStop() : Send PlaybackStop if Alert MediaPlayer", m_MediaplayerType.c_str());
+        promise->set_value(true);
+        sendPlaybackStopped();
+      } else {
+        promise->set_value(false);
+      }
       return;
     }
 
