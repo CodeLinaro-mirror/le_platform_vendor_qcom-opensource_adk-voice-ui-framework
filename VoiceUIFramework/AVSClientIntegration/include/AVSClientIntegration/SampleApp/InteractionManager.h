@@ -186,6 +186,9 @@ class InteractionManager
   /// The wake word audio provider.
   capabilityAgents::aip::AudioProvider wakeword_audio_provider_;
 
+  /// The current connection state of the SDK.
+  avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::Status connection_status_;
+
   /// Whether a hold is currently occurring.
   bool is_hold_occurring_;
 

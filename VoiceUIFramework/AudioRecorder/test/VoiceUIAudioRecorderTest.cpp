@@ -96,7 +96,9 @@ class WakeWordMock : public WakeWordInterface {
     return expected_result_;
   }
   //Stop audio capture (LAB) once keyword is detected
-  virtual void StopAudioCapture(VoiceUIClientID client) {
+    virtual void StopAudioCapture(
+            VoiceUIClientID client,
+            StopCaptureResult capture_data) {
   }
   //shutdown wake word engine
   virtual void Shutdown() {

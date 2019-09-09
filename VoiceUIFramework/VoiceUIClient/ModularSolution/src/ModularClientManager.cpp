@@ -159,7 +159,6 @@ void ModularClientManager::IntentReceived(IntentManagerEvent intent, IntentManag
 
 void ModularClientManager::AppMessageReceived(AppMessage app_message) {
   syslog(LOG_DEBUG, "ModularClientManager::AppMessageReceived() = %s", AppMessageToString(app_message).c_str());
-  //TODO Implement handling for INTERNET UP and DOWN
 }
 
 bool ModularClientManager::Shutdown() {
@@ -225,7 +224,8 @@ void ModularClientManager::ASRCompleteResults(std::string result) {
 
   if (!wake_word_embedded_) {
     syslog(LOG_INFO, "ModularClientManager::ASRCompleteResults::STOP LAB CAPTURE");
-    wake_word_->StopAudioCapture(client_id_);
+        wake_word_->StopAudioCapture(client_id_,
+                voiceUIFramework::wakeword::StopCaptureResult::STOPCAPTURE_OK);
   }
 
   //stop recording from Audio Hal
@@ -255,7 +255,8 @@ void ModularClientManager::ASRError(std::string error) {
 
   if (!wake_word_embedded_) {
     syslog(LOG_INFO, "ModularClientManager::ASRError::STOP LAB CAPTURE");
-    wake_word_->StopAudioCapture(client_id_);
+        wake_word_->StopAudioCapture(client_id_,
+                voiceUIFramework::wakeword::StopCaptureResult::STOPCAPTURE_OK);
   }
 
   //stop recording from Audio Hal

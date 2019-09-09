@@ -37,6 +37,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #define AVSMANAGER_INCLUDE_AVSMANAGER_QTIAVSAPP_H_
 
 #include <arpa/inet.h>
+#include <curl/curl.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <ifaddrs.h>
@@ -194,6 +195,9 @@ class AVSManager : public FullClientManager {
   //Setup AVS SDK
   bool setUpSDK();
 
+  //Verify if there is internet connectivity
+  bool CheckForInternet();
+
   /**
    * Create an application media player.
    *
@@ -213,22 +217,12 @@ class AVSManager : public FullClientManager {
       const std::string& name,
       bool enableLiveMode = false);
 
-  //std::unique_ptr<authorization::cblAuthDelegate::SQLiteCBLAuthDelegateStorage> authDelegateStorage;
-
   /// The map of the adapters and their mediaPlayers.
   std::unordered_map<std::string, std::shared_ptr<avsCommon::utils::mediaPlayer::MediaPlayerInterface>> external_music_provider_mediaplayers_map_;
   /// The vector of mediaPlayers for the adapters.
   std::vector<std::shared_ptr<mediaPlayer::QTIMediaPlayer>> adapter_mediaplayers_;
 
   //AVS MediaPlayers
-#if 0
-  std::shared_ptr<MediaPlayer> speaker_mediaplayer_;
-  std::shared_ptr<MediaPlayer> audioplayer_mediaplayer_;
-  std::shared_ptr<MediaPlayer> alerts_mediaplayer_;
-  std::shared_ptr<MediaPlayer> notifications_mediaplayer_;
-  std::shared_ptr<MediaPlayer> bluetooth_mediaplayer_;
-  std::shared_ptr<MediaPlayer> ringtone_mediaplayer_;
-#endif
   std::shared_ptr<QTIMediaPlayer> speaker_mediaplayer_;
   std::shared_ptr<QTIMediaPlayer> audioplayer_mediaplayer_;
 
@@ -276,9 +270,6 @@ class AVSManager : public FullClientManager {
 
   //AVS onboarding cancel
   bool onboard_cancelled_;
-
-  //Internet status
-  bool internet_up_;
 
   //initialization lock
   bool initialization_lock_released_;

@@ -106,7 +106,9 @@ int WakewordDummyClient::StopRecognition() {
 int WakewordDummyClient::StopRecognition(VoiceUIClientID client_id) {
 }
 
-void WakewordDummyClient::StopAudioCapture(VoiceUIClientID client_id) {
+void WakewordDummyClient::StopAudioCapture(
+    VoiceUIClientID client_id,
+    StopCaptureResult capture_result) {
   //TODO must  StartRecognition again
 }
 
@@ -118,6 +120,10 @@ bool WakewordDummyClient::AddObserver(VoiceUIClientID client, std::shared_ptr<Wa
 }
 //Removes the client as wakeword observer
 bool WakewordDummyClient::RemoveObserver(VoiceUIClientID client) {
+  return true;
+}
+
+bool WakewordDummyClient::Feed(const std::vector<int> in) {
   return true;
 }
 

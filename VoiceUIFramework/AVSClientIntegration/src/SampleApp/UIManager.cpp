@@ -87,7 +87,7 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       syslog(LOG_INFO, " InteractionManager::onDialogUXStateChanged to IDLE ");
       //stop recording form ST Hal
       if (wakeword_engine_)
-        wakeword_engine_->StopAudioCapture(VoiceUIClientID::AVS_SOLUTION);
+        wakeword_engine_->StopAudioCapture(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::wakeword::StopCaptureResult::STOPCAPTURE_OK);
       //stop recording form Audio Hal
       if (audio_recorder_)
         audio_recorder_->StopRecording();
@@ -121,10 +121,16 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       std::cout << "InteractionManager::onDialogUXStateChanged to LISTENING " << std::endl;
       syslog(LOG_INFO, "InteractionManager::onDialogUXStateChanged to LISTENING ");
 
+      auto startOfSpeechTimestamp = std::chrono::steady_clock::now();
+
       //Get DOA information form ST HAL - Function not part of QSTHWInterface
       if (!(doaAngle = wakeword_engine_->GetDOADirection(VoiceUIClientID::AVS_SOLUTION))) {
         syslog(LOG_INFO, "InteractionManager::onDialogUXStateChanged Unable to get DOA, Default to 0");
       }
+
+      auto startOfSpeechTimestamp2 = std::chrono::steady_clock::now();
+      double elaspedTimeMs = std::chrono::duration<double, std::milli>(startOfSpeechTimestamp2 - startOfSpeechTimestamp).count();
+      syslog(LOG_DEBUG, "@@@@@@@@@@ InteractionManager::onDialogUXStateChanged() -  TIME (to read DOA) in MS =%lf", elaspedTimeMs);
 
       //Notify VoiceUI Manager new Solution Status
       if (client_observer_)
@@ -143,6 +149,10 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
       if (client_observer_) {
         client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent_2, intent_ext);
       }
+
+      auto startOfSpeechTimestamp3 = std::chrono::steady_clock::now();
+      double elaspedTotalTimeMs = std::chrono::duration<double, std::milli>(startOfSpeechTimestamp3 - startOfSpeechTimestamp).count();
+      syslog(LOG_DEBUG, "@@@@@@@@@@ InteractionManager::onDialogUXStateChanged() - TOTAL TIME (for ALL LED notification) in MS =%lf", elaspedTotalTimeMs);
     }
 
     if (avsCommon::sdkInterfaces::DialogUXStateObserverInterface::DialogUXState::SPEAKING == state) {
@@ -169,7 +179,7 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
 
       //stop recording form ST Hal
       if (wakeword_engine_)
-        wakeword_engine_->StopAudioCapture(VoiceUIClientID::AVS_SOLUTION);
+        wakeword_engine_->StopAudioCapture(VoiceUIClientID::AVS_SOLUTION, voiceUIFramework::wakeword::StopCaptureResult::STOPCAPTURE_OK);
       //stop recording form Audio Hal
       if (audio_recorder_)
         audio_recorder_->StopRecording();
@@ -268,6 +278,21 @@ void UIManager::onRequestAuthorization(const std::string& url, const std::string
     oss << "To authorize, browse to: '" << url << "' and enter the code: " << code;
     ConsolePrinter::prettyPrint(oss.str());
 
+    auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
+
+    //Update the database
+    if (voice_ui_config) {
+      //write code and URL result
+      if (voice_ui_config->Write<std::string>(code, voiceUIUtils::Keys::k_avs_authorization_code_) && voice_ui_config->Write<std::string>(url, voiceUIUtils::Keys::k_avs_authorization_url_)) {
+        ConsolePrinter::prettyPrint("DB is updated with Authorization code and URL");
+      } else {
+        //TODO:
+        ConsolePrinter::prettyPrint("Fatal Error, Unable to write to DB, Inconsistent");
+      }
+    } else {
+      ConsolePrinter::prettyPrint("Fatal Error, Unable to access Database");
+    }
+
     //TODO: CHECK if we still need it.
     //Send Autorization code to DisplayManager
     intent = IntentManagerEvent::DISPLAY_MANAGER_NOTIFICATION;
@@ -310,6 +335,21 @@ void UIManager::onAuthStateChange(AuthObserverInterface::State newState, AuthObs
         case AuthObserverInterface::State::REFRESHED: {
           ConsolePrinter::prettyPrint("Authorized!");
 
+          auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
+
+          //Update the database
+          if (voice_ui_config) {
+            //delete code and URL result
+            if (voice_ui_config->Write<std::string>("", voiceUIUtils::Keys::k_avs_authorization_code_) && voice_ui_config->Write<std::string>("", voiceUIUtils::Keys::k_avs_authorization_url_)) {
+              syslog(LOG_INFO, "DB is updated  : Delete Authorization code and URL");
+            } else {
+              //TODO:
+              syslog(LOG_ERR, "Fatal Error, Unable to write to DB, Inconsistent");
+            }
+          } else {
+            syslog(LOG_ERR, "Fatal Error, Unable to access Database");
+          }
+
           //Set LEDS to IDLE PATTERN to indicate that onboarding procedure is DONE.
           IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
           if (client_observer_)
@@ -325,7 +365,6 @@ void UIManager::onAuthStateChange(AuthObserverInterface::State newState, AuthObs
           }
 
           // Update Database
-          auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
           if (voice_ui_config) {
             //write conboarding result
             if (voice_ui_config->Write<bool>(true, voiceUIUtils::Keys::k_avs_onboarded_)) {
@@ -348,6 +387,21 @@ void UIManager::onAuthStateChange(AuthObserverInterface::State newState, AuthObs
         case AuthObserverInterface::State::EXPIRED: {
           ConsolePrinter::prettyPrint("AUTHORIZATION EXPIRED");
 
+          auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
+
+          //Update the database
+          if (voice_ui_config) {
+            //delete code and URL result
+            if (voice_ui_config->Write<std::string>("", voiceUIUtils::Keys::k_avs_authorization_code_) && voice_ui_config->Write<std::string>("", voiceUIUtils::Keys::k_avs_authorization_url_)) {
+              syslog(LOG_INFO, "DB is updated  : Delete Authorization code and URL");
+            } else {
+              //TODO:
+              syslog(LOG_ERR, "Fatal Error, Unable to write to DB, Inconsistent");
+            }
+          } else {
+            syslog(LOG_ERR, "Fatal Error, Unable to access Database");
+          }
+
           IntentManagerEvent intent_iot;
           intent_iot = IntentManagerEvent::ONBOARDING_ERROR;
           IntentManagerEventExtended intent_iot_ext;
@@ -358,6 +412,21 @@ void UIManager::onAuthStateChange(AuthObserverInterface::State newState, AuthObs
             client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent_iot, intent_iot_ext);
         } break;
         case AuthObserverInterface::State::UNRECOVERABLE_ERROR:
+
+          auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
+
+          //Update the database
+          if (voice_ui_config) {
+            //delete code and URL result
+            if (voice_ui_config->Write<std::string>("", voiceUIUtils::Keys::k_avs_authorization_code_) && voice_ui_config->Write<std::string>("", voiceUIUtils::Keys::k_avs_authorization_url_)) {
+              syslog(LOG_INFO, "DB is updated  : Delete Authorization code and URL");
+            } else {
+              //TODO:
+              syslog(LOG_ERR, "Fatal Error, Unable to write to DB, Inconsistent");
+            }
+          } else {
+            syslog(LOG_ERR, "Fatal Error, Unable to access Database");
+          }
 
           IntentManagerEvent intent_iot;
           intent_iot = IntentManagerEvent::ONBOARDING_ERROR;
@@ -578,6 +647,13 @@ void UIManager::tap() {
   //start recording from Audio Hal using ChannelIndex from STHAL
   if (audio_recorder_)
     audio_recorder_->StartRecording(0);
+}
+
+bool UIManager::checkConnectivity() {
+  if (connection_status_ == Status::CONNECTED)
+    return true;
+  else
+    return false;
 }
 
 void UIManager::restartSVA() {

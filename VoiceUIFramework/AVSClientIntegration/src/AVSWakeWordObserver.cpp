@@ -80,7 +80,7 @@ AVSWakeWordObserver::~AVSWakeWordObserver() {
   syslog(LOG_INFO, "------AVSWakeWordObserver Destructor called");
 }
 
-void AVSWakeWordObserver::ObserverAdded() {
+WakewordCallbackRc AVSWakeWordObserver::ObserverAdded() {
   syslog(LOG_DEBUG, "AVSWakeWordObserver::ObserverAdded");
 
   //Creating compatible audio format for AVS
@@ -89,21 +89,23 @@ void AVSWakeWordObserver::ObserverAdded() {
   compatible_audio_format_.numChannels = NUM_CHANNELS;
   compatible_audio_format_.endianness = alexaClientSDK::avsCommon::utils::AudioFormat::Endianness::LITTLE;
   compatible_audio_format_.encoding = alexaClientSDK::avsCommon::utils::AudioFormat::Encoding::LPCM;
+
+  return WakewordCallbackRc::WW_CB_OK;
 }
 
-void AVSWakeWordObserver::ObserverRemoved() {
+WakewordCallbackRc AVSWakeWordObserver::ObserverRemoved() {
   syslog(LOG_DEBUG, "AVSWakeWordObserver::ObserverRemoved");
-  return;
+  return WakewordCallbackRc::WW_CB_OK;
 }
 
-void AVSWakeWordObserver::StartRecognitionComplete() {
+WakewordCallbackRc AVSWakeWordObserver::StartRecognitionComplete() {
   syslog(LOG_DEBUG, "AVSWakeWordObserver::StartRecognitionComplete");
-  return;
+  return WakewordCallbackRc::WW_CB_OK;
 }
 
-void AVSWakeWordObserver::OnNewVoiceBufferReceived(void* buf, size_t size) {
+WakewordCallbackRc AVSWakeWordObserver::OnNewVoiceBufferReceived(void* buf, size_t size) {
   //TODO: Platform Independent size_t conversion to uint - loss less
-  syslog(LOG_DEBUG, "AVSWakeWordObserver::OnNewVoiceBuffer - Received buffer size =%d\n", (int)size);
+  //syslog(LOG_DEBUG, "AVSWakeWordObserver::OnNewVoiceBuffer - Received buffer size =%d\n", (int)size);
 
   // write to AVS inputStream
   audioBufferWriter_->write(buf, size / 2);
@@ -115,9 +117,10 @@ void AVSWakeWordObserver::OnNewVoiceBufferReceived(void* buf, size_t size) {
       fflush(log_filename_);
     }
   }
+  return WakewordCallbackRc::WW_CB_OK;
 }
 
-void AVSWakeWordObserver::OnKeywordDetected(voiceUIFramework::wakeword::KwdDetectionResults res) {
+WakewordCallbackRc AVSWakeWordObserver::OnKeywordDetected(voiceUIFramework::wakeword::KwdDetectionResults res) {
   syslog(LOG_DEBUG, "AVSWakeWordObserver::OnKeywordDetected - *** ALEXA WAKEWORD ***");
 
   //Acquire AVS lock
@@ -126,22 +129,20 @@ void AVSWakeWordObserver::OnKeywordDetected(voiceUIFramework::wakeword::KwdDetec
 
   // restart Audio Stream
   if (create_kw_lab_stream() != 0) {
-    syslog(LOG_ERR,
-        "AVSWakeWordObserver::OnKeywordDetected - create_kw_lab_stream() - FAILED");
+    syslog(LOG_ERR, "AVSWakeWordObserver::OnKeywordDetected - create_kw_lab_stream() - FAILED");
   }
 
   //open dump file
   if (voicedump_enable_) {
     std::string filepath = std::string(voicedump_path_ + "/voiceDumpAVS");
     syslog(LOG_INFO, "AVSWakeWordObserver::OnKeywordDetected() - Voice Dump path: %s - %s", voicedump_path_.c_str(), filepath.c_str());
-    std::cout << "$$$$$$$$$$$ PATH = " << filepath.c_str() << std::endl;
     log_filename_ = fopen(filepath.c_str(), "wb");
   }
 
   auto temp_client = client_.lock();
   if (temp_client) {
     // Report to AVS in samples not Bytes
-    //
+
     alexaClientSDK::avsCommon::avs::AudioInputStream::Index aipBegin = std::round(res.keyword_start_index_ / WORD_SIZE);
     alexaClientSDK::avsCommon::avs::AudioInputStream::Index aipEnd = std::round(res.keyword_end_index_ / WORD_SIZE);
 
@@ -155,28 +156,43 @@ void AVSWakeWordObserver::OnKeywordDetected(voiceUIFramework::wakeword::KwdDetec
     alexaClientSDK::capabilityAgents::aip::AudioProvider wakeWordAudioProvider(stream_, compatible_audio_format_,
         alexaClientSDK::capabilityAgents::aip::ASRProfile::NEAR_FIELD, wakeAlwaysReadable, wakeCanOverride, wakeCanBeOverridden);
 
+    //Check if there is a keyword associated to detection
+    if (!res.keyword.compare("")) {
+      res.keyword = "ALEXA";
+    }
+
     // TODO(ACSDK-1976): We need to take into consideration the keyword duration.
     auto startOfSpeechTimestamp = std::chrono::steady_clock::now();
-    startRecognition = (temp_client->notifyOfWakeWord(wakeWordAudioProvider, aipBegin, aipEnd, "ALEXA", startOfSpeechTimestamp)).get();
-    std::cout << "#@@@@@@@@@@@@@# ############# Indices - Start= " << aipBegin << " - END= " << aipEnd << std::endl;
+    startRecognition = (temp_client->notifyOfWakeWord(
+                            wakeWordAudioProvider,
+                            aipBegin,
+                            aipEnd,
+                            res.keyword,
+                            startOfSpeechTimestamp))
+                           .get();
+
+    syslog(LOG_DEBUG, "AVSWakeWordObserver::OnKeywordDetected - Keyword = %s - Indices: Start= %lld - End= %lld", res.keyword.c_str(), aipBegin, aipEnd);
 
     //Restart ST Hal Keyword Recognition and bring Audio input processor to IDLE state if it fails to send Recognize Event.
     if (startRecognition == false) {
       syslog(LOG_ERR, "AVSWakeWordObserver::onKeyWordDetected - startRecognition  FAILED !!!!!");
       //Stop LAB because AVS was not able to initiate use case.
-      wakeword_->StopAudioCapture(VoiceUIClientID::AVS_SOLUTION);
+      wakeword_->StopAudioCapture(VoiceUIClientID::AVS_SOLUTION,
+          voiceUIFramework::wakeword::StopCaptureResult::STOPCAPTURE_FAIL);
       //Stop AVS current activity (audio input processor)
       temp_client->stopForegroundActivity();
+      return WakewordCallbackRc::WW_CB_ERR;
     }
   }
+  return WakewordCallbackRc::WW_CB_OK;
 }
 
-void AVSWakeWordObserver::StopRecognitionComplete() {
+WakewordCallbackRc AVSWakeWordObserver::StopRecognitionComplete() {
   syslog(LOG_DEBUG, "AVSWakeWordObserver::StopRecognitionComplete");
-  return;
+  return WakewordCallbackRc::WW_CB_OK;
 }
 
-void AVSWakeWordObserver::StopAudioCaptureComplete() {
+WakewordCallbackRc AVSWakeWordObserver::StopAudioCaptureComplete() {
   syslog(LOG_DEBUG, "AVSWakeWordObserver::StopAudioCaptureComplete");
   //close dumpfile
   if (voicedump_enable_) {
@@ -185,7 +201,8 @@ void AVSWakeWordObserver::StopAudioCaptureComplete() {
       log_filename_ = nullptr;
     }
   }
-  return;
+
+  return WakewordCallbackRc::WW_CB_OK;
 }
 
 int AVSWakeWordObserver::create_kw_lab_stream() {
@@ -213,9 +230,11 @@ int AVSWakeWordObserver::create_kw_lab_stream() {
   return result;
 }
 
-void AVSWakeWordObserver::SoundTriggerDataReceived(voiceUIFramework::wakeword::SoundTriggerData type, int value) {
+WakewordCallbackRc AVSWakeWordObserver::SoundTriggerDataReceived(
+    voiceUIFramework::wakeword::SoundTriggerData type,
+    int value) {
   syslog(LOG_DEBUG, "AVSWakeWordObserver::SoundTriggerDataReceived %s  : %d\n", SoundTriggerDataToString(type).c_str(), value);
-  return;
+  return WakewordCallbackRc::WW_CB_OK;
 }
 
 }  // namespace avsManager

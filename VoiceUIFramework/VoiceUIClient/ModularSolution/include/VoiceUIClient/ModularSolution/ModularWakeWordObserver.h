@@ -51,6 +51,8 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 namespace voiceUIFramework {
 namespace voiceUIClient {
 
+using namespace voiceUIFramework::wakeword;
+
 class ModularWakewordObserver : public voiceUIFramework::wakeword::WakeWordCallBackInterface {
  public:
   ModularWakewordObserver(std::shared_ptr<ASRInterface> asr_client);
@@ -58,22 +60,25 @@ class ModularWakewordObserver : public voiceUIFramework::wakeword::WakeWordCallB
 
   /* WakeWordCallBackInterface */
   // Observer client is added Successfully (Sound model Loaded Successfully)
-  void ObserverAdded();
+    WakewordCallbackRc ObserverAdded();
   // Observer client is removed Successfully (Sound model Unloaded Successfully)
-  void ObserverRemoved();
+    WakewordCallbackRc ObserverRemoved();
   // Recognition is scheduled, STHAL is recognising keywords of this client
-  void StartRecognitionComplete();
+    WakewordCallbackRc StartRecognitionComplete();
   // Callback to transfer LAB Data from Buffers in WakeWord to the client
-  void OnNewVoiceBufferReceived(void* buf, size_t size);
+    WakewordCallbackRc OnNewVoiceBufferReceived(void* buf, size_t size);
   // Callback to notify detection of keyword
-  void OnKeywordDetected(voiceUIFramework::wakeword::KwdDetectionResults res);
+    WakewordCallbackRc OnKeywordDetected(
+            voiceUIFramework::wakeword::KwdDetectionResults res);
   // Callback to notify Stop Recognition
-  void StopRecognitionComplete();
+    WakewordCallbackRc StopRecognitionComplete();
   // Callback to notify Stop Audio Capture
-  void StopAudioCaptureComplete();
+    WakewordCallbackRc StopAudioCaptureComplete();
 
   // Call back to notify doa or channel Index
-  void SoundTriggerDataReceived(voiceUIFramework::wakeword::SoundTriggerData type, int value);
+    WakewordCallbackRc SoundTriggerDataReceived(
+            voiceUIFramework::wakeword::SoundTriggerData type,
+            int value);
 
  private:
   //ASR Client

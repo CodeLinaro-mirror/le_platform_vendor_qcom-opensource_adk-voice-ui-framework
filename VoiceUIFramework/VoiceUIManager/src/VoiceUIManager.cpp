@@ -37,8 +37,6 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #include <VoiceUIManager/VoiceUIManager.h>
 
-#define HOST_ADDR_AMAZON "www.developer.amazon.com"
-
 //TODO: Orignally need to around 5sec
 //Decreased to make unit tests faster
 //TODO: Need to use compile flags to distinguish settngs for unit tests and application
@@ -91,8 +89,7 @@ VoiceUIManager::VoiceUIManager()
 //Thread object is initialised in constructor,But started here
 //This is to allow complete construction of VUI Manager object
 void VoiceUIManager::Start() {
-  //Start the  wait for network thread
-  internet_monitor_thread_ = std::thread(&VoiceUIManager::CheckForInternetLoop, this);
+  syslog(LOG_INFO, "VoiceUIManager::Start()");
 }
 
 VoiceUIManager::~VoiceUIManager() {
@@ -504,46 +501,6 @@ void VoiceUIManager::AddNotificationObserver(std::shared_ptr<NotificationObserve
   if (!notification_observer_list_.insert(notification_observer).second) {
     syslog(LOG_ERR, "VoiceUIManager::AddNotificationObserver - duplicate notification Observer - FAIL.");
   }
-}
-
-//Regularly updates the client on Intenet status
-
-void VoiceUIManager::CheckForInternetLoop() {
-  syslog(LOG_INFO, "VoiceUIManager::CheckForInternetLoop Thread Entry");
-
-  CURL *curl = NULL;
-  CURLcode ret;
-
-  curl = curl_easy_init();
-  if (curl) {
-    //TODO: Imagine if Amazon Server is down, but all others working :-)
-    curl_easy_setopt(curl, CURLOPT_URL, HOST_ADDR_AMAZON);
-    curl_easy_setopt(curl, CURLOPT_VERBOSE, 0);
-
-    //Do not get the Body
-    //TODO: Add write call back that redirects contents to syslog if there is error
-    curl_easy_setopt(curl, CURLOPT_NOBODY, 1);
-
-    //Check periodically
-    do {
-      //Check every 5 seconds - Customizable for Unit tests
-      std::this_thread::sleep_for(std::chrono::milliseconds(internet_check_interval_));
-
-      ret = curl_easy_perform(curl);
-      if (ret == CURLE_OK) {
-        //Send INTERNET_UP
-        this->SendMessageToClient(AppMessage::INTERNET_UP);
-      } else {
-        //Send INTERNET_DOWN
-        this->SendMessageToClient(AppMessage::INTERNET_DOWN);
-      }
-
-    } while (!this->stop_internet_monitor_thread);
-
-    curl_easy_cleanup(curl);
-  }
-
-  syslog(LOG_INFO, "VoiceUIManager::CheckForInternetLoop Thread Exit");
 }
 
 void VoiceUIManager::Shutdown() {

@@ -55,7 +55,17 @@ void InteractionManager::changeSetting(const std::string& key, const std::string
 void InteractionManager::tap() {
   syslog(LOG_INFO, " InteractionManager::tap() - Sending event to UI Manager ");
   executor_.submit([this]() {
-    userinterface_manager_->tap();
+    syslog(LOG_INFO, " InteractionManager::tap()");
+
+    //if internet connection is not UP stop current activity
+    if (userinterface_manager_->checkConnectivity()) {
+      syslog(LOG_INFO, " InteractionManager::tap() - Execute UIManager TAP");
+      userinterface_manager_->tap();
+    } else {
+      syslog(LOG_INFO, " InteractionManager::tap() - Internet not available- Stop current activity");
+      auto tempM_client = avs_client_.lock();
+      tempM_client->stopForegroundActivity();
+    }
   });
 }
 

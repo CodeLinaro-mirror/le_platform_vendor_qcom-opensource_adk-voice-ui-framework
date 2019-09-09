@@ -72,13 +72,17 @@ typedef union {
 // Paratmeterized Constructors for the client/session data
 pa_qst_session_data::pa_qst_session_data(
     VoiceUIClientID client, std::shared_ptr<WakeWordCallBackInterface> observer)
-    : observer_client(observer), counter(0), clientid(client), num_kws(1), ses_handle(0), loaded(false), started(false), stopcapture(false), pa_qst_event(NULL), rc_config(NULL), target_channel_idx(-1), target_doa_idx(-1) {
+    : observer_client(observer), counter(0), clientid(client), num_kws(1), ses_handle(0), loaded(false), started(false), stopcapture(false), pa_qst_event(NULL), rc_config(NULL), target_channel_idx(-1), target_doa_idx(-1), request_stop_in_progress_{false} {
   syslog(LOG_DEBUG,
       "Thread %x    +++++++pa_qst_session_data Constructor called ",
       std::this_thread::get_id());
   sm_file_path = get_soundmodel_path();
 
   if (clientid == VoiceUIClientID::AVS_SOLUTION) {
+    //Check if AVS keyword has a Second Stage on ARM
+    auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
+    has_second_stage_ = voice_ui_config->ReadWithDefault<bool>(true, voiceUIUtils::Keys::k_avs_has_arm_second_stage_);
+
     // Get all the configurable paramters from the database
     kw_buffer_duration_in_ms = get_kw_buffer_duration_in_ms();
     // We need confidence level info(2nd stage SVA Confidence Levels and
@@ -87,12 +91,16 @@ pa_qst_session_data::pa_qst_session_data(
     // Configure both stage 1 and stage 2 confidence levels
     stage1_cnf_level = get_first_stage_confidence_level();
     stage2_cnf_level = get_second_stage_confidence_level();
+
   } else {
     // For all other clients
     kw_buffer_duration_in_ms = 0;
     generic_payload_size = 0;
     stage1_cnf_level = get_first_stage_confidence_level();
     stage2_cnf_level = 0;
+
+    //Set Keyword Second Stage on ARM FALSE for other clients
+    has_second_stage_ = false;
   }
   vendor_uuid = qc_uuid;
 }
@@ -123,7 +131,6 @@ void pa_qst_session_data::log_session_data() {
 //
 // SingleTon Getter Function
 //
-
 
 std::shared_ptr<QSTHWClient> QSTHWClient::Get() {
   getlck.lock();
@@ -410,13 +417,15 @@ bool QSTHWClient::pa_process_add_observer(SessionDataPtr &session_data) {
     }
     // CNN stitched Sound models
 
-    // COMMENT BELOW FOR STAGE 1 and Make changes to db file to pick right sound model
-    conf_levels->num_sound_models++;
-    i++;
-    sm_levels = (struct sound_model_conf_levels *)&conf_levels->conf_levels[i];
-    sm_levels->sm_id = SM_ID_SVA_CNN;
-    sm_levels->num_kw_levels = session_data->num_kws;
-    sm_levels->kw_levels[0].kw_level = session_data->stage2_cnf_level;
+    //CONFIGURE IF SECOND STAGE IS AVAILABE OR NOT TODO:: generic_payload_size needs to be ZERO for stage 1 only
+    if (!session_data->has_second_stage_) {
+      conf_levels->num_sound_models++;
+      i++;
+      sm_levels = (struct sound_model_conf_levels *)&conf_levels->conf_levels[i];
+      sm_levels->sm_id = SM_ID_SVA_CNN;
+      sm_levels->num_kw_levels = session_data->num_kws;
+      sm_levels->kw_levels[0].kw_level = session_data->stage2_cnf_level;
+    }
 
     opaque_ptr += sizeof(struct opaque_param_header) + sizeof(struct confidence_levels_info);
 
@@ -503,6 +512,7 @@ void QSTHWClient::pa_process_detection_event(SessionDataPtr &session_data,
   kwd_result.keyword_start_index_ = -1;
   kwd_result.keyword_end_index_ = -1;
   kwd_result.detection_count_ = ++session_data->counter;
+  kwd_result.keyword = "";
 
   syslog(LOG_INFO,
       "QSTHWClient::pa_process_detection_event():: %s detection count %d ", ClientIDToString(session_data->clientid).c_str(),
@@ -641,6 +651,12 @@ void QSTHWClient::pa_process_detection_event(SessionDataPtr &session_data,
 
   syslog(LOG_DEBUG, "--QSTHWClient::pa_process_detection_event()");
 }
+
+bool QSTHWClient::Feed(const std::vector<int> in) {
+  syslog(LOG_ERR, "No implementation");
+  return true;
+}
+
 // Capture Lab data
 void QSTHWClient::pa_capture_lab_data(SessionDataPtr &session_data) {
   int ret = 0;
@@ -690,13 +706,21 @@ void QSTHWClient::pa_capture_lab_data(SessionDataPtr &session_data) {
 
   // while all bytes are read capture and send lab data to obsever client
   while (session_data->stopcapture != true) {
-    pa_qst_read_buffer(pa_qst_handle, ses_handle, (unsigned char *)buffer,
+    size_t bytes_read = pa_qst_read_buffer(pa_qst_handle, ses_handle, (unsigned char *)buffer,
         bytes);
-    // Pass the buffer to the observer client
-    // Note Observer client copies the buffer (doesnt free/propagate it)
-    session_data->observer_client->OnNewVoiceBufferReceived(buffer, bytes);
-    cur_bytes_read += bytes;
-    memset(buffer, 0, bytes);
+
+    if (bytes_read > 0) {
+      //WWE Stage 2 on ARM
+      if (session_data->has_second_stage_) {
+        session_data->wwe_stage2_client_->PumdAudio(buffer, bytes);
+      } else {
+        // Pass the buffer to the observer client
+        // Note Observer client copies the buffer (doesnt free/propagate it)
+        session_data->observer_client->OnNewVoiceBufferReceived(buffer, bytes);
+      }
+      cur_bytes_read += bytes;
+      memset(buffer, 0, bytes);
+    }
   }
 
   syslog(LOG_INFO, "bytes read %d\n", cur_bytes_read);
@@ -728,8 +752,15 @@ void QSTHWClient::pa_event_handler_thread(int index) {
   if (session_data->pa_qst_event) {
     KwdDetectionResults res;
     pa_process_detection_event(session_data, res);
-    // Signal Keyword detection to the clients
-    session_data->observer_client->OnKeywordDetected(res);
+
+    if (session_data->has_second_stage_) {
+      //start WWE second Stage on ARM session
+      session_data->wwe_stage2_client_->start(res);
+    } else {
+      // Signal Keyword detection to the clients
+      session_data->observer_client->OnKeywordDetected(res);
+    }
+
     if (session_data->pa_qst_event->phrase_event.common.capture_available) {
       syslog(LOG_INFO, "capture LAB data\n");
       pa_capture_lab_data(session_data);
@@ -907,7 +938,7 @@ bool QSTHWClient::pa_process_start_recognition(SessionDataPtr &session_data) {
   syslog(LOG_DEBUG,
       "Thread %x    ++QSTHWClient::pa_process_start_recognition()",
       std::this_thread::get_id());
-  syslog(LOG_INFO, "ses state %d\n", session_data->started);
+  syslog(LOG_INFO, "session state %d\n", session_data->started);
 
   // Reset
   session_data->stopcapture = false;
@@ -987,7 +1018,7 @@ bool QSTHWClient::pa_process_get_data(SoundTriggerData type,
 bool QSTHWClient::pa_process_stop_recognition(SessionDataPtr &session_data) {
   syslog(LOG_DEBUG, "Thread %x    ++QSTHWClient::pa_process_stop_recognition()",
       std::this_thread::get_id());
-  syslog(LOG_INFO, "ses state %d\n", session_data->started);
+  syslog(LOG_INFO, "session state %d\n", session_data->started);
 
   auto status =
       pa_qst_stop_recognition(pa_qst_handle, session_data->ses_handle);
@@ -1075,7 +1106,7 @@ void QSTHWClient::LoadWakeWordDatabase() {
   QSTHWClient::global_wakeword_params.insert(
       std::pair<std::string, std::string>(
           voiceUIUtils::Keys::k_avs_sound_model_,
-          voice_ui_config ? voice_ui_config->ReadWithDefault<std::string>("/data/voice-ui-framework/sm3_gmm_0703_cnn_jan08_Alexa.uim", voiceUIUtils::Keys::k_avs_sound_model_) : "/data/voice-ui-framework/sm3_gmm_0703_cnn_jan08_Alexa.uim"));
+          voice_ui_config ? voice_ui_config->ReadWithDefault<std::string>("/data/voice-ui-framework/alexa_gmm_VT_up40.uim", voiceUIUtils::Keys::k_avs_sound_model_) : "/data/voice-ui-framework/alexa_gmm_VT_up40.uim"));
 
   // First Stage Confidence Level - AVS
   QSTHWClient::global_wakeword_params.insert(
@@ -1244,6 +1275,30 @@ bool QSTHWClient::AddObserver(
       // if (api_syncronous_)
       // ret = future_func.get();
       // else
+      if (client_data_map_[index] != nullptr) {
+        if (client_data_map_[index]->has_second_stage_) {
+          //Create WWE Second Stage on ARM
+#ifdef BUILD_AVS_WWE
+          client_data_map_[index]->wwe_stage2_client_ = std::make_shared<voiceUIFramework::wakeword::avs::AVSWWEStage2>();
+          if (!client_data_map_[index]->wwe_stage2_client_->Initialize()) {
+            syslog(LOG_ERR, "QSTHWClient::AddObserver - Unable to Initialize Stage 2 on ARM");
+            return false;
+          }
+          if (!client_data_map_[index]->wwe_stage2_client_->ConfigureStage2Callbacks(observer, shared_from_this())) {
+            syslog(LOG_ERR, "QSTHWClient::AddObserver - Unable to configure callbacks for Stage 2");
+            return false;
+          }
+#else
+          syslog(LOG_ERR,
+              "QSTHWClient::AddObserver - AVS WWE Engine solution not compiled - Fail to initialize AVS WWE");
+          // Free the unique ptr
+          client_data_map_.at(index).reset();
+          client_data_map_.erase(index);
+          return false;
+#endif
+        }
+      }
+
       ret = true;
     } break;
     default: {
@@ -1252,7 +1307,7 @@ bool QSTHWClient::AddObserver(
     } break;
   }
 
-  syslog(LOG_INFO, "--3QSTHWClient::AddObserver - Client: %s Size %d",
+  syslog(LOG_INFO, "---QSTHWClient::AddObserver - Client: %s Size %d",
       ClientIDToString(client_id).c_str(), client_data_map_.size());
   return ret;
 }
@@ -1358,8 +1413,8 @@ int QSTHWClient::StartRecognition() {
   return 0;
 }
 
-// TODO: Is this really required?
 void QSTHWClient::KeywordRecognized() {
+  //TODO: REMOVE
 }
 
 // TODO:
@@ -1541,17 +1596,22 @@ int QSTHWClient::StopRecognition() {
   return 0;
 }
 
-void QSTHWClient::StopAudioCapture(VoiceUIClientID client_id) {
+void QSTHWClient::StopAudioCapture(
+    VoiceUIClientID client_id,
+    StopCaptureResult capture_result) {
   std::lock_guard<std::mutex> lock(wakeword_mutex_);
   syslog(LOG_DEBUG, "Thread %x    ++QSTHWClient::StopAudioCapture()",
       std::this_thread::get_id());
   syslog(LOG_INFO, "QSTHWClient::StopAudioCapture - Client: %s",
       ClientIDToString(client_id).c_str());
+
   if (client_data_map_.empty()) {
     syslog(LOG_INFO, "QSTHWClient::StopAudioCapture - No Clients Added");
     return;
   }
   auto index = ClientIDToIndex(client_id);
+  syslog(LOG_INFO, "QSTHWClient::StopAudioCapture - Client ID: %d", ClientIDToIndex(client_id));
+
   auto client_data_ = client_data_map_.find(index);
   if (client_data_ == client_data_map_.end()) {
     syslog(LOG_INFO,
@@ -1560,6 +1620,13 @@ void QSTHWClient::StopAudioCapture(VoiceUIClientID client_id) {
         ClientIDToString(client_id).c_str());
     return;
   }
+
+  if (client_data_map_.at(index)->request_stop_in_progress_) {
+    syslog(LOG_DEBUG, "Thread %x    ++QSTHWClient::StopAudioCapture() - STOP already being processed IGNORE request",
+        std::this_thread::get_id());
+    return;
+  }
+
   // Check if client had already stopped or never started?
   if (!client_data_map_.at(index)->started) {
     syslog(LOG_INFO,
@@ -1578,21 +1645,37 @@ void QSTHWClient::StopAudioCapture(VoiceUIClientID client_id) {
     client_data_map_.at(index)->log_session_data();
     return;
   }
+
+  //initiate STOP LAB request
+  client_data_map_.at(index)->request_stop_in_progress_ = true;
   // Signal Capture thread to exit
-  std::thread t([&, index] {
+  std::thread t([&, index, client_id] {
     client_data_map_.at(index)->stopcapture = true;
     // Wait for Capture thread
     if (client_data_map_.at(index)->pa_event_cb_thread_.joinable()) {
+      syslog(LOG_DEBUG, "Thread %x - QSTHWClient::StopAudioCapture() - INSIDE THREAD TO STOP LAB",
+          std::this_thread::get_id());
+
       client_data_map_.at(index)->pa_event_cb_thread_.join();
       syslog(LOG_INFO,
           "QSTHWClient::StopAudioCapture - Joining a previous callback "
-          "thread of %s",
-          ClientIDToString(client_id).c_str());
+          "thread of %s (ID=%d)",
+          ClientIDToString(client_id).c_str(), ClientIDToIndex(client_id));
     }
     // Notify client that audio capture is complete
     client_data_map_.at(index)->observer_client->StopAudioCaptureComplete();
+
+    if (client_data_map_.at(index)->has_second_stage_) {
+      //Stop 3P Stage2 WWE session
+      client_data_map_.at(index)->wwe_stage2_client_->stop();
+    }
+    //initiate STOP LAB request executed
+    client_data_map_.at(index)->request_stop_in_progress_ = false;
   });
   t.detach();
+
+  syslog(LOG_DEBUG, "Thread %x    --QSTHWClient::StopAudioCapture()",
+      std::this_thread::get_id());
   return;
 }
 

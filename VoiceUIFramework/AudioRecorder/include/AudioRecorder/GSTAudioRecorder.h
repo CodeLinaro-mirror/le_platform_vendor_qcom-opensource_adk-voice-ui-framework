@@ -57,6 +57,12 @@ extern "C" {
 
 #endif
 
+#ifndef BASEMACHINE_IPQx
+  #define PULSE_SRC_DEVICE "regular-builtin-mic"
+#else /*Cypress*/
+  #define PULSE_SRC_DEVICE "low-latency0.2"
+#endif
+
 struct AudioProp {
   /* No cof audio Channels*/
   guint8 channels;

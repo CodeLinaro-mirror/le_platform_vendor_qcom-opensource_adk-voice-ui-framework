@@ -86,7 +86,10 @@ class UIManager
 
   void onDialogUXStateChanged(DialogUXState state) override;
 
+  // @name ConnectionStatusObserverInterface Functions
+  /// @{
   void onConnectionStatusChanged(const Status status, const ChangedReason reason) override;
+  /// }
 
   void onSettingChanged(const std::string& key, const std::string& value) override;
 
@@ -190,6 +193,9 @@ class UIManager
 
   //QTI Tap to start interaction
   void tap();
+
+  //check connectivity status
+  bool checkConnectivity();
 
   //Starts recognition
   void setMicrophoneOn();
