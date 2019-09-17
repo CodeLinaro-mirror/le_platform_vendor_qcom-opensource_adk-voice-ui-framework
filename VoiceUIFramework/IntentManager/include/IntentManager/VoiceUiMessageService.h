@@ -76,12 +76,14 @@ class VoiceUIMessageService {
     return !s[off] ? 5381 : (IpcSignalHash(s, off + 1) * 33) ^ s[off];
   }
   bool Start();
+
+  adk::msg::AdkMessageService message_service_;
  private:
   // Send events to ADK IPC BUS
   void SendAdkMessage(const adk::msg::AdkMessage msg);
 
   std::map<IntentManagerEvent, adk::msg::AdkMessage::AdkMsgCase> intent_to_adk_message_map_;
-  adk::msg::AdkMessageService message_service_;
+
 
   // ADK IntentManager namespace for IPC message
   // const std::string voiceui_namespace_ = "voiceui-intent";
@@ -99,7 +101,6 @@ class VoiceUIMessageService {
 
   // Reference for VoiceUIManager to broadcast events received from ADK-IPC
   std::shared_ptr<IntentObserver> intent_observer_;
-
 };
 }  // namespace voiceUIIntentManager
 }  // namespace voiceUIFramework

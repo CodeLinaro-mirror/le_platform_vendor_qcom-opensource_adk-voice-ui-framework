@@ -1,4 +1,4 @@
-/* Copyright (c) 2018, The Linux Foundation. All rights reserved.
+/* Copyright (c) 2018-2019, The Linux Foundation. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -33,223 +33,227 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
  *    description
  ***************************************************************/
 
-#include <iostream>
+#include <IntentManager/IPCDefines.h>
+#include <IntentManager/IntentManagerEvent.h>
+#include <IntentManager/VoiceUIIntentManagerIPC.h>
+#include <IntentManager/VoiceUiMessageService.h>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <functional>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
-
-#include <IntentManager/IPCDefines.h>
-#include <IntentManager/VoiceUIIntentManagerIPC.h>
-#include "VoiceUIIntentManagerMockSender.h"
-#include "adk/ipc/servicefactory.h"
-#include "adk/ipc/servicelistener.h"
+#include "adk/log.h"
 #include "gtest/gtest.h"
 
-using std::string;
 using namespace voiceUIFramework::voiceUIIntentManager;
-using namespace voiceUIFramework::voiceUIIntentManagerMocks;
 
 namespace {
 
-using adk::ipc::Emitter;
-
-class VoiceUIIntentManagerMock : public VoiceUIIntentManagerIPC {
- public:
-  // Redefine Configure based on TestIntent
-  virtual int Configure();
-};
-
-int VoiceUIIntentManagerMock::Configure() {
-  // Testing receive, dont start the send
-  ipc_receiver_ = adk::ipc::resolve_service_on_bus<adk::ipc::Service, IPCReceiver>();
-  // Launch a ADK connection for this service
-  thread_ipc_ = std::move(std::thread{[this]() {
-    ipc_receiver_->LaunchConnection();
-  }});
-  return 0;
-}
-
 class IntentObserverMock : public IntentObserver {
  public:
-  IntentObserverMock()
-      : is_intent_received(false) {
-  }
-  std::vector<IntentManagerEvent> intent_received_list;
-  IntentManagerEventExtended intent_ext_received;
-
-  bool is_intent_received;
-  // Receive intents received by Voice UI IntentManager
-  virtual void IntentReceived(IntentManagerEvent &intent);
-  virtual void IntentReceived(IntentManagerEvent &intent, IntentManagerEventExtended &intent_ext);
-};
-
-// The fixture for testing class VoiceUIIntentManager.
-class VoiceUIIntentManagerTest : public ::testing::Test {
- protected:
-  VoiceUIIntentManagerTest() {
-    syslog(LOG_INFO, "VoiceUIIntentManagerTest Constructor");
-    // You can do set-up work for each test here.
+  IntentObserverMock() {
+    is_intent_received = false;
   }
 
-  virtual ~VoiceUIIntentManagerTest() {
-    // You can do clean-up work that doesn't throw exceptions here.
-  }
-
-  std::shared_ptr<VoiceUIIntentManagerMock> intent_mgr_;
-  std::shared_ptr<IntentObserverMock> intent_observer_;
-
-  virtual void SetUp() {
-    // Do Nothing
-    if (!intent_mgr_) {
-      intent_mgr_ = std::make_shared<VoiceUIIntentManagerMock>();
-      intent_observer_ = std::make_shared<IntentObserverMock>();
+  void WaitForIntent() {
+    if (!is_intent_received.load()) {
+      std::unique_lock<std::mutex> lck(mtx);
+      cv.wait(lck);
+      is_intent_received = false;
     }
   }
 
-  virtual void TearDown() {
-    // Do not Teardown
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    intent_mgr_->Shutdown();
+  virtual void IntentReceived(IntentManagerEvent &intent) {
+    is_intent_received = true;
+    cv.notify_one();
+    std::string intentStr = IntentManagerEventToString(intent);
+    ADK_LOG_INFO("IntentObserverMock::IntentReceived - Intent: %s", intentStr.c_str());
+    intent_recieved = intentStr;
+  }
+
+  virtual void IntentReceived(IntentManagerEvent &intent, IntentManagerEventExtended &intent_ext) {
+    is_intent_received = true;
+    cv.notify_one();
+    std::string intentStr = IntentManagerEventToString(intent);
+    ADK_LOG_INFO("IntentObserverMock::IntentReceivedExtended - Intent: %s", intentStr.c_str());
+    intent_recieved = intentStr;
+    intent_ext_recieved = intent_ext;
+  }
+
+  std::string intent_recieved;
+  IntentManagerEventExtended intent_ext_recieved;
+
+ private:
+  std::mutex mtx;
+  std::condition_variable cv;
+  std::atomic<bool> is_intent_received{false};
+};
+
+class VoiceUIIntentManagerIPCExtended : public VoiceUIIntentManagerIPC {
+ public:
+  VoiceUIIntentManagerIPCExtended() {
+    if (Configure())
+      ADK_LOG_ERROR("Message SERVICES Init Failed\n");
+  }
+
+  void SendAdkMessage(const adk::msg::AdkMessage cmd) {
+    ADK_LOG_INFO("ADK Message to be sent: %s", cmd.DebugString().c_str());
+    voiceui_message_service_.message_service_.Send(cmd);
   }
 };
 
-// Mock Functions
-void IntentObserverMock::IntentReceived(IntentManagerEvent &intent) {
-  is_intent_received = true;
-  std::string intentStr = IntentManagerEventToString(intent);
-  syslog(LOG_INFO, "IntentObserverMock::IntentReceived - Intent: %s",
-      intentStr.c_str());
-  intent_received_list.push_back(intent);
-}
+class VoiceUIIntentManagerTest : public ::testing::Test {
+ public:
+ protected:
+  virtual void SetUp() {
+    intent_observer_ = std::make_shared<IntentObserverMock>();
+  }
 
-void IntentObserverMock::IntentReceived(IntentManagerEvent &intent, IntentManagerEventExtended &intent_ext) {
-  is_intent_received = true;
-  std::string intentStr = IntentManagerEventToString(intent);
-  syslog(LOG_INFO, "IntentObserverMock::IntentReceivedExtended - Intent: %s",
-      intentStr.c_str());
-  intent_received_list.push_back(intent);
-  intent_ext_received = intent_ext;
-}
+  virtual void TearDown() {
+  }
 
-// Single Test to be run to verify
-// All intents received are correct
-// Wrong intents are not received
-// order of Intents Received is preserved
+  VoiceUIIntentManagerIPCExtended extended_ipc_;
+  std::shared_ptr<IntentObserverMock> intent_observer_;
+};
 
 TEST_F(VoiceUIIntentManagerTest, MethodTestReceive) {
-  syslog(LOG_INFO, "\n");
-  syslog(LOG_INFO, "VoiceUIIntentManagerTest::MethodTestReceive - START");
+  extended_ipc_.AddObserver(intent_observer_);
 
-  intent_mgr_->Configure();
-  // Add Intent Observer to get intents received from Intent Manager
-  intent_mgr_->AddObserver(intent_observer_);
-
-  std::this_thread::sleep_for(std::chrono::milliseconds(100));
-
-  // Start the mock sender
-  auto mockS = adk::ipc::announce_service_on_bus<adk::ipc::Service,
-      GtestMockSenderService>();
-  // Launch a ADK IPC connection for this service
-  ASSERT_EQ(true, mockS->LaunchConnection());
-
-  // Edit GtestMockSenderService::GtestMockSenderService to add more intents(valid ones)
-  // Note that sender fires the signal every 100ms so that functionality is tested independent of
-  // thread scheduling
-
-  mockS->GtestMockSenderWaitForDbus();
-  std::vector<GtestMockSenderService::SenderTestData>::iterator it;
-  for (it = mockS->messageSignals.begin();
-       it != mockS->messageSignals.end(); ++it) {
-    mockS->GtestMockSenderEmitMessageSignal(it->a0, it->a1, it->name, it->value);
-    // Wait for event to get processed
-    std::this_thread::sleep_for(std::chrono::milliseconds(500));
-    // Check the intent received and validate against expected intent
-    ASSERT_EQ(intent_observer_->intent_received_list.at(0), it->Intent);
-    intent_observer_->intent_received_list.pop_back();
+  {
+    adk::msg::AdkMessage message;
+    auto message_case = message.mutable_voiceui_tap_avs();
+    extended_ipc_.SendAdkMessage(message);
+    intent_observer_->WaitForIntent();
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    ASSERT_EQ(strcmp("TAP BUTTON COMMAND AVS", intent_observer_->intent_recieved.c_str()), 0);
   }
 
-  // Test for Invalid signals
-  // There should not be a call back on to intent observer interface
-
-  intent_observer_->is_intent_received = false;
-  mockS->GtestMockSenderEmitMessageSignal("unknown", "unknown", "unknown", "unknown");
-  std::this_thread::sleep_for(std::chrono::milliseconds(500));
-  ASSERT_EQ(false, intent_observer_->is_intent_received);
-
-  intent_observer_->is_intent_received = false;
-  mockS->GtestMockSenderEmitMessageSignal("unknown", "pressed", VARIANT_NAME_BUTTON_ID, VARIANT_VALUE_BUTTON_VOLUP);
-  std::this_thread::sleep_for(std::chrono::milliseconds(500));
-  ASSERT_EQ(false, intent_observer_->is_intent_received);
-
-  intent_observer_->is_intent_received = false;
-  mockS->GtestMockSenderEmitMessageSignal("Button", "pressed", "unknown", VARIANT_VALUE_BUTTON_VOLUP);
-  std::this_thread::sleep_for(std::chrono::milliseconds(500));
-  ASSERT_EQ(false, intent_observer_->is_intent_received);
-
-  // Test for Order of Signals (to benchmark scheduling issues
-  // There should not be a call back on to intent observer interface
-  for (it = mockS->messageSignals.begin();
-       it != mockS->messageSignals.end(); ++it) {
-    mockS->GtestMockSenderEmitMessageSignal(it->a0, it->a1, it->name, it->value);
+  {
+    adk::msg::AdkMessage message;
+    auto message_case = message.mutable_voiceui_tap_qcasr();
+    extended_ipc_.SendAdkMessage(message);
+    intent_observer_->WaitForIntent();
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    ASSERT_EQ(strcmp("TAP BUTTON COMMAND QCASR", intent_observer_->intent_recieved.c_str()), 0);
   }
-  //Allow time for dbus threads to terminate
-  std::this_thread::sleep_for(std::chrono::milliseconds(1000));
 
-  // Check the intent received and validate against expected intent
-  unsigned i = 0;
-  for (it = mockS->messageSignals.begin();
-       it != mockS->messageSignals.end(); ++it) {
-    ASSERT_EQ(intent_observer_->intent_received_list.at(i), it->Intent);
-    i++;
+  {
+    adk::msg::AdkMessage message;
+    auto message_case = message.mutable_voiceui_start_onboarding();
+    extended_ipc_.SendAdkMessage(message);
+    intent_observer_->WaitForIntent();
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    ASSERT_EQ(strcmp("ONBOARDING REQUESTED", intent_observer_->intent_recieved.c_str()), 0);
   }
-  intent_observer_->intent_received_list.clear();
 
-  // Test Extended Intents i.e. Intents with Body
-  // IntentManagerEvent::VOL_UPDATED_EVENT
-  intent_observer_->is_intent_received = false;
-  intent_observer_->intent_received_list.clear();
+  {
+    adk::msg::AdkMessage message;
+    auto message_case = message.mutable_voiceui_delete_credential();
+    extended_ipc_.SendAdkMessage(message);
+    intent_observer_->WaitForIntent();
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    ASSERT_EQ(strcmp("DELETE_CREDENTIAL", intent_observer_->intent_recieved.c_str()), 0);
+  }
 
-  mockS->GtestMockSenderEmitMessageSignal(4.5);
-  std::this_thread::sleep_for(std::chrono::milliseconds(500));
-  ASSERT_EQ(true, intent_observer_->is_intent_received);
-  ASSERT_EQ(intent_observer_->intent_received_list.at(0), IntentManagerEvent::VOL_UPDATED_EVENT);
-  intent_observer_->intent_received_list.pop_back();
+  {
+    adk::msg::AdkMessage message;
+    auto message_case = message.mutable_audio_volume_updated();
+    message_case->set_volume(0.5);
+    extended_ipc_.SendAdkMessage(message);
+    intent_observer_->WaitForIntent();
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    ASSERT_EQ(strcmp("VOLUME UPDATED EVENT", intent_observer_->intent_recieved.c_str()), 0);
+    ASSERT_EQ(0.5, intent_observer_->intent_ext_recieved.value_double_1);
+  }
 
-  ASSERT_EQ(4.5, intent_observer_->intent_ext_received.value_double_1);
+  {
+    adk::msg::AdkMessage message;
+    auto message_case = message.mutable_audio_mute_updated();
+    message_case->set_mute(true);
+    extended_ipc_.SendAdkMessage(message);
+    intent_observer_->WaitForIntent();
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    ASSERT_EQ(strcmp("MUTE UPDATED EVENT", intent_observer_->intent_recieved.c_str()), 0);
+    ASSERT_EQ(true, intent_observer_->intent_ext_recieved.bool_state_1);
+  }
 
-  // IntentManagerEvent::MUTE_UPDATED_EVENT
-  intent_observer_->is_intent_received = false;
-  intent_observer_->intent_received_list.clear();
+  {
+    adk::msg::AdkMessage message;
+    auto message_case = message.mutable_voiceui_status();
+    message_case->set_client("AVS");
+    message_case->set_status(true);
+    extended_ipc_.SendAdkMessage(message);
+    intent_observer_->WaitForIntent();
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    ASSERT_EQ(strcmp("VOICEUI STATUS", intent_observer_->intent_recieved.c_str()), 0);
+    ASSERT_EQ("AVS", intent_observer_->intent_ext_recieved.str_1);
+    ASSERT_EQ(true, intent_observer_->intent_ext_recieved.bool_state_1);
+  }
 
-  mockS->GtestMockSenderEmitMessageSignal(true);
-  std::this_thread::sleep_for(std::chrono::milliseconds(500));
-  ASSERT_EQ(true, intent_observer_->is_intent_received);
-  ASSERT_EQ(intent_observer_->intent_received_list.at(0), IntentManagerEvent::MUTE_UPDATED_EVENT);
-  intent_observer_->intent_received_list.pop_back();
+  {
+    adk::msg::AdkMessage message;
+    auto message_case = message.mutable_voiceui_status();
+    message_case->set_client("CORTANA");
+    message_case->set_status(false);
+    extended_ipc_.SendAdkMessage(message);
+    intent_observer_->WaitForIntent();
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    ASSERT_EQ(strcmp("VOICEUI STATUS", intent_observer_->intent_recieved.c_str()), 0);
+    ASSERT_EQ("CORTANA", intent_observer_->intent_ext_recieved.str_1);
+    ASSERT_EQ(false, intent_observer_->intent_ext_recieved.bool_state_1);
+  }
 
-  ASSERT_EQ(true, intent_observer_->intent_ext_received.bool_state);
+  {
+    adk::msg::AdkMessage message;
+    auto message_case = message.mutable_voiceui_set_default_client();
+    message_case->set_client("GVA");
+    extended_ipc_.SendAdkMessage(message);
+    intent_observer_->WaitForIntent();
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    ASSERT_EQ(strcmp("SET DEFAULT CLIENT", intent_observer_->intent_recieved.c_str()), 0);
+    ASSERT_EQ("GVA", intent_observer_->intent_ext_recieved.str_1);
+  }
 
-  intent_observer_->is_intent_received = false;
-  intent_observer_->intent_received_list.clear();
+  /*{
+    adk::msg::AdkMessage message;
+    auto message_case = message.mutable_voiceui_avs_locale();
+    message_case->set_locale("");
+    extended_ipc_.SendAdkMessage(message);
+    intent_observer_->WaitForIntent();
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    ASSERT_EQ(strcmp("SET AVS LOCALE", intent_observer_->intent_recieved.c_str()), 0);
+    ASSERT_EQ("", intent_observer_->intent_ext_recieved.str_1);
+  }
 
-  mockS->GtestMockSenderEmitMessageSignal(false);
-  std::this_thread::sleep_for(std::chrono::milliseconds(500));
-  ASSERT_EQ(true, intent_observer_->is_intent_received);
-  ASSERT_EQ(intent_observer_->intent_received_list.at(0), IntentManagerEvent::MUTE_UPDATED_EVENT);
-  intent_observer_->intent_received_list.pop_back();
+  {
+    adk::msg::AdkMessage message;
+    auto message_case = message.mutable_voiceui_set_modular_client_props();
+    message_case->set_path("");
+    message_case->set_language("");
+    message_case->set_asr("");
+    message_case->set_nlu("");
+    message_case->set_tts("");
+    extended_ipc_.SendAdkMessage(message);
+    intent_observer_->WaitForIntent();
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    ASSERT_EQ(strcmp("SET MODULAR CLIENT PROPS", intent_observer_->intent_recieved.c_str()), 0);
+  }
 
-  ASSERT_EQ(false, intent_observer_->intent_ext_received.bool_state);
-
-  syslog(LOG_INFO, "\n");
-  syslog(LOG_INFO, "VoiceUIIntentManagerTest::MethodTestReceive - END");
+  {
+    adk::msg::AdkMessage message;
+    auto message_case = message.mutable_audio_mic_mute_updated();
+    message_case->set_mute(true);
+    extended_ipc_.SendAdkMessage(message);
+    intent_observer_->WaitForIntent();
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    ASSERT_EQ(strcmp("MIC MUTE UPDATED EVENT", intent_observer_->intent_recieved.c_str()), 0);
+    ASSERT_EQ(true, intent_observer_->intent_ext_recieved.bool_state_1);
+  }*/
 }
-// TODO(kshriniv): Dont define further tests as we cant launch a service again
-// Alternative : try fork()
 
 }  // namespace
-
-int main(int argc, char **argv) {
-  ::testing::InitGoogleTest(&argc, argv);
-  return RUN_ALL_TESTS();
-}

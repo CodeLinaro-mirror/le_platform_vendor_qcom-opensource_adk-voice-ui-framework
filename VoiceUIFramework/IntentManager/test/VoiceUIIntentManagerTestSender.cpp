@@ -1,4 +1,4 @@
-/* Copyright (c) 2018, The Linux Foundation. All rights reserved.
+/* Copyright (c) 2018-2019, The Linux Foundation. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -33,441 +33,284 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
  *    description
  ***************************************************************/
 
-#include <iostream>
+#include <atomic>
+#include <condition_variable>
+#include <functional>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
-
+#include "IntentManager/IPCDefines.h"
+#include "IntentManager/IntentManagerEvent.h"
 #include "IntentManager/VoiceUIIntentManagerIPC.h"
-#include "VoiceUIIntentManagerMockReceiver.h"
+#include "adk/log.h"
 #include "gtest/gtest.h"
 
-using std::string;
 using namespace voiceUIFramework::voiceUIIntentManager;
-using namespace voiceUIFramework::voiceUIIntentManagerMocks;
 
-namespace {
-
-class VoiceUIIntentManagerMock : public VoiceUIIntentManagerIPC {
+class VoiceUIIntentManagerIPCExtended : public VoiceUIIntentManagerIPC {
  public:
-  // Redefine Configure based on TestIntent
-  virtual int Configure();
-};
-
-int VoiceUIIntentManagerMock::Configure() {
-  ipc_sender_ = adk::ipc::announce_service_on_bus<adk::ipc::Service, IPCSender>();
-  // Launch a ADK connection for this service
-  ipc_sender_->LaunchConnection();
-  return 0;
-}
-
-// The fixture for testing class VoiceUIIntentManager.
-class VoiceUIIntentManagerTest : public ::testing::Test {
- protected:
-  VoiceUIIntentManagerTest() {
-    syslog(LOG_INFO, "VoiceUIIntentManagerTest Constructor");
-    // You can do set-up work for each test here.
+  ~VoiceUIIntentManagerIPCExtended() {
+    extended_ipc_ = NULL;
   }
 
-  virtual ~VoiceUIIntentManagerTest() {
-    // You can do clean-up work that doesn't throw exceptions here.
+  static VoiceUIIntentManagerIPCExtended *GetInstance() {
+    if (!extended_ipc_)
+      extended_ipc_ = new VoiceUIIntentManagerIPCExtended();
+
+    return extended_ipc_;
   }
 
-  std::shared_ptr<VoiceUIIntentManagerMock> intent_mgr_;
-
-  virtual void SetUp() {
-    // Do Nothing
-    if (!intent_mgr_) {
-      intent_mgr_ = std::make_shared<VoiceUIIntentManagerMock>();
+  void WaitForAdkMessage() {
+    if (!ready.load()) {
+      std::unique_lock<std::mutex> lck(mtx);
+      cv.wait(lck);
+      ready = false;
     }
   }
 
-  virtual void TearDown() {
-    // Do not Teardown
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    intent_mgr_->Shutdown();
+  void AdkMessageHandler(adk::msg::AdkMessage &command) {
+    ADK_LOG_DEBUG("AdkMessage has been received with argument: %s", command.DebugString().c_str());
+    ready = true;
+    cv.notify_one();
+    msg = command;
+  }
+
+  void SubscribeForMessage(adk::msg::AdkMessage::AdkMsgCase message_case) {
+    ADK_LOG_INFO("VoiceUIIntentManagerIPCExtended::SubscribeForMessage");
+    auto it = adk::msg::msg_name_to_oneof_id.begin();
+
+    for (; it != adk::msg::msg_name_to_oneof_id.end(); it++) {
+      if (it->second == message_case)
+        break;
+    }
+
+    if (it == adk::msg::msg_name_to_oneof_id.end()) {
+      ADK_LOG_ERROR("Not able to find Message Case provided %d\n", message_case);
+      return;
+    }
+
+    voiceui_message_service_.message_service_.Subscribe(message_case,
+        std::bind(&VoiceUIIntentManagerIPCExtended::AdkMessageHandler, this, std::placeholders::_1));
+  }
+
+  adk::msg::AdkMessage msg;
+
+ private:
+  std::mutex mtx;
+  std::condition_variable cv;
+  std::atomic<bool> ready{false};
+  static VoiceUIIntentManagerIPCExtended *extended_ipc_;
+
+  VoiceUIIntentManagerIPCExtended() {
+    if (Configure())
+      ADK_LOG_ERROR("Message SERVICES Init Failed\n");
   }
 };
 
-// Single test that sends intended mesages from IntentManager
-// Validation is via the payload received by the mock receiver
+VoiceUIIntentManagerIPCExtended *VoiceUIIntentManagerIPCExtended::extended_ipc_ = NULL;
 
-TEST_F(VoiceUIIntentManagerTest, MethodTestSend) {
-  syslog(LOG_INFO, "\n");
-  syslog(LOG_INFO, "VoiceUIIntentManagerTest::MethodTestSend - START");
+class VoiceUIIntentManagerTest : public ::testing::Test {
+ public:
+ protected:
+  virtual void SetUp() {
+  }
 
-  IntentManagerEvent intent;
-  intent_mgr_->Configure();
-  std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  virtual void TearDown() {
+  }
+};
 
-  // Instantiate a IntentIPCManager. Passing a bus pointer (wrapper to access DBus functionality for internal purposes).
-  auto mockReceiver = adk::ipc::resolve_service_on_bus<adk::ipc::Service, GtestMockReceiver>();
+TEST_F(VoiceUIIntentManagerTest, MethodTestSendLEDIntents) {
+  VoiceUIIntentManagerIPCExtended *extended_ipc = extended_ipc->GetInstance();
+  // LED Intents
+  extended_ipc->SubscribeForMessage(adk::msg::AdkMessage::kVoiceuiStatusIdle);
+  IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_IDLE;
+  extended_ipc->SendIntent(intent);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kVoiceuiStatusIdle, extended_ipc->msg.adk_msg_case());
 
-  std::thread thread_ipc_ = std::move(std::thread{[mockReceiver]() {
-    mockReceiver->LaunchConnection();
-  }});
-
-  //Wait for test receiver to register for signal handlers
-  mockReceiver->GtestMockReceiverWaitForDbus();
-
-  intent = IntentManagerEvent::LED_PATTERN_IDLE;
-  intent_mgr_->SendIntent(intent);
-
-  //Waifor message to be received by the Rx Thread of the test
-  mockReceiver->GtestMockReceiverWaitForDbus();
-
-  ASSERT_STREQ(NAMESPACE_VOICEUI, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  //signal namme
-  ASSERT_STREQ(SIGNAL_LED_STATUS_IDLE, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-
-  //Process message signal received for the match
-  //Signal owner name
-  //ASSERT_STREQ(NAMESPACE_LED_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  //signal namme
-  //ASSERT_STREQ(SIGNAL_LED_START_PATTERN, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-  //Variants
-  //auto name_value_map = std::get<2>(mockReceiver->last_message_signal_payload);
-  //ASSERT_NE(name_value_map.find(VARIANT_NAME_GROUP), name_value_map.end());
-  //ASSERT_NE(name_value_map.find(VARIANT_NAME_PATTERN), name_value_map.end());
-  //ASSERT_STREQ("1", name_value_map.at(VARIANT_NAME_GROUP).as<std::string>().c_str());
-  //ASSERT_STREQ("1", name_value_map.at(VARIANT_NAME_PATTERN).as<std::string>().c_str());
-
+  extended_ipc->SubscribeForMessage(adk::msg::AdkMessage::kVoiceuiStatusListening);
   intent = IntentManagerEvent::LED_PATTERN_LISTENING;
-  intent_mgr_->SendIntent(intent);
+  extended_ipc->SendIntent(intent);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kVoiceuiStatusListening, extended_ipc->msg.adk_msg_case());
 
-  //Waifor message to be received by the Rx Thread of the test
-  mockReceiver->GtestMockReceiverWaitForDbus();
+  extended_ipc->SubscribeForMessage(adk::msg::AdkMessage::kVoiceuiStatusThinking);
+  intent = IntentManagerEvent::LED_PATTERN_THINKING;
+  extended_ipc->SendIntent(intent);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kVoiceuiStatusThinking, extended_ipc->msg.adk_msg_case());
 
-  ASSERT_STREQ(NAMESPACE_VOICEUI, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  //signal namme
-  ASSERT_STREQ(SIGNAL_LED_STATUS_LISTENING, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-
-  //Process message signal received for the match
-  //Signal owner name
-  //ASSERT_STREQ(NAMESPACE_LED_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  //signal namme
-  //ASSERT_STREQ(SIGNAL_LED_START_PATTERN, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-  //Variants
-  //name_value_map = std::get<2>(mockReceiver->last_message_signal_payload);
-  //ASSERT_NE(name_value_map.find(VARIANT_NAME_GROUP), name_value_map.end());
-  //ASSERT_NE(name_value_map.find(VARIANT_NAME_PATTERN), name_value_map.end());
-  //ASSERT_STREQ("1", name_value_map.at(VARIANT_NAME_GROUP).as<std::string>().c_str());
-  //ASSERT_STREQ("2", name_value_map.at(VARIANT_NAME_PATTERN).as<std::string>().c_str());
-
+  extended_ipc->SubscribeForMessage(adk::msg::AdkMessage::kVoiceuiStatusSpeaking);
   intent = IntentManagerEvent::LED_PATTERN_SPEAKING;
-  intent_mgr_->SendIntent(intent);
+  extended_ipc->SendIntent(intent);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kVoiceuiStatusSpeaking, extended_ipc->msg.adk_msg_case());
 
-  //Waifor message to be received by the Rx Thread of the test
-  mockReceiver->GtestMockReceiverWaitForDbus();
+  extended_ipc->SubscribeForMessage(adk::msg::AdkMessage::kVoiceuiStatusSpeechDone);
+  intent = IntentManagerEvent::LED_PATTERN_SPEECH_DONE;
+  extended_ipc->SendIntent(intent);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kVoiceuiStatusSpeechDone, extended_ipc->msg.adk_msg_case());
 
-  ASSERT_STREQ(NAMESPACE_VOICEUI, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  //signal namme
-  ASSERT_STREQ(SIGNAL_LED_STATUS_SPEAKING, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
+  /*extended_ipc->SubscribeForMessage(adk::msg::AdkMessage::kVoiceuiStatusIdle);
+  intent = IntentManagerEvent::LED_PATTERN_ONBOARDING;
+  extended_ipc->SendIntent(intent);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kVoiceuiStatusIdle, extended_ipc->msg.adk_msg_case());*/
 
-  //Process message signal received for the match
-  //Signal owner name
-  //ASSERT_STREQ(NAMESPACE_LED_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  //signal namme
-  //ASSERT_STREQ(SIGNAL_LED_START_PATTERN, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-  //Variants
-  //name_value_map = std::get<2>(mockReceiver->last_message_signal_payload);
-  //ASSERT_NE(name_value_map.find(VARIANT_NAME_GROUP), name_value_map.end());
-  //ASSERT_NE(name_value_map.find(VARIANT_NAME_PATTERN), name_value_map.end());
-  //ASSERT_STREQ("1", name_value_map.at(VARIANT_NAME_GROUP).as<std::string>().c_str());
-  //ASSERT_STREQ("3", name_value_map.at(VARIANT_NAME_PATTERN).as<std::string>().c_str());
+  extended_ipc->SubscribeForMessage(adk::msg::AdkMessage::kVoiceuiStatusAlert);
+  intent = IntentManagerEvent::LED_PATTERN_ALERT;
+  extended_ipc->SendIntent(intent);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kVoiceuiStatusAlert, extended_ipc->msg.adk_msg_case());
+}
 
-  //Test Sending of Absolute Volume Intent
-  intent = IntentManagerEvent::SET_VOLUME_ABSOLUTE;
+TEST_F(VoiceUIIntentManagerTest, MethodTestSendVolumeMuteIntents) {
+  VoiceUIIntentManagerIPCExtended *extended_ipc = extended_ipc->GetInstance();
+  // VolumeMute Intents
+  extended_ipc->SubscribeForMessage(adk::msg::AdkMessage::kAudioVolumeUp);
+  IntentManagerEvent intent = IntentManagerEvent::INCREASE_VOLUME;
   IntentManagerEventExtended intent_ext;
-  intent_ext.value_double_1 = .45;
+  intent_ext.value_double_2 = 0.2;
+  extended_ipc->SendIntent(intent, intent_ext);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kAudioVolumeUp, extended_ipc->msg.adk_msg_case());
+  ASSERT_EQ(0.2, extended_ipc->msg.audio_volume_up().step());
 
-  intent_mgr_->SendIntent(intent, intent_ext);
+  extended_ipc->SubscribeForMessage(adk::msg::AdkMessage::kAudioVolumeDown);
+  intent = IntentManagerEvent::DECREASE_VOLUME;
+  intent_ext.value_double_2 = 0.2;
+  extended_ipc->SendIntent(intent, intent_ext);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kAudioVolumeDown, extended_ipc->msg.adk_msg_case());
+  ASSERT_EQ(0.2, extended_ipc->msg.audio_volume_down().step());
 
-  //Waifor message to be received by the Rx Thread of the test
-  mockReceiver->GtestMockReceiverWaitForDbus();
+  extended_ipc->SubscribeForMessage(adk::msg::AdkMessage::kAudioVolumeSet);
+  intent = IntentManagerEvent::SET_VOLUME_ABSOLUTE;
+  intent_ext.value_double_1 = 0.45;
+  extended_ipc->SendIntent(intent, intent_ext);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kAudioVolumeSet, extended_ipc->msg.adk_msg_case());
+  ASSERT_EQ(0.45, extended_ipc->msg.audio_volume_set().value());
 
-  //Process message signal received for the match
-  //Signal owner name
-  ASSERT_STREQ(NAMESPACE_AUDIO_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  //signal namme
-  ASSERT_STREQ(SIGNAL_AUDIO_VOLUME_SET, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-  //Variants
-  auto name_value_map = std::get<2>(mockReceiver->last_message_signal_payload);
-  ASSERT_NE(name_value_map.find(VARIANT_NAME_VALUE), name_value_map.end());
-  EXPECT_DOUBLE_EQ(0.45, name_value_map.at(VARIANT_NAME_VALUE).as<double>());
+  extended_ipc->SubscribeForMessage(adk::msg::AdkMessage::kAudioMuteToggle);
+  intent = IntentManagerEvent::TOGGLE_MUTE_STATE;
+  extended_ipc->SendIntent(intent);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kAudioMuteToggle, extended_ipc->msg.adk_msg_case());
 
-  //Relative Volume Increase with no Step Specified
-  intent = IntentManagerEvent::INCREASE_VOLUME;
-  intent_mgr_->SendIntent(intent);
-  //Waifor message to be received by the Rx Thread of the test
-  mockReceiver->GtestMockReceiverWaitForDbus();
-  //Process message signal received for the match
-  //Signal owner name
-  ASSERT_STREQ(NAMESPACE_AUDIO_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  //signal namme
-  ASSERT_STREQ(SIGNAL_AUDIO_VOLUME_UP, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-  //Variants
-  name_value_map = std::get<2>(mockReceiver->last_message_signal_payload);
-  ASSERT_NE(name_value_map.find(VARIANT_NAME_STEP), name_value_map.end());
-  ASSERT_EQ(VARIANT_VALUE_STEP_VOLUME, name_value_map.at(VARIANT_NAME_STEP).as<double>());
+  extended_ipc->SubscribeForMessage(adk::msg::AdkMessage::kAudioMuteSet);
+  intent = IntentManagerEvent::SET_MUTE_STATE;
+  intent_ext.bool_state_1 = true;
+  extended_ipc->SendIntent(intent, intent_ext);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kAudioMuteSet, extended_ipc->msg.adk_msg_case());
+  ASSERT_EQ(true, extended_ipc->msg.audio_mute_set().mute());
 
-  //Relative Volume Increase with Step Specified by client
-  intent = IntentManagerEvent::INCREASE_VOLUME;
-  intent_ext.value_double_1 = 0.2;
+  intent_ext.bool_state_1 = false;
+  extended_ipc->SendIntent(intent, intent_ext);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kAudioMuteSet, extended_ipc->msg.adk_msg_case());
+  ASSERT_EQ(false, extended_ipc->msg.audio_mute_set().mute());
+}
 
-  intent_mgr_->SendIntent(intent, intent_ext);
+TEST_F(VoiceUIIntentManagerTest, MethodTestSendPlaybackControlIntents) {
+  VoiceUIIntentManagerIPCExtended *extended_ipc = extended_ipc->GetInstance();
+  // PlaybackControl Intents
+  extended_ipc->SubscribeForMessage(adk::msg::AdkMessage::kAudioTrackPlay);
+  IntentManagerEvent intent = IntentManagerEvent::START_PLAYBACK;
+  extended_ipc->SendIntent(intent);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kAudioTrackPlay, extended_ipc->msg.adk_msg_case());
 
-  //Waifor message to be received by the Rx Thread of the test
-  mockReceiver->GtestMockReceiverWaitForDbus();
+  extended_ipc->SubscribeForMessage(adk::msg::AdkMessage::kAudioTrackStop);
+  intent = IntentManagerEvent::STOP_PLAYBACK;
+  extended_ipc->SendIntent(intent);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kAudioTrackStop, extended_ipc->msg.adk_msg_case());
 
-  //Process message signal received for the match
-  //Signal owner name
-  ASSERT_STREQ(NAMESPACE_AUDIO_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  //signal namme
-  ASSERT_STREQ(SIGNAL_AUDIO_VOLUME_UP, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-  //Variants
-  name_value_map = std::get<2>(mockReceiver->last_message_signal_payload);
-  ASSERT_NE(name_value_map.find(VARIANT_NAME_STEP), name_value_map.end());
-  ASSERT_EQ(0.2, name_value_map.at(VARIANT_NAME_STEP).as<double>());
+  extended_ipc->SubscribeForMessage(adk::msg::AdkMessage::kAudioTrackNext);
+  intent = IntentManagerEvent::PLAY_NEXT_TRACK;
+  extended_ipc->SendIntent(intent);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kAudioTrackNext, extended_ipc->msg.adk_msg_case());
 
-  //Test Sending of Light Intent - target on/off
+  extended_ipc->SubscribeForMessage(adk::msg::AdkMessage::kAudioTrackPrevious);
+  intent = IntentManagerEvent::PLAY_PREVIOUS_TRACK;
+  extended_ipc->SendIntent(intent);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kAudioTrackPrevious, extended_ipc->msg.adk_msg_case());
 
-  intent = IntentManagerEvent::SET_LIGHT_STATE;
+  extended_ipc->SubscribeForMessage(adk::msg::AdkMessage::kAudioTrackPause);
+  intent = IntentManagerEvent::PAUSE_PLAYBACK;
+  extended_ipc->SendIntent(intent);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kAudioTrackPause, extended_ipc->msg.adk_msg_case());
+
+  extended_ipc->SubscribeForMessage(adk::msg::AdkMessage::kAudioTrackPlayPauseToggle);
+  intent = IntentManagerEvent::TOGGLE_PLAY_PAUSE;
+  extended_ipc->SendIntent(intent);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kAudioTrackPlayPauseToggle, extended_ipc->msg.adk_msg_case());
+}
+
+TEST_F(VoiceUIIntentManagerTest, MethodTestSendZigbeeIntents) {
+  VoiceUIIntentManagerIPCExtended *extended_ipc = extended_ipc->GetInstance();
+  // Zigbee Intents
+  extended_ipc->SubscribeForMessage(adk::msg::AdkMessage::kConnectivityZigbeeSetGroupOnOffState);
+  IntentManagerEvent intent = IntentManagerEvent::SET_LIGHT_STATE;
+  IntentManagerEventExtended intent_ext;
   intent_ext.ts.target = "kitchen";
   intent_ext.ts.state = "off";
+  extended_ipc->SendIntent(intent, intent_ext);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kConnectivityZigbeeSetGroupOnOffState, extended_ipc->msg.adk_msg_case());
+  ASSERT_EQ(strcmp("kitchen", extended_ipc->msg.connectivity_zigbee_set_group_on_off_state().group().c_str()), 0);
+  ASSERT_EQ(false, extended_ipc->msg.connectivity_zigbee_set_group_on_off_state().state());
 
-  intent_mgr_->SendIntent(intent, intent_ext);
-
-  //Waifor message to be received by the Rx Thread of the test
-  mockReceiver->GtestMockReceiverWaitForDbus();
-
-  //Process message signal received for the match
-  //Signal owner name
-  //ASSERT_STREQ(NAMESPACE_VOICEUI, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  //signal namme
-  //ASSERT_STREQ(SIGNAL_VOICEUI_EVENT, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-  //Variants
-  //name_value_map = std::get<2>(mockReceiver->last_message_signal_payload);
-  //ASSERT_NE(name_value_map.find(VARIANT_NAME_MESSAGE), name_value_map.end());
-  //auto string_to_compare = intent_ext.ts.target + " lights " + intent_ext.ts.state;
-  //ASSERT_STREQ(string_to_compare.c_str(), name_value_map.at(VARIANT_NAME_MESSAGE).as<std::string>().c_str());
-
-  //Waifor message to be received by the Rx Thread of the test
-  //mockReceiver->GtestMockReceiverWaitForDbus();
-
-  ASSERT_STREQ(NAMESPACE_CONNECITVITY_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  //signal namme
-  ASSERT_STREQ(SIGNAL_SET_ZIGBEE_LIGHT_STATE, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-  //Variants
-  name_value_map = std::get<2>(mockReceiver->last_message_signal_payload);
-  ASSERT_NE(name_value_map.find(VARIANT_NAME_TARGET), name_value_map.end());
-  ASSERT_NE(name_value_map.find(VARIANT_NAME_STATE), name_value_map.end());
-  ASSERT_STREQ("kitchen", name_value_map.at(VARIANT_NAME_TARGET).as<std::string>().c_str());
-  ASSERT_STREQ("off", name_value_map.at(VARIANT_NAME_STATE).as<std::string>().c_str());
-
-  //Test Sending of Thermostat Intent - on/off
-
+  extended_ipc->SubscribeForMessage(adk::msg::AdkMessage::kConnectivityZigbeeSetDeviceOnOffState);
   intent = IntentManagerEvent::SET_CONTROL_DEVICE_STATE;
   intent_ext.ts.target = "thermostat";
   intent_ext.ts.state = "on";
+  extended_ipc->SendIntent(intent, intent_ext);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kConnectivityZigbeeSetDeviceOnOffState, extended_ipc->msg.adk_msg_case());
+  ASSERT_EQ(strcmp("thermostat", extended_ipc->msg.connectivity_zigbee_set_device_on_off_state().name().c_str()), 0);
+  ASSERT_EQ(true, extended_ipc->msg.connectivity_zigbee_set_device_on_off_state().state());
 
-  intent_mgr_->SendIntent(intent, intent_ext);
+  /*extended_ipc->SubscribeForMessage(adk::msg::AdkMessage::kConnectivityZigbeeSetDeviceTemperature);
+  IntentManagerEvent intent = IntentManagerEvent::SET_THERMOSTAT_STATE_ABSOLUTE;
+  IntentManagerEventExtended intent_ext;
+  intent_ext.ts.target = "thermostat";
+  intent_ext.ts.state = "on";
+  extended_ipc->SendIntent(intent, intent_ext);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kConnectivityZigbeeSetDeviceTemperature, extended_ipc->msg.adk_msg_case());
+  ASSERT_EQ(strcmp("thermostat", extended_ipc->msg.connectivity_zigbee_set_device_temperature().name().c_str()), 0);
+  ASSERT_EQ(true, extended_ipc->msg.connectivity_zigbee_set_device_temperature().temperature());*/
 
-  //Waifor message to be received by the Rx Thread of the test
-  mockReceiver->GtestMockReceiverWaitForDbus();
+  /*extended_ipc->SubscribeForMessage(adk::msg::AdkMessage::kConnectivityZigbeeIncreaseTemperature);
+  IntentManagerEvent intent = IntentManagerEvent::INCREASE_THERMOSTAT_TEMPERATURE;
+  IntentManagerEventExtended intent_ext;
+  intent_ext.ts.target = "thermostat";
+  intent_ext.ts.state = "on";
+  extended_ipc->SendIntent(intent, intent_ext);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kConnectivityZigbeeIncreaseTemperature, extended_ipc->msg.adk_msg_case());
+  ASSERT_EQ(strcmp("thermostat", extended_ipc->msg.connectivity_zigbee_set_device_on_off_state().has_name().c_str()), 0);
+  ASSERT_EQ(true, extended_ipc->msg.connectivity_zigbee_set_device_on_off_state().has_state());*/
 
-  //Process message signal received for the match
-  //Signal owner name
-  ASSERT_STREQ(NAMESPACE_CONNECITVITY_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  //signal namme
-  ASSERT_STREQ(SIGNAL_SET_ZIGBEE_DEVICE, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-  //Variants
-  name_value_map = std::get<2>(mockReceiver->last_message_signal_payload);
-  ASSERT_NE(name_value_map.find(VARIANT_NAME_STATE), name_value_map.end());
-  ASSERT_STREQ("on", name_value_map.at(VARIANT_NAME_STATE).as<std::string>().c_str());
-
-  //Test Sending of Thermostat Intent - set temperature
-
-  intent = IntentManagerEvent::SET_THERMOSTAT_STATE_ABSOLUTE;
-  intent_ext.value_uint = 35;
-
-  intent_mgr_->SendIntent(intent, intent_ext);
-
-  //Waifor message to be received by the Rx Thread of the test
-  mockReceiver->GtestMockReceiverWaitForDbus();
-
-  //Process message signal received for the match
-  //Signal owner name
-  ASSERT_STREQ(NAMESPACE_CONNECITVITY_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  //signal namme
-  ASSERT_STREQ(SIGNAL_SET_ZIGBEE_THERMOSTAT, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-  //Variants
-  name_value_map = std::get<2>(mockReceiver->last_message_signal_payload);
-  ASSERT_NE(name_value_map.find(VARIANT_NAME_TEMPERATURE), name_value_map.end());
-  ASSERT_EQ(35, name_value_map.at(VARIANT_NAME_TEMPERATURE).as<std::uint32_t>());
-
-  //Test Sending of Thermostat Intent - increase temparature
-
-  intent = IntentManagerEvent::INCREASE_THERMOSTAT_TEMPERATURE;
-
-  intent_mgr_->SendIntent(intent);
-
-  //Waifor message to be received by the Rx Thread of the test
-  mockReceiver->GtestMockReceiverWaitForDbus();
-
-  //Process message signal received for the match
-  //Signal owner name
-  ASSERT_STREQ(NAMESPACE_CONNECITVITY_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  //signal namme
-  ASSERT_STREQ(SIGNAL_INC_ZIGBEE_THERMOSTAT_TEMP, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-  //Variants
-  name_value_map = std::get<2>(mockReceiver->last_message_signal_payload);
-  ASSERT_NE(name_value_map.find(VARIANT_NAME_STEP), name_value_map.end());
-  ASSERT_EQ(5, name_value_map.at(VARIANT_NAME_STEP).as<std::uint32_t>());
-
-  //Test Sending of Thermostat Intent - increase temparature
-
-  intent = IntentManagerEvent::DECREASE_THERMOSTAT_TEMPERATURE;
-
-  intent_mgr_->SendIntent(intent);
-
-  //Waifor message to be received by the Rx Thread of the test
-  mockReceiver->GtestMockReceiverWaitForDbus();
-
-  //Process message signal received for the match
-  //Signal owner name
-  ASSERT_STREQ(NAMESPACE_CONNECITVITY_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  //signal namme
-  ASSERT_STREQ(SIGNAL_DEC_ZIGBEE_THERMOSTAT_TEMP, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-  //Variants
-  name_value_map = std::get<2>(mockReceiver->last_message_signal_payload);
-  ASSERT_NE(name_value_map.find(VARIANT_NAME_STEP), name_value_map.end());
-  ASSERT_EQ(5, name_value_map.at(VARIANT_NAME_STEP).as<std::uint32_t>());
-
-  //Test Sending of security Intent - door, open/close
-
-  intent = IntentManagerEvent::SET_SECURITY_STATE;
-  intent_ext.ts.target = "frontdoor";
-  intent_ext.ts.state = "open";
-
-  intent_mgr_->SendIntent(intent, intent_ext);
-
-  //Waifor message to be received by the Rx Thread of the test
-  mockReceiver->GtestMockReceiverWaitForDbus();
-
-  //Process message signal received for the match
-  //Signal owner name
-  ASSERT_STREQ(NAMESPACE_CONNECITVITY_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  //signal namme
-  ASSERT_STREQ(SIGNAL_SET_ZIGBEE_SECURITY, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-  //Variants
-  name_value_map = std::get<2>(mockReceiver->last_message_signal_payload);
-  ASSERT_NE(name_value_map.find(VARIANT_NAME_TARGET), name_value_map.end());
-  ASSERT_NE(name_value_map.find(VARIANT_NAME_STATE), name_value_map.end());
-  ASSERT_STREQ("frontdoor", name_value_map.at(VARIANT_NAME_TARGET).as<std::string>().c_str());
-  ASSERT_STREQ("open", name_value_map.at(VARIANT_NAME_STATE).as<std::string>().c_str());
-
-  // Test Toggle Mute State
-  intent = IntentManagerEvent::TOGGLE_MUTE_STATE;
-  intent_mgr_->SendIntent(intent);
-  mockReceiver->GtestMockReceiverWaitForDbus();
-  ASSERT_STREQ(NAMESPACE_AUDIO_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  ASSERT_STREQ(SIGNAL_AUDIO_MUTE_TOGGLE, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-
-  // Test Toggle Set Mute State
-  intent = IntentManagerEvent::SET_MUTE_STATE;
-  intent_ext.bool_state = true;
-  intent_mgr_->SendIntent(intent, intent_ext);
-  mockReceiver->GtestMockReceiverWaitForDbus();
-  ASSERT_STREQ(NAMESPACE_AUDIO_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  ASSERT_STREQ(SIGNAL_AUDIO_MUTE_SET, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-  name_value_map = std::get<2>(mockReceiver->last_message_signal_payload);
-  ASSERT_NE(name_value_map.find(VARIANT_NAME_MUTE), name_value_map.end());
-  ASSERT_EQ(true, name_value_map.at(VARIANT_NAME_MUTE).as<bool>());
-
-  intent_ext.bool_state = false;
-  intent_mgr_->SendIntent(intent, intent_ext);
-  mockReceiver->GtestMockReceiverWaitForDbus();
-  ASSERT_STREQ(NAMESPACE_AUDIO_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  ASSERT_STREQ(SIGNAL_AUDIO_MUTE_SET, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-  name_value_map = std::get<2>(mockReceiver->last_message_signal_payload);
-  ASSERT_NE(name_value_map.find(VARIANT_NAME_MUTE), name_value_map.end());
-  ASSERT_EQ(false, name_value_map.at(VARIANT_NAME_MUTE).as<bool>());
-
-  intent = IntentManagerEvent::START_PLAYBACK;
-  intent_ext.str_1 = "living_room";
-  intent_mgr_->SendIntent(intent, intent_ext);
-  mockReceiver->GtestMockReceiverWaitForDbus();
-  ASSERT_STREQ(NAMESPACE_AUDIO_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  ASSERT_STREQ(SIGNAL_AUDIO_TRACK_PLAY, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-  name_value_map = std::get<2>(mockReceiver->last_message_signal_payload);
-  ASSERT_NE(name_value_map.find(SIGNAL_AUDIO_TRACK_PLAY), name_value_map.end());
-  ASSERT_STREQ("living_room", name_value_map.at(SIGNAL_AUDIO_TRACK_PLAY).as<std::string>().c_str());
-
-  intent = IntentManagerEvent::STOP_PLAYBACK;
-  intent_mgr_->SendIntent(intent);
-  mockReceiver->GtestMockReceiverWaitForDbus();
-  ASSERT_STREQ(NAMESPACE_AUDIO_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  ASSERT_STREQ(SIGNAL_AUDIO_TRACK_STOP, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-
-  intent = IntentManagerEvent::PAUSE_PLAYBACK;
-  intent_mgr_->SendIntent(intent);
-  mockReceiver->GtestMockReceiverWaitForDbus();
-  ASSERT_STREQ(NAMESPACE_AUDIO_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  ASSERT_STREQ(SIGNAL_AUDIO_TRACK_PAUSE, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-
-  intent = IntentManagerEvent::PLAY_NEXT_TRACK;
-  intent_mgr_->SendIntent(intent);
-  mockReceiver->GtestMockReceiverWaitForDbus();
-  ASSERT_STREQ(NAMESPACE_AUDIO_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  ASSERT_STREQ(SIGNAL_AUDIO_TRACK_NEXT, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-
-  intent = IntentManagerEvent::PLAY_PREVIOUS_TRACK;
-  intent_mgr_->SendIntent(intent);
-  mockReceiver->GtestMockReceiverWaitForDbus();
-  ASSERT_STREQ(NAMESPACE_AUDIO_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  ASSERT_STREQ(SIGNAL_AUDIO_TRACK_PREVIOUS, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-
-  intent = IntentManagerEvent::TOGGLE_PLAY_PAUSE;
-  intent_mgr_->SendIntent(intent);
-  mockReceiver->GtestMockReceiverWaitForDbus();
-  ASSERT_STREQ(NAMESPACE_AUDIO_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  ASSERT_STREQ(SIGNAL_AUDIO_TRACK_PLAY_PAUSE_TOGGLE, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-
-  intent = IntentManagerEvent::SELECT_SOURCE;
-  intent_ext.str_1 = "hdmi";
-  intent_mgr_->SendIntent(intent, intent_ext);
-  mockReceiver->GtestMockReceiverWaitForDbus();
-  ASSERT_STREQ(NAMESPACE_AUDIO_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  ASSERT_STREQ(SIGNAL_AUDIO_SOURCE_SELECT, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-  name_value_map = std::get<2>(mockReceiver->last_message_signal_payload);
-  ASSERT_NE(name_value_map.find(VARIANT_NAME_SOURCE_NAME), name_value_map.end());
-  ASSERT_STREQ("hdmi", name_value_map.at(VARIANT_NAME_SOURCE_NAME).as<std::string>().c_str());
-
-  intent = IntentManagerEvent::SELECT_SOURCE;
-  intent_ext.str_1 = "tv";
-  intent_mgr_->SendIntent(intent, intent_ext);
-  mockReceiver->GtestMockReceiverWaitForDbus();
-  ASSERT_STREQ(NAMESPACE_AUDIO_MANAGER, std::get<0>(mockReceiver->last_message_signal_payload).c_str());
-  ASSERT_STREQ(SIGNAL_AUDIO_SOURCE_SELECT, std::get<1>(mockReceiver->last_message_signal_payload).c_str());
-  name_value_map = std::get<2>(mockReceiver->last_message_signal_payload);
-  ASSERT_NE(name_value_map.find(VARIANT_NAME_SOURCE_NAME), name_value_map.end());
-  ASSERT_STREQ("ARC", name_value_map.at(VARIANT_NAME_SOURCE_NAME).as<std::string>().c_str());
-
-  //TODO (kshrini) extended Intents
-  if (thread_ipc_.joinable()) {
-    syslog(LOG_INFO, "VoiceUIIntentManager::Shutdown() - Join ADK Connection Thread 1");
-    thread_ipc_.join();
-  }
-
-  syslog(LOG_INFO, "\n");
-  syslog(LOG_INFO, "VoiceUIIntentManagerTest::MethodTestSend - END");
-}
-
-}  // namespace
-
-int main(int argc, char **argv) {
-  ::testing::InitGoogleTest(&argc, argv);
-  return RUN_ALL_TESTS();
+  /*extended_ipc->SubscribeForMessage(adk::msg::AdkMessage::kConnectivityZigbeeDecreaseTemperature);
+  IntentManagerEvent intent = IntentManagerEvent::DECREASE_THERMOSTAT_TEMPERATURE;
+  IntentManagerEventExtended intent_ext;
+  intent_ext.ts.target = "thermostat";
+  intent_ext.ts.state = "on";
+  extended_ipc->SendIntent(intent, intent_ext);
+  extended_ipc->WaitForAdkMessage();
+  ASSERT_EQ(AdkMessage::kConnectivityZigbeeDecreaseTemperature, extended_ipc->msg.adk_msg_case());
+  ASSERT_EQ(strcmp("thermostat", extended_ipc->msg.connectivity_zigbee_set_device_on_off_state().has_name().c_str()), 0);
+  ASSERT_EQ(true, extended_ipc->msg.connectivity_zigbee_set_device_on_off_state().has_state());*/
 }

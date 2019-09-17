@@ -183,6 +183,8 @@ inline const std::string IntentManagerEventToString(IntentManagerEvent event) {
       return "VOLUME DOWN EVENT";
     case IntentManagerEvent::VOL_UPDATED_EVENT:
       return "VOLUME UPDATED EVENT";
+    case IntentManagerEvent::MUTE_UPDATED_EVENT:
+      return "MUTE UPDATED EVENT";
     case IntentManagerEvent::MUTE_EVENT:
       return "MUTE EVENT";
     case IntentManagerEvent::MIC_MUTE_EVENT:
