@@ -259,7 +259,7 @@ void DSPCEngine::setVRStatus(bool status) {
   if (currentVRState_ != status) {
     currentVRState_ = status;
     syslog(LOG_INFO, "DSPCEngine::setVRStatus() - %d", status);
-    /*
+
     static Sample AWE_VRState[AWE_VRState_value_SIZE];
     AWE_VRState[0].iVal = {(unsigned int)status};
 
@@ -273,7 +273,7 @@ void DSPCEngine::setVRStatus(bool status) {
         AWE_VRState_value_SIZE,
         AWE_VRState_read);
     syslog(LOG_INFO, "DSPCEngine::setVRStatus() - *** FetchVRStatus newValue=%d", AWE_VRState_read->iVal);
-    */
+
   }
 }
 

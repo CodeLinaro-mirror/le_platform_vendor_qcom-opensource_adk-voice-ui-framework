@@ -61,15 +61,15 @@ namespace audioRecorder {
 #define MIC_CHANNELS 4
 
 #ifdef FLAG_64_BIT
-#define EC_CHANNELS 4
-#endif
-
+#define EC_CHANNELS 8
+#define BUFSIZE 1920
+#else
 #define EC_CHANNELS 2
+#define BUFSIZE 768
+#endif
 
 //DSPC engine number of output
 #define DSPC_OUTPUT_NUM_CHANNEL 3
-//Buffer size for DSPC samples.
-#define BUFSIZE 768
 
 //VRState address
 #define AWE_VRState_classID 0xBEEF0870
