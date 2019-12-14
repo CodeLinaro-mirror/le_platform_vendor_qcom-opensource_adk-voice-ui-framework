@@ -59,6 +59,10 @@ VoiceUIMessageService::VoiceUIMessageService()
       AdkMessage::kVoiceuiStatusIdle;
   intent_to_adk_message_map_[IntentManagerEvent::LED_PATTERN_ALERT] =
       AdkMessage::kVoiceuiStatusAlert;
+  intent_to_adk_message_map_[IntentManagerEvent::LED_PATTERN_NOTIFICATION] =
+      AdkMessage::kVoiceuiNotification;
+  intent_to_adk_message_map_[IntentManagerEvent::LED_PATTERN_DND] =
+      AdkMessage::kVoiceuiStatusDoNotDisturb;
 
   //Direction Of Arrival
   intent_to_adk_message_map_[IntentManagerEvent::DIRECTION_OF_ARRIVAL] =
@@ -242,6 +246,12 @@ int VoiceUIMessageService::SendIntent(IntentManagerEvent intent) {
         break;
       case IntentManagerEvent::LED_PATTERN_ALERT:
         message.mutable_voiceui_status_alert();
+        break;
+      case IntentManagerEvent::LED_PATTERN_NOTIFICATION:
+        message.mutable_voiceui_notification();
+        break;
+      case IntentManagerEvent::LED_PATTERN_DND:
+        message.mutable_voiceui_status_do_not_disturb();
         break;
       case IntentManagerEvent::LED_PATTERN_SPEAKING:
         message.mutable_voiceui_status_speaking();

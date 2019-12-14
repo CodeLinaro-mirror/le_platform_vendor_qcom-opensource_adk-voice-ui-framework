@@ -1162,6 +1162,7 @@ bool AVSManager::setUpSDK() {
 
   default_client_->addAlexaDialogStateObserver(interaction_manager_);
   default_client_->addAlertsObserver(userinterface_manager_);
+  default_client_->addNotificationsObserver(userinterface_manager_);
 
   // Creating the revoke authorization observer.
   auto revokeObserver =
