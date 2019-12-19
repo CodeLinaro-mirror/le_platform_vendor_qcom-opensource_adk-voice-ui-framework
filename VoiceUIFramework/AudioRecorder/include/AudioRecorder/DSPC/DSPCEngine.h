@@ -59,14 +59,8 @@ namespace audioRecorder {
 
 //Default number of MICS and EC channels
 #define MIC_CHANNELS 4
-
-#ifdef FLAG_64_BIT
-#define EC_CHANNELS 8
-#define BUFSIZE 1920
-#else
-#define EC_CHANNELS 2
-#define BUFSIZE 768
-#endif
+#define EC_CHANNELS 2  //Modify this using adk.voiceui.db depending on target
+#define BUFSIZE 768  //Modify this using adk.voiceui.db depending on target
 
 //DSPC engine number of output
 #define DSPC_OUTPUT_NUM_CHANNEL 3

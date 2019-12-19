@@ -102,6 +102,8 @@ class ThirdPartyAudioRecorder : public BaseAudioRecorder {
   //  uint8_t input_buf_[INPUT_BUFSIZE * sizeof(int)];  //Reason of "x 4" - Data from pa_simple_read comes as uint8 instead of 32 bits.
   //TAP or multiturn Session flag
   bool session_running_;
+  //Third Party BUFSIZE
+  int third_party_bufsize_;
 
   // Create and size buffers.
   std::vector<int> inSamples_;

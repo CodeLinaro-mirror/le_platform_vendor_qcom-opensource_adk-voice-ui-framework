@@ -103,6 +103,9 @@ class Keys {
   static constexpr const char* k_avs_stage2_avs_wwe_confidence_ = "voiceui.avs.wwe.stage2.confidence";
   /** @brief AVS timeout for Amazon WWE voice input validation*/
   static constexpr const char* k_avs_stage2_avs_wwe_timeout_ = "voiceui.avs.wwe.stage2.timeout";
+  /** @brief Define BUFSIZE required by Third Party*/
+  static constexpr const char* k_third_party_bufsize = "voiceui.ffv.tp.audio.block.size";
+
   /** @brief Define if Modular Client is enable or disable*/
   static constexpr const char* k_modular_status_ = "voiceui.modular.enabled";
   /** @brief Define if Modular Client Wakeword is enable or disable*/

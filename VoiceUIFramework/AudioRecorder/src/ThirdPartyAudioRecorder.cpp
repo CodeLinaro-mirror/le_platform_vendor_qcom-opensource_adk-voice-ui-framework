@@ -53,6 +53,8 @@ ThirdPartyAudioRecorder::ThirdPartyAudioRecorder(std::shared_ptr<WakeWordInterfa
     number_of_mic_channels_ = voice_ui_config->ReadWithDefault<int>(MIC_CHANNELS, voiceUIFramework::voiceUIUtils::Keys::k_framework_num_of_mics_);
     //Read number of EC channels
     number_of_ec_channels_ = voice_ui_config->ReadWithDefault<int>(EC_CHANNELS, voiceUIFramework::voiceUIUtils::Keys::k_framework_num_of_ec_channels_);
+    //Read BUFSIZE required by thirdparty
+    third_party_bufsize_ = voice_ui_config->ReadWithDefault<int>(BUFSIZE, voiceUIFramework::voiceUIUtils::Keys::k_third_party_bufsize);
   } else {
     syslog(LOG_ERR, "ThirdPartyAudioRecorder::Initialize() - VoiceUIConfig not Initialized");
     voicedump_enable_ = true;
@@ -105,7 +107,7 @@ int ThirdPartyAudioRecorder::Initialize() {
     //Total number of captured channels (MICS + EC)
     int number_of_input_channels = (number_of_mic_channels_ + number_of_ec_channels_);
     //VoiceBuffer input from Pulse Client
-    uint8_t input_buf_[BUFSIZE * number_of_input_channels * sizeof(int)];  //Reason of * sizeof(int) - Data from pa_simple_read comes as uint8 instead of int(32 bits).
+    uint8_t input_buf_[third_party_bufsize_ * number_of_input_channels * sizeof(int)];  //Reason of * sizeof(int) - Data from pa_simple_read comes as uint8 instead of int(32 bits).
 
     /* Create the recording stream */
     if (!(s = pa_simple_new(NULL, "ThirdPartyAudioRecorder", PA_STREAM_RECORD, "regular-builtin-mic-ec-ref-loopback0", "record", &ss, (const pa_channel_map*)&map, NULL, &error))) {
@@ -130,7 +132,7 @@ int ThirdPartyAudioRecorder::Initialize() {
 
       //Clear inSamples vector from previous interaction.
       inSamples_.clear();
-      inSamples_.insert(inSamples_.begin(), &input_buf_int_[0], &input_buf_int_[BUFSIZE * number_of_input_channels]);
+      inSamples_.insert(inSamples_.begin(), &input_buf_int_[0], &input_buf_int_[third_party_bufsize_ * number_of_input_channels]);
 
       //Process Voice Buffers
       dspc_engine_->PumpAudio(inSamples_, outSamples_);
@@ -152,9 +154,9 @@ int ThirdPartyAudioRecorder::Initialize() {
             files_are_opened = true;
           }
           //write output samples
-          fwrite(input_buf_int_, sizeof(int), BUFSIZE * number_of_input_channels, f_samples_pa_int_);
+          fwrite(input_buf_int_, sizeof(int), third_party_bufsize_ * number_of_input_channels, f_samples_pa_int_);
           fwrite(&data[0], sizeof(uint8_t), data.size(), voiceui_dump_file_);
-          fwrite(&outSamples_[0], sizeof(int), BUFSIZE * DSPC_OUTPUT_NUM_CHANNEL, foutput_);
+          fwrite(&outSamples_[0], sizeof(int), third_party_bufsize_ * DSPC_OUTPUT_NUM_CHANNEL, foutput_);
         }
         if (callback_observer_) {
           //Sending to voiceUi client
