@@ -1,4 +1,4 @@
-/*Copyright (c) 2019, The Linux Foundation. All rights reserved.
+/*Copyright (c) 2019-2020, The Linux Foundation. All rights reserved.
 *
 *Redistribution and use in source and binary forms, with or without
 *modification, are permitted provided that the following conditions are
@@ -54,8 +54,8 @@
 
 #include <AudioRecorder/BaseAudioRecorder.h>
 #include <AudioRecorder/DSPC/DSPCEngine.h>
-#include <VoiceUIUtils/ThirdPartyAudioUtils.h>
 #include <VoiceUIUtils/GlobalValues.h>
+#include <VoiceUIUtils/ThirdPartyAudioUtils.h>
 #include <VoiceUIUtils/VoiceUIConfig.h>
 #include <Wakeword/WakeWordInterface.h>
 
@@ -92,27 +92,26 @@ class ThirdPartyAudioRecorder : public BaseAudioRecorder {
   bool recording_loop_;
   //Thread to execute client solution
   std::thread client_thread_;
-  //enable/disable voice recording dump
-  bool voicedump_enable_;
   //number of microphones
   int number_of_mic_channels_;
   //number of ec channels
   int number_of_ec_channels_;
-  //VoiceBuffer input from Pulse Client
-  //  uint8_t input_buf_[INPUT_BUFSIZE * sizeof(int)];  //Reason of "x 4" - Data from pa_simple_read comes as uint8 instead of 32 bits.
-  //TAP or multiturn Session flag
-  bool session_running_;
   //Third Party BUFSIZE
   int third_party_bufsize_;
-
-  // Create and size buffers.
-  std::vector<int> inSamples_;
-  std::vector<int> outSamples_;
-
+  //voice dump file
+  bool voicedump_enable_;
+  std::string voicedump_path_;
   //audio dump files
   FILE* foutput_;
   FILE* voiceui_dump_file_;
   FILE* f_samples_pa_int_;
+
+  //TAP or multiturn Session flag
+  bool tap_or_multiturn_session_running_;
+
+  // Create and size buffers.
+  std::vector<int> inSamples_;
+  std::vector<int> outSamples_;
 };
 
 }  // namespace audioRecorder

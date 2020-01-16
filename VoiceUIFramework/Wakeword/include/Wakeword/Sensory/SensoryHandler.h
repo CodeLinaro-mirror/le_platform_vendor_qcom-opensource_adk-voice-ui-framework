@@ -1,4 +1,4 @@
-/*Copyright (c) 2019, The Linux Foundation. All rights reserved.
+/*Copyright (c) 2019-2020, The Linux Foundation. All rights reserved.
 *
 *Redistribution and use in source and binary forms, with or without
 *modification, are permitted provided that the following conditions are
@@ -67,7 +67,7 @@ class SensoryHandler : public std::enable_shared_from_this<SensoryHandler> {
      */
   static std::shared_ptr<SensoryHandler> Create(
       const std::string& modelFilePath,
-      int myInstanceId);
+      int myInstanceId, int operatingPoint);
 
   bool IsKeyWordHit(
       std::vector<uint8_t> audioChannelData,
@@ -101,7 +101,7 @@ class SensoryHandler : public std::enable_shared_from_this<SensoryHandler> {
      * @param modelFilePath The path to the model file.
      * @return @c true if the engine was initialized properly and @c false otherwise.
      */
-  bool Init(const std::string& modelFilePath);
+  bool Init(const std::string& modelFilePath, int operatingPoint);
 
   bool RunTimeSettings(SnsrSession* sensory_session);
 
@@ -116,6 +116,8 @@ class SensoryHandler : public std::enable_shared_from_this<SensoryHandler> {
   SnsrRC CaptureLookAheadBufferAdjustKeywordIndices(double begin, double end);
 
   int my_instance_id_;
+
+  int operating_point_;
 
   double keyword_hit_begin_index_;
   double keyword_hit_end_index_;

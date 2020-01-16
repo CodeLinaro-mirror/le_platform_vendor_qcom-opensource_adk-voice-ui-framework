@@ -1,4 +1,4 @@
-/* Copyright (c) 2018, The Linux Foundation. All rights reserved.
+/* Copyright (c) 2018-2020, The Linux Foundation. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -117,9 +117,12 @@ GSTAudioRecorder::GSTAudioRecorder(gint streamid) {
   if (voice_ui_config) {
     //Read Voice Dump status
     voicedump_enable_ = voice_ui_config->ReadWithDefault<bool>(true, voiceUIFramework::voiceUIUtils::Keys::k_framework_voice_dump_status_);
+    //Read Voice Dump Path
+    voicedump_path_ = voice_ui_config->ReadWithDefault<std::string>("/data", voiceUIFramework::voiceUIUtils::Keys::k_framework_voice_dump_path_);
   } else {
     syslog(LOG_ERR, "VoiceUIConfig not Initialized");
     voicedump_enable_ = true;
+    voicedump_path_ = "/data";
   }
   syslog(LOG_INFO, "GSTAudioRecorder::GSTAudioRecorder - Voice Dump Status = %d", voicedump_enable_);
 }
@@ -135,7 +138,8 @@ gint GSTAudioRecorder::InitRecorder(AudioProp *prop) {
 
   //open file to dump voice packets
   if (voicedump_enable_) {
-    log_filename_ = fopen("/data/pcmdump", "wb");
+    std::string filepath = std::string(voicedump_path_ + "/pcmdump_gst_recorder");
+    log_filename_ = fopen(filepath.c_str(), "wb");
   }
 
   if (!gst_init_check(NULL, NULL, NULL)) {
@@ -264,7 +268,6 @@ void GSTAudioRecorder::callGetBufferEvent(guint8 *data, int size) {
   //save audio in a file
   if (voicedump_enable_) {
     fwrite(data, 1, size, log_filename_);
-    fflush(log_filename_);
   }
 
   if (callback_observer_) {

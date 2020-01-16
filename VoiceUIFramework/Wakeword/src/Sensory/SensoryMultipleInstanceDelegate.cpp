@@ -1,4 +1,4 @@
-/*Copyright (c) 2019, The Linux Foundation. All rights reserved.
+/*Copyright (c) 2019-2020, The Linux Foundation. All rights reserved.
 *
 *Redistribution and use in source and binary forms, with or without
 *modification, are permitted provided that the following conditions are
@@ -42,16 +42,34 @@
 #define MAX_AUDIO_BUFFERS 1
 #define DSPC_SENSORY_CHANNEL_1 1
 #define DSPC_SENSORY_CHANNEL_2 2
+#define SENSORY_OPERATING_POINT 6
+#define DEFAULT_SOUND_MODEL "/data/voice-ui-framework/thfft_alexa_enus_THF6.0_1mbi.snsr"
 
 namespace voiceUIFramework {
 namespace wakeword {
 namespace sensory {
 
 std::shared_ptr<SensoryMultipleInstanceDelegate> SensoryMultipleInstanceDelegate::Create() {
+  //Read VoiceUI Database
+  auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
+  int sensory_operating_point;
+  std::string sensory_soundmodel;
+  if (voice_ui_config) {
+    //Sensory Operating point
+    sensory_operating_point = voice_ui_config->ReadWithDefault<int>(SENSORY_OPERATING_POINT, voiceUIFramework::voiceUIUtils::Keys::k_avs_sensory_operating_point);
+    //Sensory sound model
+    sensory_soundmodel = voice_ui_config->ReadWithDefault<std::string>(DEFAULT_SOUND_MODEL, voiceUIFramework::voiceUIUtils::Keys::k_avs_sensory_sound_model);
+  } else {
+    syslog(LOG_ERR, "SensoryMultipleInstanceDelegate::Create() - VoiceUIConfig not Initialized");
+    sensory_operating_point = SENSORY_OPERATING_POINT;
+    sensory_soundmodel = DEFAULT_SOUND_MODEL;
+  }
+  syslog(LOG_INFO, "SensoryMultipleInstanceDelegate::Create - Sensory info:  Operating Point = %d / Sound Model = %s", sensory_operating_point, sensory_soundmodel.c_str());
+
   std::shared_ptr<SensoryHandler> sensory_handler_1 = SensoryHandler::Create(
-      "/data/voice-ui-framework/thfft_alexa_enus_THF6.0_1mbi.snsr", 1);
+      sensory_soundmodel, 1, sensory_operating_point);
   std::shared_ptr<SensoryHandler> sensory_handler_2 = SensoryHandler::Create(
-      "/data/voice-ui-framework/thfft_alexa_enus_THF6.0_1mbi.snsr", 2);
+      sensory_soundmodel, 2, sensory_operating_point);
   if (nullptr == sensory_handler_1 || nullptr == sensory_handler_2) {
     syslog(LOG_ERR,
         "SensoryMultipleInstanceDelegate::Create() Delegate cannot be created. Sensory Handlers cannot be created");

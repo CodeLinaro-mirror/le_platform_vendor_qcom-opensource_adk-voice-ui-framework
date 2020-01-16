@@ -1,4 +1,4 @@
-/* Copyright (c) 2018, The Linux Foundation. All rights reserved.
+/* Copyright (c) 2018-2020, The Linux Foundation. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -71,7 +71,6 @@ bool BaseClientManager::SetActive(bool state) {
     if (state) {
       if (wake_word_) {
         result = wake_word_->StartRecognition(client_id_);
-        //AddObserver Instead?
       }
     } else {
       if (wake_word_) {

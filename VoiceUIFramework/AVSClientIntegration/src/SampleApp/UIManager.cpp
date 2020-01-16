@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018-2019, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2018-2020, The Linux Foundation. All rights reserved.
  *
  * Not a Contribution.
  * Apache license notifications and license are retained
@@ -693,10 +693,9 @@ void UIManager::restartSVA() {
 }
 
 void UIManager::shutdown() {
-  syslog(LOG_INFO, "UIManager::shutdown() - Remove AVS session from Wakeword Engine ");
+  syslog(LOG_INFO, "UIManager::shutdown() - Stop wakeword Recognition process ");
   if (wakeword_engine_) {
     wakeword_engine_->StopRecognition();
-    wakeword_engine_->RemoveObserver(VoiceUIClientID::AVS_SOLUTION);
   }
 }
 

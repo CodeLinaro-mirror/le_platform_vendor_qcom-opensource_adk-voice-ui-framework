@@ -1,4 +1,4 @@
-/* Copyright (c) 2019, The Linux Foundation. All rights reserved.
+/* Copyright (c) 2019-2020, The Linux Foundation. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -36,42 +36,40 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #ifndef VOICEUIUTILS_INCLUDE_VOICEUIUTILS_THIRDPARTYAUDIOUTILS_H_
 #define VOICEUIUTILS_INCLUDE_VOICEUIUTILS_THIRDPARTYAUDIOUTILS_H_
 
+#include <cmath>
 #include <memory>
 #include <vector>
-#include <cmath>
 
 namespace voiceUIFramework {
 namespace voiceUIUtils {
 
 class ThirdPartyAudioUtils {
-private:
-    static bool instance_;
-    static std::shared_ptr<ThirdPartyAudioUtils> thirdparty_audio_utils_s_;
-    static const int kNUMOFOUTCHANNELS;
-    struct constructor_cookie {};
+ private:
+  static bool instance_;
+  unsigned int num_of_out_channels_;
+  static std::shared_ptr<ThirdPartyAudioUtils> thirdparty_audio_utils_s_;
+  struct constructor_cookie {};
 
-public:
-    static std::shared_ptr<ThirdPartyAudioUtils> getInstance();
-    std::vector<int> Demux(
-            std::vector<int> muxed_signal,
-            const int channel_request);
-    std::vector<int> Demux16khz(
-            std::vector<int> muxed_signal,
-            const int channel_request);
-    std::vector<uint8_t> Demux16khz16bitpcm(
-            std::vector<int> muxed_signal,
-            const int channel_request);
-    bool validate(std::vector<int> muxed_signal, int channel);
-    explicit ThirdPartyAudioUtils(constructor_cookie){};
-    ~ThirdPartyAudioUtils() {
-        instance_ = false;
-    }
-
+ public:
+  static std::shared_ptr<ThirdPartyAudioUtils> getInstance();
+  std::vector<int> Demux(
+      std::vector<int> muxed_signal,
+      const int channel_request);
+  std::vector<int> Demux16khz(
+      std::vector<int> muxed_signal,
+      const int channel_request);
+  std::vector<uint8_t> Demux16khz16bitpcm(
+      std::vector<int> muxed_signal,
+      const int channel_request);
+  bool validate(std::vector<int> muxed_signal, int channel);
+  void setNumOfOutputChannels(unsigned int num_of_cout_channels);
+  explicit ThirdPartyAudioUtils(constructor_cookie){};
+  ~ThirdPartyAudioUtils() {
+    instance_ = false;
+  }
 };
 
-}
-}
-
-
+}  // namespace voiceUIUtils
+}  // namespace voiceUIFramework
 
 #endif /* VOICEUIUTILS_INCLUDE_VOICEUIUTILS_THIRDPARTYAUDIOUTILS_H_ */

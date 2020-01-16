@@ -1,4 +1,4 @@
-/*Copyright (c) 2019, The Linux Foundation. All rights reserved.
+/*Copyright (c) 2019-2020, The Linux Foundation. All rights reserved.
 *
 *Redistribution and use in source and binary forms, with or without
 *modification, are permitted provided that the following conditions are
@@ -60,10 +60,7 @@ namespace audioRecorder {
 //Default number of MICS and EC channels
 #define MIC_CHANNELS 4
 #define EC_CHANNELS 2  //Modify this using adk.voiceui.db depending on target
-#define BUFSIZE 768  //Modify this using adk.voiceui.db depending on target
-
-//DSPC engine number of output
-#define DSPC_OUTPUT_NUM_CHANNEL 3
+#define BUFSIZE 960    //Modify this using adk.voiceui.db depending on target
 
 //VRState address
 #define AWE_VRState_classID 0xBEEF0870
@@ -77,7 +74,7 @@ class DSPCEngine {
   DSPCEngine();
   ~DSPCEngine();
 
-  int Initialize(std::vector<int> &inSamples, std::vector<int> &outSamples);
+  int Initialize(std::vector<int> &inSamples, std::vector<int> &outSamples, unsigned int *number_of_output_channels);
   void Shutdown();
   int PumpAudio(std::vector<int> &in_samples, std::vector<int> &out_samples);
   void setVRStatus(bool status);

@@ -1,4 +1,4 @@
-/*Copyright (c) 2019, The Linux Foundation. All rights reserved.
+/*Copyright (c) 2019-2020, The Linux Foundation. All rights reserved.
 *
 *Redistribution and use in source and binary forms, with or without
 *modification, are permitted provided that the following conditions are
@@ -122,9 +122,10 @@ DSPCEngine::DSPCEngine()
 }
 
 DSPCEngine::~DSPCEngine() {
-}  // namespace audioRecorder
+  syslog(LOG_INFO, "DSPCEngine::~DSPCEngine()");
+}
 
-int DSPCEngine::Initialize(std::vector<int> &inSamples, std::vector<int> &outSamples) {
+int DSPCEngine::Initialize(std::vector<int> &inSamples, std::vector<int> &outSamples, unsigned int *number_of_output_channels) {
   syslog(LOG_INFO, "DSPCEngine::Initialize()");
   int error = 0;
   int blockIx;
@@ -199,6 +200,11 @@ int DSPCEngine::Initialize(std::vector<int> &inSamples, std::vector<int> &outSam
     outCount_ = numOutSamples_ * numOutChannels_;
     syslog(LOG_INFO, "DSPCEngine::Initialize() - In: %d samples, %d chans ID=%d; out: %d samples, %d chans ID=%d\n", numInSamples_, numInChannels_,
         wireId1_, numOutSamples_, numOutChannels_, wireId2_);
+
+    //Store number of output channels defined by DSPC engine
+    *number_of_output_channels = numOutChannels_;
+    syslog(LOG_INFO, "DSPCEngine::Initialize() - Number of output channels for selected DSPC engine =%d", *number_of_output_channels);
+
   } else {  // We have no layout
     syslog(LOG_INFO, "DSPCEngine::Initialize() - PinProps found no layout\n");
   }
@@ -241,15 +247,20 @@ int DSPCEngine::PumpAudio(std::vector<int> &in_samples, std::vector<int> &out_sa
   error = awelib_->PinProps(numInSamples_, numInChannels_, isInComplex_, wireId1_, numOutSamples_, numOutChannels_,
       isOutComplex_, wireId2_);
 
-  if (error > 0) {
-    // Pump samples to DSPC Engine
-    error = awelib_->PumpAudio(&in_samples[0], &out_samples[0], inCount_, outCount_);
-
-    if (error < 0) {
-      syslog(LOG_INFO, "DSPCEngine::PumpAudio() -PumpAudio failed, error = %d\n", error);
-    }
+  if (awelib_ == nullptr) {
+    syslog(LOG_ERR, "DSPCEngine::PumpAudio() - DSPC engine is NULL");
+    return -1;
   } else {
-    syslog(LOG_INFO, "DSPCEngine::PumpAudio() - Do not PUMP - PinProp returned = %d", error);
+    if (error > 0) {
+      // Pump samples to DSPC Engine
+      error = awelib_->PumpAudio(&in_samples[0], &out_samples[0], inCount_, outCount_);
+
+      if (error < 0) {
+        syslog(LOG_INFO, "DSPCEngine::PumpAudio() -PumpAudio failed, error = %d", error);
+      }
+    } else {
+      syslog(LOG_INFO, "DSPCEngine::PumpAudio() - Do not PUMP - PinProp ERROR = %d", error);
+    }
   }
 
   return error;
@@ -273,7 +284,6 @@ void DSPCEngine::setVRStatus(bool status) {
         AWE_VRState_value_SIZE,
         AWE_VRState_read);
     syslog(LOG_INFO, "DSPCEngine::setVRStatus() - *** FetchVRStatus newValue=%d", AWE_VRState_read->iVal);
-
   }
 }
 
@@ -283,7 +293,11 @@ int DSPCEngine::GetDoaDirection() {
 
 void DSPCEngine::Shutdown() {
   syslog(LOG_INFO, "DSPCEngine::Shutdown()");
-  delete awelib_;
+  if (awelib_ != nullptr)
+    delete awelib_;
+  awelib_ = nullptr;
+
+  syslog(LOG_DEBUG, "DSPCEngine::Shutdown() - DONE");
 }
 
 }  // namespace audioRecorder
