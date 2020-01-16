@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2018-2020, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -91,6 +91,10 @@ class Keys {
   static constexpr const char* k_avs_cblauth_db_ = "voiceui.avs.cblauthdb";
   /** @brief AVS sound model for wakeword engine*/
   static constexpr const char* k_avs_sound_model_ = "voiceui.avs.soundmodel";
+  /** @brief AVS thirdparty keyword detection engine status*/
+  static constexpr const char* k_avs_third_party_kwd_enabled_ = "voiceui.avs.third_party_kwd_enabled";
+  /** @brief AVS thirdparty keyword detection engine selection*/
+  static constexpr const char* k_avs_third_party_kwd_selection_ = "voiceui.avs.third_party_kwd_selection";
   /** @brief AVS sound model for AVS wakeword engine*/
   static constexpr const char* k_avs_wwe_sound_model_ = "voiceui.avs.wwe.soundmodel";
   /** @brief AVS keyword confidence level for stage 1 SVA for wakeword engine*/
@@ -105,7 +109,10 @@ class Keys {
   static constexpr const char* k_avs_stage2_avs_wwe_timeout_ = "voiceui.avs.wwe.stage2.timeout";
   /** @brief Define BUFSIZE required by Third Party*/
   static constexpr const char* k_third_party_bufsize = "voiceui.ffv.tp.audio.block.size";
-
+  /** @brief Sensory sound model for AVS wakeword engine*/
+  static constexpr const char* k_avs_sensory_sound_model = "voiceui.avs.sensory.soundmodel";
+  /** @brief Sensory keyword confidence level for AVS sound model*/
+  static constexpr const char* k_avs_sensory_operating_point = "voiceui.avs.sensory.operating.point";
   /** @brief Define if Modular Client is enable or disable*/
   static constexpr const char* k_modular_status_ = "voiceui.modular.enabled";
   /** @brief Define if Modular Client Wakeword is enable or disable*/

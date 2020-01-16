@@ -1,29 +1,19 @@
-/* Copyright (c) 2018-2019, The Linux Foundation. All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are
-met:
-    * Redistributions of source code must retain the above copyright
-      notice, this list of conditions and the following disclaimer.
-    * Redistributions in binary form must reproduce the above
-      copyright notice, this list of conditions and the following
-      disclaimer in the documentation and/or other materials provided
-      with the distribution.
-    * Neither the name of The Linux Foundation nor the names of its
-      contributors may be used to endorse or promote products derived
-      from this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
-WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT
-ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS
-BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
-CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
-SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
-BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
-WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
-OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
-IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
+/* Copyright (c) 2018-2020 The Linux Foundation. All rights reserved
+ * Not a Contribution
+ *
+ * Copyright 2017-2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License").
+ * You may not use this file except in compliance with the License.
+ * A copy of the License is located at
+ *
+ *     http://aws.amazon.com/apache2.0/
+ *
+ * or in the "license" file accompanying this file. This file is distributed
+ * on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing
+ * permissions and limitations under the License.
+ */
 
 /*************************************************************
  *  @file    AVSMAnager.cpp
@@ -149,6 +139,10 @@ AVSManager::AVSManager(
     avs_client_id_ = voice_ui_config->ReadWithDefault<std::string>("amzn1.application-oa2-client.1a726446b84c43c191ee3ec166f0d338", voiceUIUtils::Keys::k_avs_client_id_);
     //Read AVS Product ID
     avs_product_id_ = voice_ui_config->ReadWithDefault<std::string>("QCReference", voiceUIUtils::Keys::k_avs_product_id_);
+    //Read ThirdParty voice detection engine status
+    avs_3P_KWD_enabled_ = voice_ui_config->ReadWithDefault<bool>(false, voiceUIUtils::Keys::k_avs_third_party_kwd_enabled_);
+    //Read ThirdParty voice detection engine selection
+    avs_3P_KWD_selection_ = voice_ui_config->ReadWithDefault<int>(ThirdPartyKWDEnginesIDToIndex(ThirdPartyKWDEngines::NO_CLIENT), voiceUIUtils::Keys::k_avs_third_party_kwd_selection_);
 
   } else {
     syslog(LOG_ERR, "VoiceUIManager::VoiceUIManager() - VoiceUIConfig not Initialized");
@@ -156,11 +150,15 @@ AVSManager::AVSManager(
     avs_cbl_auth_delegate_db_ = "/data/cblAuthDelegate.db";
     avs_client_id_ = "amzn1.application-oa2-client.1a726446b84c43c191ee3ec166f0d338";
     avs_product_id_ = "QCReference";
+    avs_3P_KWD_enabled_ = false;
+    avs_3P_KWD_selection_ = ThirdPartyKWDEnginesIDToIndex(ThirdPartyKWDEngines::NO_CLIENT);
   }
   syslog(LOG_INFO, "AVSManager::AVSManager() - JSON Path = %s", config_path_json_.c_str());
   syslog(LOG_INFO, "AVSManager::AVSManager() - CBL DB Path = %s", avs_cbl_auth_delegate_db_.c_str());
   syslog(LOG_INFO, "AVSManager::AVSManager() - AVS Client ID = %s", avs_client_id_.c_str());
   syslog(LOG_INFO, "AVSManager::AVSManager() - AVS Product ID = %s", avs_product_id_.c_str());
+  syslog(LOG_INFO, "AVSManager::AVSManager() - AVS Third party Keyword Detection Engine Enabled = %d", avs_3P_KWD_enabled_);
+  syslog(LOG_INFO, "AVSManager::AVSManager() - AVS Third party Keyword Detection Engine Selection Index = %d", avs_3P_KWD_selection_);
 }
 
 AVSManager::~AVSManager() {
@@ -212,11 +210,9 @@ AVSManager::~AVSManager() {
 
   avsCommon::avs::initialization::AlexaClientSDKInit::uninitialize();
 
-  //AudioRecorder
-  if (audio_recorder_)
-    audio_recorder_->Shutdown();
-
-  //wakeword->removeObserver is done at UIManager::shutdown()
+  //wakeword
+  if (wake_word_ != nullptr)
+    wake_word_->RemoveObserver(VoiceUIClientID::AVS_SOLUTION);
 
   syslog(LOG_INFO, "AVSManager::~AVSManager() - DONE");
 }
@@ -279,33 +275,68 @@ bool AVSManager::Initialize() {
 
   //Create wakeword client
   if (!wake_word_embedded_) {
-    //Create Audio recorder for Client configure to recording On Demand only
-#ifdef BUILD_SENSORY_CLIENT
-    // Create Sensory client
-    wake_word_ = voiceUIFramework::wakeword::sensory::SensoryWakewordEngine::Create();
+    // Check if device is configured to use Third Party Keyword Detection Algorithms
+    if (avs_3P_KWD_enabled_) {
+      ThirdPartyKWDEngines avs_3P_KWD_selection_ID = static_cast<ThirdPartyKWDEngines>(avs_3P_KWD_selection_);
+      switch (avs_3P_KWD_selection_ID) {
+        case ThirdPartyKWDEngines::AVS_WWE_CLIENT: {
+#if defined BUILD_DSPC_CLIENT && defined BUILD_AVS_WWE
+          syslog(LOG_DEBUG, "AVSManager::Initialize() - Creating AVS WWE KWD Engine");
+          // Create WWE client
+          wake_word_ = std::make_shared<voiceUIFramework::wakeword::avs::AVSWWEWakeWord>();
 #else
-    // Get Single ton wakeword pointer
-    wake_word_ = voiceUIFramework::wakeword::QSTHWClient::Get();
+          syslog(LOG_ERR, "AVSManager::Initialize() - ERROR Current Device build does not support AVS WWE or DSPC Engine.\n Exiting AVS Initialization !");
+          return false;
 #endif
-    if (wake_word_ == nullptr)
+        } break;
+        case ThirdPartyKWDEngines::SENSORY_CLIENT: {
+#if defined BUILD_DSPC_CLIENT && defined BUILD_SENSORY_CLIENT
+          syslog(LOG_DEBUG, "AVSManager::Initialize() - Creating Sensory KWD Engine");
+          // Create Sensory client
+          wake_word_ = voiceUIFramework::wakeword::sensory::SensoryWakewordEngine::Create();
+#else
+          syslog(LOG_ERR, "AVSManager::Initialize() - ERROR Current Device build does not support Sensory or DSPC Engine.\n Exiting AVS Initialization !");
+          return false;
+#endif
+        } break;
+        default:
+          syslog(LOG_ERR, "AVSManager::Initialize() - ERROR Current Device build does not support KWD Engine Selected on Qualcomm Device Configuration Tool. Engine Index Selected =%d.\n Exiting AVS Initialization !", avs_3P_KWD_selection_);
+          return false;
+          break;
+      }
+    } else {
+      syslog(LOG_DEBUG, "AVSManager::Initialize() - Creating Qualcomm KWD Engine (QVA)");
+      // Get Single to STHal Client pointer
+      wake_word_ = voiceUIFramework::wakeword::QSTHWClient::Get();
+    }
+
+    if (wake_word_ == nullptr) {
       syslog(LOG_ERR, "AVSManager::Initialize() - ERROR During Wakeword Initialization - Exiting AVS Initialization");
+      return false;
+    }
   }
 
   //Create Audio recorder for Client configure to recording On Demand only
-#ifdef BUILD_DSPC_CLIENT
-  // Create DSPC client
-  audio_recorder_ = std::make_shared<ThirdPartyAudioRecorder>(wake_word_, true, client_id_);
+#if defined BUILD_DSPC_CLIENT && (defined BUILD_AVS_WWE || defined BUILD_SENSORY_CLIENT)
+  // Check if device is configured to use Third Party Keyword Detection Algorithms
+  if (avs_3P_KWD_enabled_) {
+    // Create ThirdParty Audio Recorder for DSPC client
+    audio_recorder_ = std::make_shared<ThirdPartyAudioRecorder>(wake_word_, true, client_id_);
+  } else {
+    syslog(LOG_ERR, "AVSManager::Initialize() - ERROR DSPC client needs to be combined with a ThirdPArty KWD Engine. Enable Third Party KWD on Qualcomm Device Configuration Tool and verify that your build has DSPC enabled.\n Exiting AVS Initialization !");
+    return false;
+  }
 #else
-  // Create Audiohal with Fluence clients
+  // Create Audiohal with Fluence Audio recorder client
   audio_recorder_ = std::make_shared<QAHWManager>(wake_word_, false, client_id_);
 #endif
   if (audio_recorder_->Initialize() != 0)
-    syslog(LOG_ERR, "AVSManager::Initialize() - ERROR During Audio Recorder Initialization - Exiting AVS Initialization");
+    syslog(LOG_ERR, "AVSManager::Initialize() - ERROR During Audio Recorder Initialization -Exiting AVS Initialization !");
 
   //setup AVS SDK
   //TODO: EXIT APP if SDK SetUp Fails
   if (!setUpSDK()) {
-    syslog(LOG_ERR, "AVSManager::Initialize() - ERROR During SDK Initialization - Exiting AVS Initialization");
+    syslog(LOG_ERR, "AVSManager::Initialize() - ERROR During SDK Initialization - Exiting AVS Initialization !");
     return false;
   }
 
@@ -1145,6 +1176,7 @@ bool AVSManager::setUpSDK() {
   avs_wakeword_observer_ = std::make_shared<voiceUIFramework::avsManager::AVSWakeWordObserver>(aip_stream, default_client_, wake_word_);
   if (!wake_word_ || !wake_word_->AddObserver(client_id_, avs_wakeword_observer_)) {
     syslog(LOG_ERR, "AVSManager::setUpSDK() - Wakeword fail to initialize");
+    return false;
   }
 
   interaction_manager_ = std::make_shared<voiceUIFramework::avsManager::InteractionManager>(

@@ -1,4 +1,4 @@
-/*Copyright (c) 2019, The Linux Foundation. All rights reserved.
+/*Copyright (c) 2019-2020, The Linux Foundation. All rights reserved.
 *
 *Redistribution and use in source and binary forms, with or without
 *modification, are permitted provided that the following conditions are
@@ -41,25 +41,29 @@ namespace audioRecorder {
 using namespace voiceUIFramework::wakeword;
 
 ThirdPartyAudioRecorder::ThirdPartyAudioRecorder(std::shared_ptr<WakeWordInterface> wakeword_engine, bool always_on, VoiceUIClientID client_id)
-    : BaseAudioRecorder(wakeword_engine, always_on), client_id_{client_id}, recording_loop_{false}, voicedump_enable_{false}, number_of_mic_channels_{0}, session_running_{false}, foutput_{nullptr}, voiceui_dump_file_{nullptr}, f_samples_pa_int_{nullptr} {
+    : BaseAudioRecorder(wakeword_engine, always_on), client_id_{client_id}, recording_loop_{false}, voicedump_enable_{false}, number_of_mic_channels_{0}, tap_or_multiturn_session_running_{false}, foutput_{nullptr}, voiceui_dump_file_{nullptr}, f_samples_pa_int_{nullptr} {
   syslog(LOG_INFO, "+++++++ThirdPartyAudioRecorder Constructor called");
 
   //Read VoiceUI Database
   auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
   if (voice_ui_config) {
-    //Read Voice Dump status
-    voicedump_enable_ = voice_ui_config->ReadWithDefault<bool>(true, voiceUIFramework::voiceUIUtils::Keys::k_framework_voice_dump_status_);
     //Read number of microphones
     number_of_mic_channels_ = voice_ui_config->ReadWithDefault<int>(MIC_CHANNELS, voiceUIFramework::voiceUIUtils::Keys::k_framework_num_of_mics_);
     //Read number of EC channels
     number_of_ec_channels_ = voice_ui_config->ReadWithDefault<int>(EC_CHANNELS, voiceUIFramework::voiceUIUtils::Keys::k_framework_num_of_ec_channels_);
     //Read BUFSIZE required by thirdparty
     third_party_bufsize_ = voice_ui_config->ReadWithDefault<int>(BUFSIZE, voiceUIFramework::voiceUIUtils::Keys::k_third_party_bufsize);
+    //Read Voice Dump status
+    voicedump_enable_ = voice_ui_config->ReadWithDefault<bool>(true, voiceUIUtils::Keys::k_framework_voice_dump_status_);
+    //Read Voice Dump Path
+    voicedump_path_ = voice_ui_config->ReadWithDefault<std::string>("/data", voiceUIUtils::Keys::k_framework_voice_dump_path_);
   } else {
     syslog(LOG_ERR, "ThirdPartyAudioRecorder::Initialize() - VoiceUIConfig not Initialized");
-    voicedump_enable_ = true;
     number_of_mic_channels_ = MIC_CHANNELS;
     number_of_ec_channels_ = EC_CHANNELS;
+    third_party_bufsize_ = BUFSIZE;
+    voicedump_enable_ = true;
+    voicedump_path_ = "/data";
   }
   syslog(LOG_INFO, "ThirdPartyAudioRecorder::ThirdPartyAudioRecorder - Voice Dump Status = %d / Num of MICS= %d / Num of EC Chs= %d", voicedump_enable_, number_of_mic_channels_, number_of_ec_channels_);
 }
@@ -72,7 +76,10 @@ int ThirdPartyAudioRecorder::Initialize() {
   syslog(LOG_INFO, "ThirdPartyAudioRecorder::Initialize()");
 
   dspc_engine_ = std::make_shared<DSPCEngine>();
-  if (dspc_engine_->Initialize(inSamples_, outSamples_) != 0) {
+
+  //store of output channels that DSPC engine configuration is using
+  unsigned int number_of_output_channels;
+  if (dspc_engine_->Initialize(inSamples_, outSamples_, &number_of_output_channels) != 0) {
     syslog(LOG_INFO, "ThirdPartyAudioRecorder::Initialize() - DSPCEngine FAILED to Initialize.");
     return -1;
   }
@@ -84,6 +91,9 @@ int ThirdPartyAudioRecorder::Initialize() {
     //Utils for audio demux
     auto thirdparty_audio_util =
         voiceUIFramework::voiceUIUtils::ThirdPartyAudioUtils::getInstance();
+
+    //Configure number of output channels
+    thirdparty_audio_util->setNumOfOutputChannels(number_of_output_channels);
 
     //Start audio recording using pulseAudioRecorder
     /* The sample type to use */
@@ -127,7 +137,7 @@ int ThirdPartyAudioRecorder::Initialize() {
         recording_loop_ = false;
       }
 
-      //Read data as INT
+      //Read data as INT (WORD - 2 bytes)
       int* input_buf_int_ = (int*)&input_buf_;
 
       //Clear inSamples vector from previous interaction.
@@ -138,25 +148,26 @@ int ThirdPartyAudioRecorder::Initialize() {
       dspc_engine_->PumpAudio(inSamples_, outSamples_);
 
       //check if tap or multi turn session is running if not feed wakeword engine
-      if (session_running_) {
+      if (tap_or_multiturn_session_running_) {
         //convert form 48Khz_32bits to 16Khz_16bits
         std::vector<uint8_t> data = thirdparty_audio_util->Demux16khz16bitpcm(outSamples_, NUMOF_ASR_CHANNEL_);
 
         //save audiodump in a files
         if (voicedump_enable_) {
           if (!files_are_opened) {
-            syslog(LOG_INFO, "ThirdPartyAudioRecorder::Recording Thread  - Opening Voice Dumping files");
+            syslog(LOG_INFO, "ThirdPartyAudioRecorder::Recording Thread for TAP/MultiTurn  - Opening Voice Dumping files");
             //open files to dump voice packets
-            foutput_ = fopen("/data/pcmdump_output_dspc", "wb");
-            f_samples_pa_int_ = fopen("/data/pcmdump_pa_input_dspc", "wb");
-            voiceui_dump_file_ = fopen("/data/pcmdump", "wb");
+            //foutput_ = fopen("/data/pcmdump_output_dspc", "wb");
+            //f_samples_pa_int_ = fopen("/data/pcmdump_pa_input_dspc", "wb");
+            std::string filepath = std::string(voicedump_path_ + "/pcmdump_3P_tap_multi");
+            voiceui_dump_file_ = fopen(filepath.c_str(), "wb");
 
             files_are_opened = true;
           }
           //write output samples
-          fwrite(input_buf_int_, sizeof(int), third_party_bufsize_ * number_of_input_channels, f_samples_pa_int_);
+          //fwrite(input_buf_int_, sizeof(int), third_party_bufsize_ * number_of_input_channels, f_samples_pa_int_);
+          //fwrite(&outSamples_[0], sizeof(int), third_party_bufsize_ * outSamples_.size(), foutput_);
           fwrite(&data[0], sizeof(uint8_t), data.size(), voiceui_dump_file_);
-          fwrite(&outSamples_[0], sizeof(int), third_party_bufsize_ * DSPC_OUTPUT_NUM_CHANNEL, foutput_);
         }
         if (callback_observer_) {
           //Sending to voiceUi client
@@ -166,9 +177,9 @@ int ThirdPartyAudioRecorder::Initialize() {
         //Close files containing voice packets
         if (voicedump_enable_) {
           if (files_are_opened) {
-            syslog(LOG_INFO, "ThirdPartyAudioRecorder::Recording Thread  - Closing Voice Dumping files");
-            fclose(foutput_);
-            fclose(f_samples_pa_int_);
+            syslog(LOG_INFO, "ThirdPartyAudioRecorder::Recording Thread - Closing Voice Dumping files for TAP/MultiTurn");
+            //fclose(foutput_);
+            //fclose(f_samples_pa_int_);
             fclose(voiceui_dump_file_);
 
             files_are_opened = false;
@@ -203,12 +214,12 @@ int ThirdPartyAudioRecorder::StartRecording(int channelIndex) {
     }
 
     //Enable flag to indicate that TAP or multi turn session is running.
-    session_running_ = true;
+    tap_or_multiturn_session_running_ = true;
     //Indicate DSPC that ASR session is ON
-    dspc_engine_->setVRStatus(session_running_);
+    dspc_engine_->setVRStatus(tap_or_multiturn_session_running_);
 
   } else {
-    syslog(LOG_ERR, "ThirdPartyAudioRecorder::StartRecording() - Warning: Audio recording ALREADY running");
+    syslog(LOG_ERR, "ThirdPartyAudioRecorder::StartRecording() - Warning: TAP/MultiTurn Audio recording ALREADY running");
     //err = 1;
   }
   syslog(LOG_INFO, "ThirdPartyAudioRecorder::StartRecording() - DONE! ");
@@ -222,12 +233,12 @@ int ThirdPartyAudioRecorder::StopRecording() {
     recording_ = false;
 
     //Disable flag to indicate that TAP or multi turn session is running.
-    session_running_ = false;
+    tap_or_multiturn_session_running_ = false;
     //Indicate DSPC that ASR session is OFF
-    dspc_engine_->setVRStatus(session_running_);
+    dspc_engine_->setVRStatus(tap_or_multiturn_session_running_);
 
   } else {
-    syslog(LOG_WARNING, "ThirdPartyAudioRecorder::StopRecording() - Warning: Audio recording NOT running");
+    syslog(LOG_WARNING, "ThirdPartyAudioRecorder::StopRecording() - Warning: TAP/MultiTurn Audio recording NOT running");
   }
   syslog(LOG_INFO, "ThirdPartyAudioRecorder::StopRecording() - DONE! ");
   return err;

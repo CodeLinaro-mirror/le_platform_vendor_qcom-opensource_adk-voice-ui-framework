@@ -1,4 +1,4 @@
-/* Copyright (c) 2018, The Linux Foundation. All rights reserved.
+/* Copyright (c) 2018-2020, The Linux Foundation. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -58,9 +58,9 @@ extern "C" {
 #endif
 
 #ifndef BASEMACHINE_IPQx
-  #define PULSE_SRC_DEVICE "regular-builtin-mic"
+#define PULSE_SRC_DEVICE "regular-builtin-mic"
 #else /*Cypress*/
-  #define PULSE_SRC_DEVICE "low-latency0.2"
+#define PULSE_SRC_DEVICE "low-latency0.2"
 #endif
 
 struct AudioProp {
@@ -122,6 +122,8 @@ class GSTAudioRecorder {
   FILE *log_filename_;
   //enable/disable voice recording dump
   bool voicedump_enable_;
+  //voice dump log file path
+  std::string voicedump_path_;
 
  public:
   /**

@@ -1,4 +1,4 @@
-/* Copyright (c) 2019, The Linux Foundation. All rights reserved.
+/* Copyright (c) 2019-2020, The Linux Foundation. All rights reserved.
 
  Redistribution and use in source and binary forms, with or without
  modification, are permitted provided that the following conditions are
@@ -45,124 +45,128 @@
 namespace voiceUIFramework {
 namespace voiceUIUtils {
 
-const int ThirdPartyAudioUtils::kNUMOFOUTCHANNELS = 3;
 std::shared_ptr<ThirdPartyAudioUtils> ThirdPartyAudioUtils::thirdparty_audio_utils_s_ = nullptr;
 bool ThirdPartyAudioUtils::instance_ = false;
 
 std::shared_ptr<ThirdPartyAudioUtils> ThirdPartyAudioUtils::getInstance() {
-    if (!instance_) {
-        thirdparty_audio_utils_s_ = std::make_shared<ThirdPartyAudioUtils>(constructor_cookie());
+  if (!instance_) {
+    thirdparty_audio_utils_s_ = std::make_shared<ThirdPartyAudioUtils>(constructor_cookie());
 
-        if (thirdparty_audio_utils_s_) {
-            instance_ = true;
-            return thirdparty_audio_utils_s_;
-        } else {
-            syslog(LOG_INFO, "ThirdPartyAudioUtils::getInstance(): returns nullptr");
-            return nullptr;
-        }
-
+    if (thirdparty_audio_utils_s_) {
+      instance_ = true;
+      return thirdparty_audio_utils_s_;
     } else {
-        return thirdparty_audio_utils_s_;
+      syslog(LOG_INFO, "ThirdPartyAudioUtils::getInstance(): returns nullptr");
+      return nullptr;
     }
+
+  } else {
+    return thirdparty_audio_utils_s_;
+  }
 }
 
 std::vector<int> ThirdPartyAudioUtils::Demux(
-        std::vector<int> muxed_signal,
-        const int channel) {
-    std::vector<int> demux_line;
+    std::vector<int> muxed_signal,
+    const int channel) {
+  std::vector<int> demux_line;
 
-    if (false == validate(muxed_signal, channel)) {
-        syslog(LOG_ERR, "validation failed!");
-        return demux_line;
-    }
-
-    std::vector<int>::iterator it = muxed_signal.begin();
-    std::advance(it, channel - 1);
-
-    int begin_index = channel - 1;
-    while (begin_index < muxed_signal.size()) {
-        demux_line.push_back(*it);
-
-        std::advance(it, kNUMOFOUTCHANNELS);
-        begin_index += kNUMOFOUTCHANNELS;
-    }
-
+  if (false == validate(muxed_signal, channel)) {
+    syslog(LOG_ERR, "validation failed!");
     return demux_line;
+  }
+
+  std::vector<int>::iterator it = muxed_signal.begin();
+  std::advance(it, channel - 1);
+
+  int begin_index = channel - 1;
+  while (begin_index < muxed_signal.size()) {
+    demux_line.push_back(*it);
+
+    std::advance(it, num_of_out_channels_);
+    begin_index += num_of_out_channels_;
+  }
+
+  return demux_line;
 }
 
 std::vector<int> ThirdPartyAudioUtils::Demux16khz(
-        std::vector<int> muxed_signal,
-        const int channel) {
-    std::vector<int> demuxed_16khz_signal;
+    std::vector<int> muxed_signal,
+    const int channel) {
+  std::vector<int> demuxed_16khz_signal;
 
-    if (false == validate(muxed_signal, channel)) {
-        syslog(LOG_ERR, "validation failed!");
-        return demuxed_16khz_signal;
-    }
-
-    std::vector<int>::iterator it = muxed_signal.begin();
-    std::advance(it, channel - 1);
-
-    int total_advance = kNUMOFOUTCHANNELS * DEMUX_16KHZ_ADVANCE;
-
-    int begin_index = channel - 1;
-    while (begin_index < muxed_signal.size()) {
-        demuxed_16khz_signal.push_back(*it);
-
-        std::advance(it, total_advance);
-        begin_index += total_advance;
-    }
-
+  if (false == validate(muxed_signal, channel)) {
+    syslog(LOG_ERR, "validation failed!");
     return demuxed_16khz_signal;
+  }
+
+  std::vector<int>::iterator it = muxed_signal.begin();
+  std::advance(it, channel - 1);
+
+  int total_advance = num_of_out_channels_ * DEMUX_16KHZ_ADVANCE;
+
+  int begin_index = channel - 1;
+  while (begin_index < muxed_signal.size()) {
+    demuxed_16khz_signal.push_back(*it);
+
+    std::advance(it, total_advance);
+    begin_index += total_advance;
+  }
+
+  return demuxed_16khz_signal;
 }
 
 std::vector<uint8_t> ThirdPartyAudioUtils::Demux16khz16bitpcm(
-        std::vector<int> muxed_signal,
-        const int channel) {
-    std::vector<uint8_t> demuxed_16khz_16bitpcm_signal;
+    std::vector<int> muxed_signal,
+    const int channel) {
+  std::vector<uint8_t> demuxed_16khz_16bitpcm_signal;
 
-    if (false == validate(muxed_signal, channel)) {
-        syslog(LOG_ERR, "validation failed!");
-        return demuxed_16khz_16bitpcm_signal;
-    }
-
-    std::vector<int>::iterator it = muxed_signal.begin();
-    std::advance(it, channel - 1);
-
-    int total_advance = kNUMOFOUTCHANNELS * DEMUX_16KHZ_ADVANCE;
-
-    int begin_index = channel - 1;
-    while (begin_index < muxed_signal.size()) {
-        int audio_sample = *it;
-
-        demuxed_16khz_16bitpcm_signal.push_back((uint8_t) (audio_sample >> 16));
-        demuxed_16khz_16bitpcm_signal.push_back((uint8_t) (audio_sample >> 24));
-
-        std::advance(it, total_advance);
-        begin_index += total_advance;
-    }
-
+  if (false == validate(muxed_signal, channel)) {
+    syslog(LOG_ERR, "validation failed!");
     return demuxed_16khz_16bitpcm_signal;
+  }
+
+  std::vector<int>::iterator it = muxed_signal.begin();
+  std::advance(it, channel - 1);
+
+  int total_advance = num_of_out_channels_ * DEMUX_16KHZ_ADVANCE;
+
+  int begin_index = channel - 1;
+  while (begin_index < muxed_signal.size()) {
+    int audio_sample = *it;
+
+    demuxed_16khz_16bitpcm_signal.push_back((uint8_t)(audio_sample >> 16));
+    demuxed_16khz_16bitpcm_signal.push_back((uint8_t)(audio_sample >> 24));
+
+    std::advance(it, total_advance);
+    begin_index += total_advance;
+  }
+
+  return demuxed_16khz_16bitpcm_signal;
 }
 
 bool ThirdPartyAudioUtils::validate(std::vector<int> muxed_signal, int channel) {
-    if (channel < VALID_CHANNEL_MIN && channel > VALID_CHANNEL_MAX) {
-        syslog(
-                LOG_ERR,
-                "ThirdPartyAudioUtils::de-multiplex channel is not in the right format");
-        return false;
-    }
+  if (channel < VALID_CHANNEL_MIN && channel > VALID_CHANNEL_MAX) {
+    syslog(
+        LOG_ERR,
+        "ThirdPartyAudioUtils::de-multiplex channel is not in the right format");
+    return false;
+  }
 
-    if (std::remainder((long) muxed_signal.size(), (long) kNUMOFOUTCHANNELS)
-            != 0) {
-        syslog(
-                LOG_ERR,
-                "ThirdPartyAudioUtils::de-multiplex muxed output not in right format");
-        return false;
-    }
+  if (std::remainder((long)muxed_signal.size(), (long)num_of_out_channels_)
+      != 0) {
+    syslog(
+        LOG_ERR,
+        "ThirdPartyAudioUtils::de-multiplex muxed output not in right format");
+    return false;
+  }
 
-    return true;
+  return true;
 }
 
+void ThirdPartyAudioUtils::setNumOfOutputChannels(unsigned int num_of_out_channels) {
+  syslog(LOG_DEBUG, "ThirdPartyAudioUtils::setNumOfOutputChannels: New output channel count =%d", num_of_out_channels);
+  num_of_out_channels_ = num_of_out_channels;
 }
-}
+
+}  // namespace voiceUIUtils
+}  // namespace voiceUIFramework

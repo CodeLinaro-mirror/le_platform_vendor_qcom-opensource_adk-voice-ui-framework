@@ -7,9 +7,14 @@ include(GNUInstallDirs)
 if(BUILD_SENSORY_CLIENT)
 add_definitions(-DBUILD_SENSORY_CLIENT)
 endif(BUILD_SENSORY_CLIENT)
+
 if(BUILD_DSPC_CLIENT)
 add_definitions(-DBUILD_DSPC_CLIENT)
 endif(BUILD_DSPC_CLIENT)
+
+if(BUILD_AVS_WWE)
+add_definitions(-DBUILD_AVS_WWE)
+endif(BUILD_AVS_WWE)
 
 #Compilation Flag for 32 or 64 bits
 if(FLAG_32_BIT)

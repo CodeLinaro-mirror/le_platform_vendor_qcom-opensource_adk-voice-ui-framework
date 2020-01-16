@@ -1,4 +1,4 @@
-/*Copyright (c) 2019, The Linux Foundation. All rights reserved.
+/*Copyright (c) 2019-2020, The Linux Foundation. All rights reserved.
 *
 *Redistribution and use in source and binary forms, with or without
 *modification, are permitted provided that the following conditions are
@@ -41,7 +41,6 @@
 #define FALSE false
 #define SENSORY_PREROLL 8000
 #define SENSORY_VAD_CHUNK_SIZE 512
-#define SENSORY_OPERATING_POINT 6
 
 static const unsigned int SENSORY_SAMPLE_RATE_HZ = 16000;
 static const unsigned int SENSORY_HISTORY_BUFFER_IN_SEC = 5;
@@ -67,7 +66,7 @@ static std::string GetSensoryDetails(SnsrSession session, SnsrRC result) {
 
 std::shared_ptr<SensoryHandler> SensoryHandler::Create(
     const std::string& modelFilePath,
-    int myInstanceId) {
+    int myInstanceId, int operatingPoint) {
   if (modelFilePath.empty()) {
     syslog(LOG_ERR, "SensoryHandler::Create(): no model file path provided");
     return nullptr;
@@ -75,7 +74,7 @@ std::shared_ptr<SensoryHandler> SensoryHandler::Create(
 
   std::shared_ptr<SensoryHandler> sensory = std::shared_ptr<SensoryHandler>(
       new SensoryHandler(myInstanceId));
-  if (sensory == nullptr || !sensory->Init(modelFilePath)) {
+  if (sensory == nullptr || !sensory->Init(modelFilePath, operatingPoint)) {
     syslog(LOG_ERR, "SensoryHandler::Create() Error during initialization");
     return nullptr;
   }
@@ -113,7 +112,7 @@ bool SensoryHandler::IsKeyWordHit(
 
 void SensoryHandler::FlushBuffers() {
   snsrRelease(sensory_session_);
-  if (Init(modelFile_)) {
+  if (Init(modelFile_, operating_point_)) {
     syslog(LOG_INFO, "SensoryHandler::FlushBuffers() - Initialization success %d", my_instance_id_);
   } else {
     syslog(LOG_ERR, "SensoryHandler::FlushBuffers() - Initialization failed %d", my_instance_id_);
@@ -121,7 +120,7 @@ void SensoryHandler::FlushBuffers() {
 }
 
 SensoryHandler::SensoryHandler(int myInstanceId)
-    : my_instance_id_{myInstanceId}, keyword_hit_begin_index_{QUIET_NAN}, keyword_hit_end_index_{QUIET_NAN}, keyword_hit_winner_found_{false}, sensory_session_{nullptr}, lab_capture_dump_{nullptr}, modelFile_{""} {
+    : my_instance_id_{myInstanceId}, keyword_hit_begin_index_{QUIET_NAN}, keyword_hit_end_index_{QUIET_NAN}, keyword_hit_winner_found_{false}, sensory_session_{nullptr}, lab_capture_dump_{nullptr}, modelFile_{""}, operating_point_{6} {
 }
 
 SnsrRC SensoryHandler::FeedToSensory(std::vector<uint8_t> audioChannel) {
@@ -141,8 +140,10 @@ SensoryHandler::~SensoryHandler() {
   syslog(LOG_INFO, "SensoryWakewordEngine::~SensoryHandler - DONE!");
 }
 
-bool SensoryHandler::Init(const std::string& modelFilePath) {
+bool SensoryHandler::Init(const std::string& modelFilePath, int operatingPoint) {
   SnsrRC result = snsrNew(&sensory_session_);
+
+  operating_point_ = operatingPoint;
 
   if (result != SNSR_RC_OK) {
     syslog(LOG_ERR, "SensoryHandler::Init() snsrNew::Cannot create a new sensory session - Error = %d", result);
@@ -154,7 +155,7 @@ bool SensoryHandler::Init(const std::string& modelFilePath) {
   if (result != SNSR_RC_OK) {
     syslog(
         LOG_ERR, "SensoryHandler::Init() snsrLoad::Loading the sensory model failed %s \n",
-        GetSensoryDetails(sensory_session_, result));
+        GetSensoryDetails(sensory_session_, result).c_str());
     return FALSE;
   }
 
@@ -169,7 +170,7 @@ bool SensoryHandler::RunTimeSettings(SnsrSession* sensory_session) {
   if (result != SNSR_RC_OK) {
     syslog(
         LOG_ERR, "SensoryHandler::Init() snsrRequire::task failed %s \n",
-        GetSensoryDetails(*sensory_session, result));
+        GetSensoryDetails(*sensory_session, result).c_str());
     return FALSE;
   }
 
@@ -179,7 +180,7 @@ bool SensoryHandler::RunTimeSettings(SnsrSession* sensory_session) {
   if (result != SNSR_RC_OK) {
     syslog(
         LOG_ERR, "SensoryHandler::Init() setupRuntimeSettings::snsrSetHandler failed %s",
-        GetSensoryDetails(sensory_session_, result));
+        GetSensoryDetails(sensory_session_, result).c_str());
     return FALSE;
   }
 
@@ -188,7 +189,7 @@ bool SensoryHandler::RunTimeSettings(SnsrSession* sensory_session) {
   if (result != SNSR_RC_OK) {
     syslog(
         LOG_ERR, "SensoryHandler::Init() setupRuntimeSettings::SNSR_AUDIO_STREAM_SIZE set failed %s",
-        GetSensoryDetails(sensory_session_, result));
+        GetSensoryDetails(sensory_session_, result).c_str());
     return FALSE;
   }
 
@@ -196,16 +197,16 @@ bool SensoryHandler::RunTimeSettings(SnsrSession* sensory_session) {
   if (result != SNSR_RC_OK) {
     syslog(
         LOG_ERR, "SensoryHandler::Init() setupRuntimeSettings::disable Audio pipeline flush failed %s",
-        GetSensoryDetails(sensory_session_, result));
+        GetSensoryDetails(sensory_session_, result).c_str());
     return FALSE;
   }
 
   result = snsrSetInt(sensory_session_, SNSR_OPERATING_POINT,
-      SENSORY_OPERATING_POINT);
+      operating_point_);
   if (result != SNSR_RC_OK) {
     syslog(
         LOG_ERR, "SensoryHandler::Init() setupRuntimeSettings::cannot set Sensory operating point %s",
-        GetSensoryDetails(sensory_session_, result));
+        GetSensoryDetails(sensory_session_, result).c_str());
     return FALSE;
   }
 
@@ -238,7 +239,7 @@ SnsrRC SensoryHandler::ProcessKeywordHitResult() {
       syslog(
           LOG_ERR,
           "SensoryHandler::ProcessKeywordHitResult() ProcessKeywordHitResult reason FetchKeywordIndicesFromSensory failed %s",
-          GetSensoryDetails(sensory_session_, result));
+          GetSensoryDetails(sensory_session_, result).c_str());
       return result;
     }
 
@@ -247,7 +248,7 @@ SnsrRC SensoryHandler::ProcessKeywordHitResult() {
       syslog(
           LOG_ERR,
           "SensoryHandler::ProcessKeywordHitResult() ProcessKeywordHitResult reason CaptureLookAheadBufferAdjustKeywordIndices failed %s",
-          GetSensoryDetails(sensory_session_, result));
+          GetSensoryDetails(sensory_session_, result).c_str());
       return result;
     }
     keyword_hit_winner_found_ = true;
@@ -267,7 +268,7 @@ SnsrRC SensoryHandler::FetchKeywordIndicesFromSensory(
   if (result != SNSR_RC_OK) {
     syslog(
         LOG_ERR, "SensoryHandler::FetchKeywordIndicesFromSensory() keyWordDetectedCallbackFailed reason invalidBeginIndex %s",
-        GetSensoryDetails(sensory_session_, result));
+        GetSensoryDetails(sensory_session_, result).c_str());
     return result;
   }
 
@@ -275,7 +276,7 @@ SnsrRC SensoryHandler::FetchKeywordIndicesFromSensory(
   if (result != SNSR_RC_OK) {
     syslog(
         LOG_ERR, "SensoryHandler::FetchKeywordIndicesFromSensory() keyWordDetectedCallbackFailed reason invalidEndIndex %s",
-        GetSensoryDetails(sensory_session_, result));
+        GetSensoryDetails(sensory_session_, result).c_str());
     return result;
   }
 

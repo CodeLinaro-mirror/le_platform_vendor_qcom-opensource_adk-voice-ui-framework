@@ -1,4 +1,4 @@
-/* Copyright (c) 2018, The Linux Foundation. All rights reserved.
+/* Copyright (c) 2018-2020, The Linux Foundation. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -74,7 +74,7 @@ inline const std::string ClientIDToString(VoiceUIClientID client) {
   return "Unknown Client ID";
 }
 
-/* Method to convert Intent to String */
+/* Method to convert Client ID to Index */
 inline int ClientIDToIndex(VoiceUIClientID client) {
   switch (client) {
     case VoiceUIClientID::UNKNOWN_CLIENT:
@@ -110,6 +110,24 @@ inline VoiceUIClientID StringToClientID(std::string client) {
 //Check if a string is a valid number
 inline bool IsNumber(const std::string &str) {
   return std::regex_match(str, std::regex("(\\+|-)?[0-9]*(\\.?([0-9]+))$"));
+}
+
+/* An enum class for all Intents Third party Keyword Engines supported */
+enum class ThirdPartyKWDEngines {
+  NO_CLIENT = -1,
+  SENSORY_CLIENT,
+  AVS_WWE_CLIENT
+};
+
+/* Method to convert ThirdPartyKWDEnginesID to Index */
+inline int ThirdPartyKWDEnginesIDToIndex(ThirdPartyKWDEngines engine) {
+  switch (engine) {
+    case ThirdPartyKWDEngines ::SENSORY_CLIENT:
+      return 0;
+    case ThirdPartyKWDEngines ::AVS_WWE_CLIENT:
+      return 1;
+  }
+  return -1;
 }
 
 /* VoiceUI WakeLock definitions*/
