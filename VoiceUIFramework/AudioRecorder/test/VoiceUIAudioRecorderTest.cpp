@@ -1,4 +1,4 @@
-/* Copyright (c) 2018, The Linux Foundation. All rights reserved.
+/* Copyright (c) 2018-2019, The Linux Foundation. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -130,8 +130,8 @@ class WakeWordMock : public WakeWordInterface {
   virtual int GetChannelIndex(VoiceUIClientID client_id) {
    return 0;
   }
-  
-  
+
+
   //mock function to change expected result from start/stop Wakeword
   void SetExpectedResult(int expected_result) {
     expected_result_ = expected_result;

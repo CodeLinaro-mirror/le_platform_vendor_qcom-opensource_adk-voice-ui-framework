@@ -6,8 +6,16 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(GLIB glib-2.0 REQUIRED)
 pkg_check_modules(GST gstreamer-1.0 REQUIRED)
 
+if(BUILD_DSPC_CLIENT)
 add_library(VoiceUIAudioRecorder SHARED
-    BaseAudioRecorder.cpp QAHWManager.cpp GSTAudioRecorder.cpp)
+    BaseAudioRecorder.cpp QAHWManager.cpp GSTAudioRecorder.cpp
+	PAClient.cpp ThirdPartyAudioRecorder.cpp DSPC/DSPCEngine.cpp
+)
+else(BUILD_DSPC_CLIENT)
+add_library(VoiceUIAudioRecorder SHARED
+    BaseAudioRecorder.cpp QAHWManager.cpp GSTAudioRecorder.cpp
+)
+endif(BUILD_DSPC_CLIENT)
 
 target_include_directories(VoiceUIAudioRecorder PUBLIC
     "${VoiceUIAudioRecorder_SOURCE_DIR}/include"
@@ -16,7 +24,10 @@ target_include_directories(VoiceUIAudioRecorder PUBLIC
     "${SYSROOT_DIR}/usr/include"
     )
 
-
+if(BUILD_DSPC_CLIENT)
+target_link_libraries(VoiceUIAudioRecorder gstapp-1.0 Wakeword VoiceUIUtils pulse pulse-simple ${CMAKE_CURRENT_SOURCE_DIR}/../lib/dspc/AWELib.so ${CMAKE_CURRENT_SOURCE_DIR}/../lib/dspc/UtilLib.a )
+else(BUILD_DSPC_CLIENT)
 target_link_libraries(VoiceUIAudioRecorder gstapp-1.0 Wakeword VoiceUIUtils)
+endif(BUILD_DSPC_CLIENT)
 
 INSTALL(TARGETS VoiceUIAudioRecorder DESTINATION ${CMAKE_INSTALL_LIBDIR})

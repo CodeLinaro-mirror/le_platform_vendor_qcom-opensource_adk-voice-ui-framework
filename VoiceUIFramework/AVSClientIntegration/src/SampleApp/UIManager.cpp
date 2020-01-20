@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2018-2019, The Linux Foundation. All rights reserved.
  *
  * Not a Contribution.
  * Apache license notifications and license are retained
@@ -123,7 +123,8 @@ void UIManager::onDialogUXStateChanged(DialogUXState state) {
 
       auto startOfSpeechTimestamp = std::chrono::steady_clock::now();
 
-      //Get DOA information form ST HAL - Function not part of QSTHWInterface
+      //TODO - get from STHAL or DSPC AudioRecorder
+      //Get DOA information form ST HAL
       if (!(doaAngle = wakeword_engine_->GetDOADirection(VoiceUIClientID::AVS_SOLUTION))) {
         syslog(LOG_INFO, "InteractionManager::onDialogUXStateChanged Unable to get DOA, Default to 0");
       }
@@ -486,9 +487,30 @@ void UIManager::onCapabilitiesStateChange(
 }
 
 void UIManager::onSetIndicator(avsCommon::avs::IndicatorState state) {
+  /* Since Alexa messaging is not supported in our platform currently,
+  |* clearing or playing messages is not possible, hence commented this code *|
+  syslog(LOG_INFO, "UIManager::onSetIndicator");
+  IntentManagerEvent intent;
+    switch (state) {
+    case avsCommon::avs::IndicatorState::ON:
+    syslog(LOG_INFO, "UIManager::onSetIndicator : IndicatorState::ON");
+      intent = IntentManagerEvent::LED_PATTERN_NOTIFICATION;
+      if (client_observer_)
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+      break;
+    case avsCommon::avs::IndicatorState::OFF:
+    syslog(LOG_INFO, "UIManager::onSetIndicator : IndicatorState::OFF");
+      intent = IntentManagerEvent::LED_PATTERN_IDLE;
+      if (client_observer_)
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+      break;
+    default:
+      break;
+  }*/
+
   executor_.submit([state]() {
     std::ostringstream oss;
-    oss << "NOTIFICATION INDICATOR STATE: " << state;
+    oss << " UIManager::onSetIndicator NOTIFICATION INDICATOR STATE: " << state;
     ConsolePrinter::prettyPrint(oss.str());
   });
 }
@@ -579,8 +601,17 @@ void UIManager::onBooleanSettingNotification(
   std::string msg;
   if (settings::SettingNotifications::LOCAL_CHANGE_FAILED == notification || settings::SettingNotifications::AVS_CHANGE_FAILED == notification) {
     msg = "ERROR: Failed to set " + name + ". ";
+  } else {
+    msg += name + " is " + std::string(state ? "ON" : "OFF");
+    syslog(LOG_INFO, "UIManager::onBooleanSettingNotification %s", msg.c_str());
+
+    if (DO_NOT_DISTURB_NAME == name && true == state) {
+      IntentManagerEvent intent = IntentManagerEvent::LED_PATTERN_DND;
+      if (client_observer_)
+        client_observer_->SendIntent(VoiceUIClientID::AVS_SOLUTION, intent);
+    }
   }
-  msg += name + " is " + std::string(state ? "ON" : "OFF");
+
   executor_.submit([msg]() { ConsolePrinter::prettyPrint(msg); });
 }
 
@@ -614,7 +645,7 @@ void UIManager::printState() {
       case DialogUXState::SPEAKING:
         ConsolePrinter::prettyPrint("Speaking...");
         return;
-        /*
+      /*
              * This is an intermediate state after a SPEAK directive is completed. In the case of a speech burst the
              * next SPEAK could kick in or if its the last SPEAK directive ALEXA moves to the IDLE state. So we do
              * nothing for this state.

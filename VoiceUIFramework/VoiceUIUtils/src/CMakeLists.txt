@@ -4,7 +4,8 @@ add_definitions(-DVOICEUI_DB_PATH="${CONFIG_VOICEUI_DB_PATH}")
 add_definitions(-DAUDIOMANGER_DB_PATH="${CONFIG_AUDIOMANAGER_DB_PATH}")
 
 add_library(VoiceUIUtils SHARED
-    VoiceUIConfig.cpp)
+    VoiceUIConfig.cpp
+    ThirdPartyAudioUtils.cpp)
 
 target_include_directories(VoiceUIUtils PUBLIC
     "${VoiceUIUtils_SOURCE_DIR}/include"

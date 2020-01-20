@@ -67,6 +67,8 @@ enum class IntentManagerEvent {
   LED_PATTERN_ONBOARDING,
   DIRECTION_OF_ARRIVAL,
   LED_PATTERN_ALERT,
+  LED_PATTERN_NOTIFICATION,
+  LED_PATTERN_DND,
   // Increase/Decrease System Volume
   // Increases/Decreases by "step" provided by the client
   // Or by 0.1 on a scale of 0 to 1
@@ -209,6 +211,10 @@ inline const std::string IntentManagerEventToString(IntentManagerEvent event) {
       return "DIRECTION OF ARRIVAL";
     case IntentManagerEvent::LED_PATTERN_ALERT:
       return "LED PATTERN ALERT ON";
+    case IntentManagerEvent::LED_PATTERN_NOTIFICATION:
+      return "LED PATTERN NOTIFICATION ON";
+    case IntentManagerEvent::LED_PATTERN_DND:
+      return "LED PATTERN DND ON";
     case IntentManagerEvent::LED_PATTERN_ONBOARDING:
       return "LED pattern ONBOARDING";
     case IntentManagerEvent::SET_VOLUME_ABSOLUTE:

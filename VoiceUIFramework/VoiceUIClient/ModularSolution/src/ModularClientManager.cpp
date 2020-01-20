@@ -1,4 +1,4 @@
-/* Copyright (c) 2018, The Linux Foundation. All rights reserved.
+/* Copyright (c) 2018-2019, The Linux Foundation. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -352,7 +352,8 @@ void ModularClientManager::SetClientState(ModularClientState state) {
     // Get DOA
     int doaAngle;
 
-    //Get DOA information form ST HAL - Function not part of QSTHWInterface
+    //TODO - get from STHAL or DSPC AudioRecorder
+    //Get DOA information form ST HAL
     if ((doaAngle = wake_word_->GetDOADirection(VoiceUIClientID::MODULAR_SOLUTION)) == -1) {
       syslog(LOG_INFO, "InteractionManager::onDialogUXStateChanged Unable to get DOA, Default to 0");
       doaAngle = 0;

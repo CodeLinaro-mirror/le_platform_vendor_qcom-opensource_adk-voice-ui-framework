@@ -1,4 +1,4 @@
-/* Copyright (c) 2018, The Linux Foundation. All rights reserved.
+/* Copyright (c) 2018-2019, The Linux Foundation. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -108,6 +108,14 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <AVSClientIntegration/SampleApp/UIManager.h>
 
 #include <AudioRecorder/QAHWManager.h>
+#ifdef BUILD_DSPC_CLIENT
+#include <AudioRecorder/ThirdPartyAudioRecorder.h>
+#endif
+
+#ifdef BUILD_SENSORY_CLIENT
+#include <Wakeword/Sensory/SensoryHandler.h>
+#include <Wakeword/Sensory/SensoryWakewordEngine.h>
+#endif
 
 #include <VoiceUIClient/FullSolution/FullVoiceUIClient.h>
 #include <VoiceUIUtils/VoiceUIConfig.h>

@@ -1,4 +1,4 @@
-/* Copyright (c) 2018, The Linux Foundation. All rights reserved.
+/* Copyright (c) 2018-2019, The Linux Foundation. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -277,14 +277,30 @@ bool AVSManager::Initialize() {
     return false;
   }
 
-  //Create or get wakeword client
+  //Create wakeword client
   if (!wake_word_embedded_) {
+    //Create Audio recorder for Client configure to recording On Demand only
+#ifdef BUILD_SENSORY_CLIENT
+    // Create Sensory client
+    wake_word_ = voiceUIFramework::wakeword::sensory::SensoryWakewordEngine::Create();
+#else
     // Get Single ton wakeword pointer
-    wake_word_ = voiceUIFramework::wakeword::QSTHWClient::Get();  // TODO: check if we need this
+    wake_word_ = voiceUIFramework::wakeword::QSTHWClient::Get();
+#endif
+    if (wake_word_ == nullptr)
+      syslog(LOG_ERR, "AVSManager::Initialize() - ERROR During Wakeword Initialization - Exiting AVS Initialization");
   }
 
   //Create Audio recorder for Client configure to recording On Demand only
+#ifdef BUILD_DSPC_CLIENT
+  // Create DSPC client
+  audio_recorder_ = std::make_shared<ThirdPartyAudioRecorder>(wake_word_, true, client_id_);
+#else
+  // Create Audiohal with Fluence clients
   audio_recorder_ = std::make_shared<QAHWManager>(wake_word_, false, client_id_);
+#endif
+  if (audio_recorder_->Initialize() != 0)
+    syslog(LOG_ERR, "AVSManager::Initialize() - ERROR During Audio Recorder Initialization - Exiting AVS Initialization");
 
   //setup AVS SDK
   //TODO: EXIT APP if SDK SetUp Fails
@@ -1146,6 +1162,7 @@ bool AVSManager::setUpSDK() {
 
   default_client_->addAlexaDialogStateObserver(interaction_manager_);
   default_client_->addAlertsObserver(userinterface_manager_);
+  default_client_->addNotificationsObserver(userinterface_manager_);
 
   // Creating the revoke authorization observer.
   auto revokeObserver =
