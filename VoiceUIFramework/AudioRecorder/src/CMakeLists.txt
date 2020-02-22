@@ -25,7 +25,7 @@ target_include_directories(VoiceUIAudioRecorder PUBLIC
     )
 
 if(BUILD_DSPC_CLIENT)
-target_link_libraries(VoiceUIAudioRecorder gstapp-1.0 Wakeword VoiceUIUtils pulse pulse-simple ${CMAKE_CURRENT_SOURCE_DIR}/../lib/dspc/AWELib.so ${CMAKE_CURRENT_SOURCE_DIR}/../lib/dspc/UtilLib.a )
+target_link_libraries(VoiceUIAudioRecorder gstapp-1.0 Wakeword VoiceUIUtils pulse pulse-simple ${CMAKE_CURRENT_SOURCE_DIR}/../lib/dspc${LIB_PREFIX}/AWELib.so ${CMAKE_CURRENT_SOURCE_DIR}/../lib/dspc${LIB_PREFIX}/UtilLib.a)
 else(BUILD_DSPC_CLIENT)
 target_link_libraries(VoiceUIAudioRecorder gstapp-1.0 Wakeword VoiceUIUtils)
 endif(BUILD_DSPC_CLIENT)

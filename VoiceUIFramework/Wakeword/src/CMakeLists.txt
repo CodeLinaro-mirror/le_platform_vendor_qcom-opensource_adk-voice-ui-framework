@@ -36,11 +36,13 @@ target_include_directories(Wakeword PUBLIC
      )
 
 target_link_libraries(Wakeword paqtisoundtrigger)
+
 if(BUILD_AVS_WWE)
-target_link_libraries(Wakeword ${CMAKE_CURRENT_SOURCE_DIR}/../lib/avs/libpryon_lite.so.2.2 )
+target_link_libraries(Wakeword ${CMAKE_CURRENT_SOURCE_DIR}/../lib/avs${LIB_PREFIX}/libpryon_lite.so.2.2)
 endif(BUILD_AVS_WWE)
+
 if(BUILD_SENSORY_CLIENT)
-target_link_libraries(Wakeword ${CMAKE_CURRENT_SOURCE_DIR}/../lib/sensory/libsnsr.a)
+target_link_libraries(Wakeword ${CMAKE_CURRENT_SOURCE_DIR}/../lib/sensory${LIB_PREFIX}/libsnsr.a)
 endif(BUILD_SENSORY_CLIENT)
 
 INSTALL(TARGETS Wakeword DESTINATION ${CMAKE_INSTALL_LIBDIR})
