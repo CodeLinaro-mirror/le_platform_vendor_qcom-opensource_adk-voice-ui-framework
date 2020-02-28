@@ -57,7 +57,7 @@ static const size_t BUFFER_SIZE_IN_SAMPLES = (SAMPLE_RATE_HZ)*AMOUNT_OF_AUDIO_DA
 
 AVSWakeWordObserver::AVSWakeWordObserver(std::shared_ptr<alexaClientSDK::avsCommon::avs::AudioInputStream> stream,
     std::shared_ptr<alexaClientSDK::defaultClient::DefaultClient> client, std::shared_ptr<voiceUIFramework::wakeword::WakeWordInterface> wakeword)
-    : stream_{stream}, client_{client}, wakeword_{wakeword} {
+    : stream_{stream}, client_{client}, wakeword_{wakeword}, log_filename_{nullptr} {
   //Read VoiceUI Database
   auto voice_ui_config = voiceUIFramework::voiceUIUtils::VoiceUIConfig::getInstance();
   if (voice_ui_config) {
