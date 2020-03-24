@@ -584,6 +584,13 @@ bool QTIMediaPlayer::init(std::string type) {
     return false;
   };
 
+  //Configure Speaker mediaplayer to use tlenght of 40ms.
+  std::chrono::milliseconds tlenght_ms(40);
+  if (type == "SpeakMediaPlayer") {
+    player->SetPreferredSinkLatencyInMilliSeconds(tlenght_ms);
+    syslog(LOG_DEBUG, "QTIMediaPlayer-%s : SetPreferredSinkLatencyInMilliSeconds() to 40 ms - DONE!!!", m_MediaplayerType.c_str());
+  }
+
   m_mainLoopThread = std::thread(&QTIMediaPlayer::workerLoop, this);
   return true;
 }
