@@ -1864,7 +1864,7 @@ std::unique_ptr<const VectorOfTags> QTIMediaPlayer::collectTags(std::map<adk::Me
 
     vectorOfTags.push_back(tagKeyValueType);
   }
-  return make_unique<const VectorOfTags>(vectorOfTags);
+  return std::make_unique<const VectorOfTags>(vectorOfTags);
 }
 
 void QTIMediaPlayer::setEqualizerBandLevels(audio::EqualizerBandLevelMap bandLevelMap) {

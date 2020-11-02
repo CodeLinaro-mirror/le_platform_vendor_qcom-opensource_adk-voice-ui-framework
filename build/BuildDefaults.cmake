@@ -1,6 +1,6 @@
 # Commmon build settings across all Vipertooh Voice UI modules.
 
-set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD 17)
 include(GNUInstallDirs)
 
 # Compilation FLAGS for 3P solutions.
