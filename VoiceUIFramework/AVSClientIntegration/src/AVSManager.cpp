@@ -87,8 +87,8 @@ static const std::string TAG("SampleApplication");
 #define LX(event) alexaClientSDK::avsCommon::utils::logger::LogEntry(TAG, event)
 
 std::string config_path_json_;          //= "/data/AlexaClientSDKConfig.json";
-std::string avs_client_id_;             // = "amzn1.application-oa2-client.1a726446b84c43c191ee3ec166f0d338";
-std::string avs_product_id_;            // = "QCReference";
+std::string avs_client_id_;             // = "amzn1.application-oa2-client.93492a4af127422a9f26ca293c02e68d";
+std::string avs_product_id_;            // = "QcomReference";
 std::string avs_cbl_auth_delegate_db_;  // = "/data/cblAuthDelegate.db";
 std::string avsJsonString_start_("{\n\"deviceInfo\":{\n   \"deviceSerialNumber\":\"");
 std::string avsJsonString_client_id_("\",\n   \"clientId\":\"");
@@ -136,9 +136,9 @@ AVSManager::AVSManager(
     //Read CBL Authentication DB configuration path
     avs_cbl_auth_delegate_db_ = voice_ui_config->ReadWithDefault<std::string>("/data/cblAuthDelegate.db", voiceUIUtils::Keys::k_avs_cblauth_db_);
     //Read AVS Client ID
-    avs_client_id_ = voice_ui_config->ReadWithDefault<std::string>("amzn1.application-oa2-client.1a726446b84c43c191ee3ec166f0d338", voiceUIUtils::Keys::k_avs_client_id_);
+    avs_client_id_ = voice_ui_config->ReadWithDefault<std::string>("amzn1.application-oa2-client.93492a4af127422a9f26ca293c02e68d", voiceUIUtils::Keys::k_avs_client_id_);
     //Read AVS Product ID
-    avs_product_id_ = voice_ui_config->ReadWithDefault<std::string>("QCReference", voiceUIUtils::Keys::k_avs_product_id_);
+    avs_product_id_ = voice_ui_config->ReadWithDefault<std::string>("QcomReference", voiceUIUtils::Keys::k_avs_product_id_);
     //Read ThirdParty voice detection engine status
     avs_3P_KWD_enabled_ = voice_ui_config->ReadWithDefault<bool>(false, voiceUIUtils::Keys::k_avs_third_party_kwd_enabled_);
     //Read ThirdParty voice detection engine selection
@@ -148,8 +148,8 @@ AVSManager::AVSManager(
     syslog(LOG_ERR, "VoiceUIManager::VoiceUIManager() - VoiceUIConfig not Initialized");
     config_path_json_ = "/data/AlexaClientSDKConfig.json";
     avs_cbl_auth_delegate_db_ = "/data/cblAuthDelegate.db";
-    avs_client_id_ = "amzn1.application-oa2-client.1a726446b84c43c191ee3ec166f0d338";
-    avs_product_id_ = "QCReference";
+    avs_client_id_ = "amzn1.application-oa2-client.93492a4af127422a9f26ca293c02e68d";
+    avs_product_id_ = "QcomReference";
     avs_3P_KWD_enabled_ = false;
     avs_3P_KWD_selection_ = ThirdPartyKWDEnginesIDToIndex(ThirdPartyKWDEngines::NO_CLIENT);
   }
