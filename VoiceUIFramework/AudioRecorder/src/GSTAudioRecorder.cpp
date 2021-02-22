@@ -132,9 +132,10 @@ GSTAudioRecorder::~GSTAudioRecorder() {
 }
 
 gint GSTAudioRecorder::InitRecorder(AudioProp *prop) {
-  GstElement *capsfilter;
-  GstCaps *filtercaps;
+  GstElement *capsfilter, *samplercapsfilter;
+  GstCaps *filtercaps, *samplerfiltercaps;
   GstBus *bus;
+  GstElement *audioresampler;
 
   //open file to dump voice packets
   if (voicedump_enable_) {
@@ -169,6 +170,18 @@ gint GSTAudioRecorder::InitRecorder(AudioProp *prop) {
     return -1;
   }
 
+  samplercapsfilter = gst_element_factory_make("capsfilter", "newfilter");
+  if (!samplercapsfilter) {
+    syslog(LOG_ERR, "GSTAudioRecorder::StartRecognition() - samplercapsfilter == NULL");
+    return -1;
+  }
+
+  audioresampler = gst_element_factory_make ("audioresample", "resampler");
+  if (!audioresampler) {
+    syslog(LOG_ERR, "GSTAudioRecorder::StartRecognition() - audioresampler == NULL");
+    return -1;
+  }
+
   sink_ = gst_element_factory_make("appsink", "sink");
   if (!sink_) {
     syslog(LOG_ERR, "GSTAudioRecorder::StartRecognition() - sink_ == NULL");
@@ -181,13 +194,16 @@ gint GSTAudioRecorder::InitRecorder(AudioProp *prop) {
   gst_object_unref(bus);
   g_object_set(G_OBJECT(sink_), "emit-signals", TRUE, "sync", FALSE, NULL);
   g_signal_connect(sink_, "new-sample", G_CALLBACK(on_new_sample_from_sink), this);
-  gst_bin_add_many(GST_BIN(pipeline_), source_, capsfilter, sink_, NULL);
-  gst_element_link_many(source_, capsfilter, sink_, NULL);
+  gst_bin_add_many(GST_BIN(pipeline_), source_, capsfilter, audioresampler, samplercapsfilter, sink_, NULL);
+  gst_element_link_many(source_, capsfilter, audioresampler, samplercapsfilter, sink_, NULL);
   filtercaps = gst_caps_new_simple("audio/x-raw", "format", G_TYPE_STRING, prop->format, "layout", G_TYPE_STRING, "interleaved", "rate", G_TYPE_INT,
-      prop->rate, "channels", G_TYPE_INT, prop->channels,
+      48000, "channels", G_TYPE_INT, prop->channels,
       NULL);
   g_object_set(G_OBJECT(capsfilter), "caps", filtercaps, NULL);
   gst_caps_unref(filtercaps);
+  samplerfiltercaps = gst_caps_new_simple("audio/x-raw", "rate", G_TYPE_INT, prop->rate, NULL);
+  g_object_set(G_OBJECT(samplercapsfilter), "caps", samplerfiltercaps, NULL);
+  gst_caps_unref(samplerfiltercaps);
 
   return 0;
 }
