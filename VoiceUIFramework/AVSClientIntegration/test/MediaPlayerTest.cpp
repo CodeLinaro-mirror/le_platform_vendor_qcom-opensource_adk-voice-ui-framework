@@ -305,7 +305,7 @@ size_t MockAttachmentReader::receiveBytes(char* buf, std::size_t size) {
     while (pos < end) {
         if (!m_stream || m_stream->eof()) {
             if (m_iterationsLeft-- > 0) {
-                m_stream = make_unique<std::ifstream>(inputsDirPath + MP3_FILE_PATH, std::ifstream::binary);
+                m_stream = std::make_unique<std::ifstream>(inputsDirPath + MP3_FILE_PATH, std::ifstream::binary);
                 EXPECT_TRUE(m_stream);
                 EXPECT_TRUE(m_stream->good());
             } else {
@@ -671,7 +671,7 @@ void MediaPlayerTest::setAttachmentReaderSource(
 
 void MediaPlayerTest::setIStreamSource(QTIMediaPlayer::SourceId* id, bool repeat) {
     auto returnId = m_mediaPlayer->setSource(
-        make_unique<std::ifstream>(inputsDirPath + MP3_FILE_PATH, std::ifstream::binary), repeat);
+        std::make_unique<std::ifstream>(inputsDirPath + MP3_FILE_PATH, std::ifstream::binary), repeat);
     ASSERT_NE(ERROR_SOURCE_ID, returnId);
     if (id) {
         *id = returnId;
