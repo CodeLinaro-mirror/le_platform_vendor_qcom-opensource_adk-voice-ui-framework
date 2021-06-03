@@ -74,6 +74,8 @@ class QAHWManager : public BaseAudioRecorder {
   GSTAudioRecorder* media_recorder_;
   //ClientID who owns the instance
   VoiceUIClientID client_id_;
+  //Keeps state of recorder initialization
+  bool isRecorderInitialized;
 };
 
 }  // namespace audioRecorder
