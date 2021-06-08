@@ -81,19 +81,6 @@ gboolean GSTAudioRecorder::handle_bus_msg(GstBus *bus, GstMessage *msg) {
       record_failed_event_(-1, stream_id_);
       break;
     }
-    case GST_MESSAGE_APPLICATION: {
-      const GstStructure *s;
-
-      syslog(LOG_DEBUG, "GSTAudioRecorder::handle_bus_msg - GST_MESSAGE_APPLICATION");
-
-      s = gst_message_get_structure(msg);
-
-      if (gst_structure_has_name(s, "StopGSTRecorder")) {
-        syslog(LOG_DEBUG, "GSTAudioRecorder::handle_bus_msg - Stop GST Audio recording");
-        ExecuteStopRecorder();
-      }
-      break;
-    }
     default:
       break;
   }
@@ -205,6 +192,10 @@ gint GSTAudioRecorder::InitRecorder(AudioProp *prop) {
   g_object_set(G_OBJECT(samplercapsfilter), "caps", samplerfiltercaps, NULL);
   gst_caps_unref(samplerfiltercaps);
 
+  std::thread th1(&GSTAudioRecorder::runMainLoop, this);
+  th1.detach();
+  syslog(LOG_DEBUG, "GSTAudioRecorder::runMainLoop() - DONE");
+
   return 0;
 }
 
@@ -216,8 +207,6 @@ gint GSTAudioRecorder::StartRecorder() {
       g_error("Failed to go into PLAYING state");
       return -1;
     }
-    std::thread th1(&GSTAudioRecorder::runMainLoop, this);
-    th1.detach();
     syslog(LOG_DEBUG, "**************GSTAudioRecorder::StartRecorder() - DONE");
     return 0;
   }
@@ -227,16 +216,6 @@ gint GSTAudioRecorder::StartRecorder() {
 gint GSTAudioRecorder::StopRecorder() {
   syslog(LOG_DEBUG, "GSTAudioRecorder::StopRecorder()");
 
-  bool retval = gst_element_post_message(GST_ELEMENT(pipeline_),
-      gst_message_new_application(GST_OBJECT(pipeline_),
-          gst_structure_new("StopGSTRecorder",
-              "message", G_TYPE_STRING, "Rquest to Stop Recorder", NULL)));
-
-  return retval ? 1 : 0;
-}
-
-gint GSTAudioRecorder::ExecuteStopRecorder() {
-  syslog(LOG_DEBUG, "GSTAudioRecorder::ExecuteStopRecorder()");
   if (pipeline_) {
     GstState state;
     GstState pending;
@@ -256,15 +235,11 @@ gint GSTAudioRecorder::ExecuteStopRecorder() {
       } else {
       }
     }
-    pipeline_ = NULL;
 
     //Close file containing voice packets
     if (voicedump_enable_) {
       fclose(log_filename_);
     }
-
-    //Quit main loop
-    Clear();
 
     syslog(LOG_DEBUG, "*************GSTAudioRecorder::StopRecorder() - DONE");
     return 0;
@@ -274,6 +249,10 @@ gint GSTAudioRecorder::ExecuteStopRecorder() {
 }
 
 void GSTAudioRecorder::Clear() {
+
+  gst_object_unref(source_);
+  gst_object_unref(sink_);
+  pipeline_ = NULL;
   g_main_loop_quit(loop_);
 }
 

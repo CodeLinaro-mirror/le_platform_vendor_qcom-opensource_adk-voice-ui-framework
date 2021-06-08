@@ -43,6 +43,7 @@ using namespace voiceUIFramework::wakeword;
 QAHWManager::QAHWManager(std::shared_ptr<WakeWordInterface> wakeword_engine, bool always_on, VoiceUIClientID client_id)
     : BaseAudioRecorder(wakeword_engine, always_on), media_recorder_{nullptr}, client_id_{client_id} {
   syslog(LOG_INFO, "+++++++QAHWManager Constructor called");
+  isRecorderInitialized = false;
 }
 
 QAHWManager::~QAHWManager() {
@@ -74,14 +75,13 @@ int QAHWManager::StartRecording(int channelIndex) {
   if (recording_ == false) {
     recording_ = true;
 
-    //if media recorder already exist delete old instance.
-    if (media_recorder_) {
-      delete media_recorder_;
+    //if media recorder not created so far then create it
+    if (!media_recorder_) {
+       syslog(LOG_ERR, "QAHWManager:: Creating media_recorder_ instance");
+       //Create media recorder using ID clientID as streamID
+       media_recorder_ = new GSTAudioRecorder(ClientIDToIndex(client_id_));
+       media_recorder_->SetObserver(callback_observer_);
     }
-
-    //Create media recorder using ID clientID as streamID
-    media_recorder_ = new GSTAudioRecorder(ClientIDToIndex(client_id_));
-    media_recorder_->SetObserver(callback_observer_);
 
     //Audio format: 16000 Hz - 1 channel - 16 bit - Little-endian
     prop.rate = 16000;
@@ -96,15 +96,21 @@ int QAHWManager::StartRecording(int channelIndex) {
     //            prop.ffv_ec_ref_dev = 0x200000;
     //        prop.ffv_channel_index = channelIndex;
 
-    err = media_recorder_->InitRecorder(&prop);
-    if (err < 0) {
-      syslog(LOG_ERR, "QAHWManager::StartRecording() - FAILED InitRecorder() = %d\n", err);
-    } else {
-      err = media_recorder_->StartRecorder();
-      if (err < 0) {
-        syslog(LOG_ERR, "QAHWManager::StartRecording() - FAILED StartRecorder() = %d\n", err);
-      }
+    // Initialize the recorder if not already done. This will happen just once
+    if (!isRecorderInitialized){
+       syslog(LOG_ERR, "QAHWManager:: Calling media_recorder_->InitRecorder");
+       err = media_recorder_->InitRecorder(&prop);
+       if (err < 0) {
+         syslog(LOG_ERR, "QAHWManager::StartRecording() - FAILED InitRecorder() = %d\n", err);
+       }
+       isRecorderInitialized = true; //Set to true so that it skips initialization next time
     }
+
+    err = media_recorder_->StartRecorder();
+    if (err < 0) {
+       syslog(LOG_ERR, "QAHWManager::StartRecording() - FAILED StartRecorder() = %d\n", err);
+    }
+
   } else {
     syslog(LOG_ERR, "QAHWManager::StartRecording() - FAILED Audio recording ALREADY running");
     //err = 1;
@@ -141,6 +147,7 @@ void QAHWManager::Shutdown() {
 
   //delete media recorder instance
   if (media_recorder_) {
+    media_recorder_->Clear();
     delete media_recorder_;
   }
 }
